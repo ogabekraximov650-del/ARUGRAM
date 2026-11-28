@@ -7871,6 +7871,7 @@ Talab (foydalanuvchi): Anibla orqali qo'shilganda fayllar R2'ga emas, **Bot API 
 Birinchi qism: `items.rs` (buyumlar, 36 katakli inventar, asboblar, retseptlar, pech), yangi bloklar, `gen.rs` (g'orlar, rudalar, qishloq uylari, yer osti qal'alari), `mesh.rs` (oyna, past ekin, yer osti qorong'iligi), `entity.rs` (jonzotlar, zarrachalar), `audio.rs` (sintez; Android'da AAudio `dlopen`), yomg'ir.
 
 Ikkinchi qism:
+- Yerga "kirib ketish"ning asl sababi: kameraning yaqin kesim tekisligi dengiz sathidan balandlikka bog'liq edi (Toshkent ~2000 blok => 8 blok, ko'z balandligi 6.4) — oyoq ostidagi yer kesilib ketardi. Endi `app::near_plane(agl)` (yer ustidagi balandlik, eng kami 0.3). Suvda odam sekin cho'kadi (-3 blok/s), sakrash bilan suzib chiqadi.
 - Yurish: qattiq blok ichida qolsa yuqoriga chiqariladi; pog'onaga chiqishda kamera silliq (`step_smooth`); atrofdagi ustunlar chizilmaguncha yurish to'xtaydi (`ground_ready`, 5 s dan oshmaydi) — hali yuklanmagan yerga kirib ketmaslik uchun.
 - Sandiq: 27 katak, ombor sifatida (`Game.chests`, saqlashda `GCS6`); uy/qal'adagi `LOOTCHEST` birinchi ochilganda o'lja bilan to'ladi.
 - Sehr stoli (`ENCHANT`, oltin quymaga: samaradorlik/o'tkirlik), iksirlar (shifo, tezlik, sakrash), hayvon ko'payishi (bug'doy), chiroq yorug'ligi (`LAMP_R`=14 blok, `World::lamps_near`).

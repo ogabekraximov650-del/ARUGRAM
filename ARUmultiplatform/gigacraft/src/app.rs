@@ -19,6 +19,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
+/// Yaqin kesim tekisligi (blok): YER USTIDAGI balandlikka (dengiz sathiga emas!) bog'liq.
+/// Aks holda tog'li joyda (masalan, Toshkent ~480 m = 1900 blok) yer ostidagi kameraga yaqin relyef kesib tashlanib,
+/// o'yinchi "yerga kirib ketgandek" ko'rinadi.
+pub fn near_plane(agl: f64) -> f32 {
+    (agl.max(0.0) * 0.004).clamp(0.3, 500_000.0) as f32
+}
+
 pub const SEED: u32 = 20_261_128;
 const EYE_PAD: f64 = 6.4;
 const FONT: &[u8] = include_bytes!("../assets/font.ttf");
@@ -486,7 +493,7 @@ impl App {
             fov: self.fov + if pl.running { 0.07 } else { 0.0 },
             w,
             h,
-            near: (alt * 0.004).clamp(0.4, 500_000.0) as f32,
+            near: near_plane(pl.agl),
             far: (horizon * 1.3 + 8000.0) as f32,
         };
         let meshes: Vec<&GpuMesh> = self
@@ -529,5 +536,20 @@ impl App {
 
     pub fn read_pixels(&self, w: i32, h: i32) -> Vec<u8> {
         self.renderer.read_pixels(w, h)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn yaqin_tekislik_yer_ustidagi_balandlikka_bogliq() {
+        // yerda turgan o'yinchi: ko'zdan oyoqqacha (6.4 blok) hamma narsa ko'rinishi shart
+        assert!(near_plane(0.0) <= 0.31);
+        assert!(near_plane(7.0) < 1.0);
+        // baland uchganda esa katta (chuqurlik aniqligi uchun)
+        assert!(near_plane(4_000_000.0) > 10_000.0);
+        assert!(near_plane(-5.0) >= 0.3);
     }
 }

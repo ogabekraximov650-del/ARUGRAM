@@ -72,6 +72,34 @@ fn ekran_rasmlari() {
     eprintln!("yuklash: {:?}, meshlar: {}", t0.elapsed(), app.loaded_meshes());
     assert!(app.loaded_meshes() > 100, "mesh kam: {}", app.loaded_meshes());
 
+    // 0. Yerda turgan o'yinchi (Toshkent, dengiz sathidan ~480 m): oyoq ostidagi yer ko'rinishi shart (yaqin kesim tekisligi)
+    {
+        app.game.time = sky::PHASE_DAY;
+        app.game.player.flying = false;
+        for _ in 0..80 {
+            app.step(W, H, 0.016);
+        }
+        app.game.player.pitch = -0.75;
+        app.draw(W, H);
+        let img = app.read_pixels(W, H);
+        save("0-oyoq-ostida", &img);
+        let up = gigacraft::math::d_f32(app.game.player.up());
+        let hor = sky::state(app.game.time, up).hor;
+        let hor = [hor[0] * 255.0, hor[1] * 255.0, hor[2] * 255.0];
+        assert!(app.game.player.altitude() > 200.0, "sinov baland joyda bo'lishi kerak: {}", app.game.player.altitude());
+        let mut ground = 0;
+        for x in (W / 4..3 * W / 4).step_by(40) {
+            for y in (H * 3 / 4..H - 4).step_by(20) {
+                if dist(px(&img, x, y), hor) > 45.0 {
+                    ground += 1;
+                }
+            }
+        }
+        let total = ((3 * W / 4 - W / 4) / 40 + 1) * ((H - 4 - H * 3 / 4) / 20 + 1);
+        assert!(ground * 10 >= total * 8, "oyoq ostidagi yer kesilib ketgan: {ground}/{total}");
+        app.game.player.pitch = 0.5;
+    }
+
     // 1. Kun
     app.game.time = sky::PHASE_DAY;
     app.game.player.pitch = 0.5;

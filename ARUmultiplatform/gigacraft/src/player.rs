@@ -297,13 +297,15 @@ impl Player {
         vf += (sy * speed + d_dot(flow, fwd) - vf) * a;
         let vu_before = vu;
         if self.in_water {
-            vu -= GRAVITY * self.gravity * 0.8 * dt;
-            vu *= 1.0 - (2.5 * dt).min(0.5);
-            if inp.jump {
-                vu = 22.0;
+            // Suvda odam deyarli suzib turadi: sekin cho'kadi, sakrash tugmasi bilan suzib chiqadi
+            let target = if inp.jump {
+                16.0
             } else if inp.down {
-                vu = -22.0;
-            }
+                -16.0
+            } else {
+                -3.0 * self.gravity.max(0.3)
+            };
+            vu += (target - vu) * (5.0 * dt).min(1.0);
         } else {
             vu = (vu - GRAVITY * self.gravity * dt).max(-220.0);
             if inp.jump && self.on_ground {
@@ -479,7 +481,7 @@ mod tests {
         }
         let top = d_mul(dir(f, u0 as f64 + 0.5, v0 as f64 + 0.5), (HIGH + 20) as f64);
         let mut p = Player::new(top);
-        run(&mut p, &w, &Input::default(), 3.0);
+        run(&mut p, &w, &Input::default(), 9.0);
         assert!(p.altitude() + (SEA_R as f64) < HIGH as f64 + 2.0, "tubiga cho'kmadi");
         run(&mut p, &w, &Input { jump: true, ..Default::default() }, 1.5);
         assert!(d_len(p.pos) > HIGH as f64 + 10.0, "suzib chiqmadi {}", d_len(p.pos) - HIGH as f64);
