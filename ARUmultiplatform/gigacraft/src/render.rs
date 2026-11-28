@@ -15,12 +15,12 @@ pub const SHADOW_HALF: f32 = 200.0;
 const WORLD_VS: &str = "
 attribute vec3 a_pos; attribute vec4 a_col; attribute vec4 a_nrm;
 uniform mat4 u_vp; uniform vec3 u_off;
-varying vec4 v_col; varying vec3 v_nrm; varying float v_dist; varying float v_emis; varying vec3 v_rel;
+varying vec4 v_col; varying vec3 v_nrm; varying float v_dist; varying float v_emis; varying vec3 v_rel; varying float v_mat; varying vec3 v_loc;
 void main(){
   vec3 p = a_pos + u_off;
   v_rel = p;
   gl_Position = u_vp * vec4(p, 1.0);
-  v_col = a_col; v_nrm = a_nrm.xyz; v_emis = a_nrm.w; v_dist = length(p);
+  v_col = a_col; v_nrm = a_nrm.xyz; v_emis = max(a_nrm.w, 0.0); v_mat = max(-a_nrm.w, 0.0) * 127.0; v_loc = a_pos; v_dist = length(p);
 }";
 
 const WORLD_FS: &str = "
@@ -29,13 +29,109 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec4 v_col; varying vec3 v_nrm; varying float v_dist; varying float v_emis; varying vec3 v_rel;
+varying vec4 v_col; varying vec3 v_nrm; varying float v_dist; varying float v_emis; varying vec3 v_rel; varying float v_mat; varying vec3 v_loc;
 uniform vec3 u_ldir; uniform vec3 u_lcol; uniform vec3 u_amb; uniform vec3 u_fog; uniform vec3 u_up;
 uniform float u_fogk; uniform float u_alpha; uniform float u_fogamt;
 uniform mat4 u_lvp; uniform sampler2D u_sm; uniform float u_shadow;
+uniform float u_time; uniform vec2 u_season;
 float unpack(vec4 c){ return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float h3(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p){
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
+  float b = mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y);
+  return mix(a, b, f.z);
+}
+bool isb(float a){ return abs(v_mat - a) < 0.5; }
+// Protsedur tekstura: blok turiga qarab (v_mat), faqat yaqinda (uzoqda xira bo'lib, miltillamasin)
+vec3 surface(vec3 col, vec3 n){
+  float nr = 1.0 - smoothstep(60.0, 200.0, v_dist);
+  float topf = dot(n, u_up);
+  float top = step(0.6, topf);
+  vec3 q = v_loc * 4.0;
+  float g = 0.0;
+  float g2 = 0.0;
+  if (nr > 0.0) { g = vn(q) - 0.5; g2 = vn(q * 2.3 + 11.0) - 0.5; }
+  float grain = (g * 0.5 + g2 * 0.35) * nr;
+  if (isb(1.0) || isb(13.0)) {
+    float bl = nr > 0.0 ? vn(vec3(q.x * 2.5, q.y * 0.6, q.z * 2.5)) - 0.5 : 0.0;
+    float k = (g + bl) * nr;
+    vec3 gcol = col * vec3(1.0 + k * 0.55, 1.0 + k * 0.85, 1.0 + k * 0.45);
+    gcol = mix(col * (1.0 + grain * 0.8), gcol, top);
+    vec3 aut = vec3(0.60, 0.52, 0.24);
+    vec3 win = vec3(0.82, 0.86, 0.88);
+    gcol = mix(gcol, aut * (0.9 + k * 0.4), u_season.x * 0.8 * top);
+    gcol = mix(gcol, win * (0.95 + k * 0.1), u_season.y * 0.8 * top);
+    return gcol;
+  }
+  if (isb(2.0)) {
+    float sp = nr > 0.0 ? step(0.78, vn(q * 1.9)) * nr : 0.0;
+    return mix(col * (1.0 + grain * 0.9), col * 0.62, sp);
+  }
+  if (isb(3.0) || isb(14.0) || isb(15.0) || isb(16.0) || isb(17.0) || isb(18.0) || isb(30.0)) {
+    vec3 sc = vec3(0.50, 0.46, 0.60);
+    float cr = nr > 0.0 ? 1.0 - smoothstep(0.0, 0.035, abs(vn(q * 0.7) - 0.5)) : 0.0;
+    if (isb(14.0)) {
+      float c1 = nr > 0.0 ? vn(q * 0.55) : 0.5;
+      float id = floor(c1 * 6.0) / 6.0;
+      float ed = abs(fract(c1 * 6.0) - 0.5) > 0.44 ? 1.0 : 0.0;
+      return col * (0.80 + id * 0.45 + grain * 0.5) * (1.0 - ed * 0.35 * nr);
+    }
+    if (isb(3.0)) return col * (1.0 + grain * 1.1 - cr * 0.30 * nr);
+    float sp = nr > 0.0 ? smoothstep(0.60, 0.70, vn(q * 1.6 + 3.0)) : 0.0;
+    return mix(sc * (1.0 + grain * 1.0 - cr * 0.25 * nr), col * (1.05 + grain * 0.5), sp);
+  }
+  if (isb(4.0)) {
+    float rp = nr > 0.0 ? vn(vec3(q.x * 0.6 + q.y * 0.4, q.y, q.z * 0.6)) - 0.5 : 0.0;
+    return col * (1.0 + grain * 1.2 + rp * 0.14 * nr);
+  }
+  if (isb(5.0)) {
+    float sp = nr > 0.0 ? step(0.965, h3(floor(q * 3.0))) * 0.16 * nr : 0.0;
+    return col * (1.0 + grain * 0.35) + vec3(sp);
+  }
+  if (isb(6.0)) {
+    float bk = nr > 0.0 ? vn(vec3(q.x * 2.0, q.y * 0.35, q.z * 2.0)) - 0.5 : 0.0;
+    float rings = nr > 0.0 ? sin(vn(q * 0.7) * 18.0) * 0.12 : 0.0;
+    return mix(col * (1.0 + bk * 0.9 * nr + grain * 0.4), col * (1.0 + rings * nr + grain * 0.3), top);
+  }
+  if (isb(7.0)) {
+    float bl = nr > 0.0 ? vn(q * 0.9) - 0.5 : 0.0;
+    vec3 lc = col * (1.0 + bl * 0.55 * nr + grain * 0.6);
+    lc = mix(lc, vec3(0.88, 0.48, 0.14) * (0.85 + bl * 0.5), u_season.x * 0.85);
+    lc = mix(lc, vec3(0.52, 0.40, 0.38) * (0.9 + bl * 0.3), u_season.y * 0.7);
+    return lc;
+  }
+  if (isb(12.0)) {
+    float rows = dot(v_loc, u_up) * 4.0;
+    float line = step(fract(rows), 0.07);
+    float lt = step(fract(v_loc.x * 2.0), 0.07);
+    float ln = mix(line, lt, top) * nr;
+    return col * (1.0 + grain * 0.8 - ln * 0.30);
+  }
+  if (isb(20.0)) {
+    vec3 t = cross(u_up, n);
+    float tl = length(t);
+    if (tl > 0.2 && top < 0.5) {
+      t = t / tl;
+      float row = dot(v_loc, u_up) * 2.0;
+      float cx = dot(v_loc, t) * 1.2 + 0.5 * floor(row);
+      float m = clamp(step(fract(row), 0.09) + step(fract(cx), 0.07), 0.0, 1.0) * nr;
+      return mix(col * (1.0 + grain * 0.7), vec3(0.78, 0.74, 0.70), m);
+    }
+    return col * (1.0 + grain * 0.7);
+  }
+  return col * (1.0 + grain * 0.5);
+}
 void main(){
   vec3 n = normalize(v_nrm);
+  bool water = isb(9.0);
+  if (water) {
+    vec3 p = v_loc * 0.9;
+    float t = u_time;
+    vec3 pert = vec3(vn(p + vec3(t * 0.6, 0.0, t * 0.35)), vn(p * 1.7 + vec3(0.0, t * 0.8, t * 0.5) + 5.0), vn(p * 1.3 + vec3(t * 0.4, t * 0.3, 0.0) + 9.0)) - 0.5;
+    float wk = 0.55 * (1.0 - smoothstep(150.0, 600.0, v_dist));
+    n = normalize(n + (pert - n * dot(pert, n)) * wk);
+  }
   float ndl = max(dot(n, u_ldir), 0.0);
   float sh = 1.0;
   if (u_shadow > 0.5 && ndl > 0.0 && v_emis < 0.5) {
@@ -52,16 +148,28 @@ void main(){
     }
   }
   vec3 light = u_amb * (0.72 + 0.28 * dot(n, u_up)) * 0.85 + u_lcol * ndl * 0.62 * sh;
-  vec3 c = v_col.rgb * light * v_col.a;
+  vec3 albedo = v_emis > 0.5 ? v_col.rgb : surface(v_col.rgb, normalize(v_nrm));
+  vec3 c = albedo * light * v_col.a;
   c = mix(c, v_col.rgb * 1.1, v_emis);
+  float alpha = u_alpha;
+  vec3 vd = normalize(v_rel);
+  if (water) {
+    vec3 V = -vd;
+    float fr = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
+    vec3 skyc = u_fog * 1.05 + u_amb * 0.1;
+    c = mix(c, skyc, 0.12 + fr * 0.55);
+    vec3 R = reflect(-u_ldir, n);
+    float sp = pow(max(dot(R, V), 0.0), 90.0) * step(0.0, dot(u_ldir, u_up));
+    c += u_lcol * sp * 0.9 * u_fogamt;
+    alpha = clamp(u_alpha + fr * 0.3, 0.0, 1.0);
+  }
   float d = clamp((v_dist * u_fogk - 0.55) / 0.45, 0.0, 1.0);
   float f = d * d * (3.0 - 2.0 * d) * u_fogamt;
   // Havo tumani: uzoqdagi narsa ko'kimtir, quyosh tomonda yorug'roq (Rayleigh/Mie sochilishi)
-  vec3 vd = normalize(v_rel);
   float sun = pow(max(dot(vd, u_ldir), 0.0), 5.0);
   vec3 fogc = u_fog * vec3(0.92, 0.98, 1.06) + u_lcol * sun * 0.35;
   c = mix(c, c * vec3(0.86, 0.93, 1.08), min(f * 1.4, 1.0));
-  gl_FragColor = vec4(mix(c, fogc, f), u_alpha);
+  gl_FragColor = vec4(mix(c, fogc, f), alpha);
 }";
 
 const SH_VS: &str = "
@@ -93,7 +201,9 @@ precision mediump float;
 varying vec2 v_p;
 uniform vec3 u_fwd; uniform vec3 u_right; uniform vec3 u_camup; uniform vec2 u_tan;
 uniform vec3 u_sun; uniform vec3 u_top; uniform vec3 u_hor; uniform float u_night;
-uniform vec3 u_up; uniform float u_atm; uniform float u_sunel;
+uniform vec3 u_up; uniform float u_atm; uniform float u_sunel; uniform float u_time; uniform float u_cover;
+float h2(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn2(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
 float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){
   vec3 d = normalize(u_fwd + u_right * (v_p.x * u_tan.x) + u_camup * (v_p.y * u_tan.y));
@@ -113,6 +223,21 @@ void main(){
     float star = step(0.985, r);
     float tw = smoothstep(0.35, 0.0, length(fract(q) - 0.5));
     col += vec3(1.0) * star * tw * sa * (0.5 + 0.5 * hash(id + 7.0));
+  }
+  if (h > 0.01 && u_atm > 0.05) {
+    vec3 ax = abs(u_up.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 t1 = normalize(cross(u_up, ax)); vec3 t2 = cross(u_up, t1);
+    vec2 p = vec2(dot(d, t1), dot(d, t2)) / max(h, 0.06) * 0.55 + vec2(u_time * 0.012, u_time * 0.004);
+    float f = 0.0; float am = 0.5;
+    for (int i = 0; i < 4; i++) { f += am * vn2(p); p = p * 2.03 + 17.0; am *= 0.5; }
+    float dens = smoothstep(0.62 - u_cover * 0.30, 0.86 - u_cover * 0.30, f);
+    dens *= smoothstep(0.01, 0.16, h);
+    float day = clamp(u_sunel * 2.5 + 0.35, 0.0, 1.0);
+    vec3 cc = mix(vec3(0.05, 0.06, 0.10), vec3(1.0), day);
+    cc = mix(cc, u_hor * 1.1, 0.25 * (1.0 - day * day));
+    cc = mix(cc, cc * vec3(0.55, 0.58, 0.64), u_cover * 0.8);
+    cc *= 1.0 - dens * 0.25;
+    col = mix(col, cc, dens * 0.92 * u_atm);
   }
   gl_FragColor = vec4(col, 1.0);
 }";
@@ -195,6 +320,12 @@ pub struct View {
     pub h: i32,
     pub near: f32,
     pub far: f32,
+    /// Sekundlarda (to'lqin va bulut harakati uchun).
+    pub time: f32,
+    /// Bulut qoplami [0,1].
+    pub cover: f32,
+    /// Fasl ranglari: (kuz, qish).
+    pub season: [f32; 2],
 }
 
 #[derive(Default, Clone, Copy, Debug)]
@@ -215,6 +346,8 @@ struct WorldU {
     alpha: i32,
     up: i32,
     fogamt: i32,
+    time: i32,
+    season: i32,
     lvp: i32,
     sm: i32,
     shadow: i32,
@@ -225,7 +358,7 @@ pub struct Renderer {
     sky_p: u32,
     hud_p: u32,
     wu: WorldU,
-    sky_u: [i32; 12],
+    sky_u: [i32; 13],
     hud_scr: i32,
     hud_tex_u: i32,
     idx: u32,
@@ -267,12 +400,14 @@ impl Renderer {
             alpha: uniform(world_p, "u_alpha"),
             up: uniform(world_p, "u_up"),
             fogamt: uniform(world_p, "u_fogamt"),
+            time: uniform(world_p, "u_time"),
+            season: uniform(world_p, "u_season"),
             lvp: uniform(world_p, "u_lvp"),
             sm: uniform(world_p, "u_sm"),
             shadow: uniform(world_p, "u_shadow"),
         };
-        let names = ["u_fwd", "u_right", "u_camup", "u_tan", "u_sun", "u_top", "u_hor", "u_night", "u_up", "u_atm", "u_sunel", "u_unused"];
-        let mut sky_u = [0i32; 12];
+        let names = ["u_fwd", "u_right", "u_camup", "u_tan", "u_sun", "u_top", "u_hor", "u_night", "u_up", "u_atm", "u_sunel", "u_time", "u_cover"];
+        let mut sky_u = [0i32; 13];
         for (i, n) in names.iter().enumerate() {
             sky_u[i] = uniform(sky_p, n);
         }
@@ -382,6 +517,8 @@ impl Renderer {
             glUniform3f(self.sky_u[8], v.local_up.x, v.local_up.y, v.local_up.z);
             glUniform1f(self.sky_u[9], v.atm);
             glUniform1f(self.sky_u[10], sky.sun.dot(v.local_up));
+            glUniform1f(self.sky_u[11], v.time);
+            glUniform1f(self.sky_u[12], v.cover);
             glBindBuffer(ARRAY_BUFFER, self.sky_vbo);
             glEnableVertexAttribArray(0);
             glDisableVertexAttribArray(1);
@@ -464,6 +601,8 @@ impl Renderer {
             glUniform1i(self.wu.sm, 1);
             glActiveTexture(TEXTURE0);
             glUniform1f(self.wu.fogamt, v.atm);
+            glUniform1f(self.wu.time, v.time);
+            glUniform2f(self.wu.season, v.season[0], v.season[1]);
             glBindBuffer(ELEMENT_ARRAY_BUFFER, self.idx);
         }
         let mut vis: Vec<(&GpuMesh, [f32; 3])> = Vec::with_capacity(meshes.len());

@@ -84,7 +84,7 @@ fn ekran_rasmlari() {
         let img = app.read_pixels(W, H);
         save("0-oyoq-ostida", &img);
         let up = gigacraft::math::d_f32(app.game.player.up());
-        let hor = sky::state(app.game.time, up).hor;
+        let hor = sky::state_at(app.game.time, up, app.game.decl()).hor;
         let hor = [hor[0] * 255.0, hor[1] * 255.0, hor[2] * 255.0];
         assert!(app.game.player.altitude() > 200.0, "sinov baland joyda bo'lishi kerak: {}", app.game.player.altitude());
         let mut ground = 0;

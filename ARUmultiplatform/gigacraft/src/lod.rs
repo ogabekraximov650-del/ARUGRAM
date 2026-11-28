@@ -3,7 +3,7 @@
 use crate::blocks::*;
 use crate::gen::{Gen, CRYS_CELL, TREE_CELL};
 use crate::math::*;
-use crate::mesh::{push_quad, quad_normal, rel, vtx, Vertex};
+use crate::mesh::{push_quad, quad_normal, rel, vtx, vtx_m, Vertex};
 use crate::noise::{hash2, unit as unit01};
 use crate::planet::*;
 
@@ -204,7 +204,8 @@ pub fn build_tile(g: &Gen, lf: Leaf) -> Vec<Vertex> {
             };
             let q = [pt(a0, b0, t), pt(a1, b0, t), pt(a1, b1, t), pt(a0, b1, t)];
             let up = [dc[0] as f32, dc[1] as f32, dc[2] as f32];
-            push_quad(&mut out, [vtx(rel(q[0], anchor), tcol, 1.0, up, false), vtx(rel(q[1], anchor), tcol, 1.0, up, false), vtx(rel(q[2], anchor), tcol, 1.0, up, false), vtx(rel(q[3], anchor), tcol, 1.0, up, false)]);
+            let mt = if h < wl { WATER } else { 0 };
+            push_quad(&mut out, [vtx_m(rel(q[0], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[1], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[2], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[3], anchor), tcol, 1.0, up, false, mt)]);
             let inside = d_mul(dc, t - 1.0);
             // (qo'shni siljish, chekka nuqtalari)
             let dirs: [(i32, i32, (i64, i64), (i64, i64)); 4] = [(-1, 0, (a0, b0), (a0, b1)), (1, 0, (a1, b0), (a1, b1)), (0, -1, (a0, b0), (a1, b0)), (0, 1, (a0, b1), (a1, b1))];

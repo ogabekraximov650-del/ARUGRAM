@@ -9,6 +9,9 @@ pub const COW: u8 = 0;
 pub const SHEEP: u8 = 1;
 pub const CHICKEN: u8 = 2;
 pub const ZOMBIE: u8 = 3;
+pub const DEER: u8 = 4;
+pub const CAMEL: u8 = 5;
+pub const BEAR: u8 = 6;
 
 pub fn hostile(kind: u8) -> bool {
     kind == ZOMBIE
@@ -19,6 +22,9 @@ pub fn max_hp(kind: u8) -> f32 {
         COW => 10.0,
         SHEEP => 8.0,
         CHICKEN => 4.0,
+        DEER => 12.0,
+        CAMEL => 18.0,
+        BEAR => 30.0,
         _ => 20.0,
     }
 }
@@ -29,6 +35,9 @@ pub fn speed(kind: u8) -> f64 {
         COW => 5.0,
         SHEEP => 5.5,
         CHICKEN => 6.0,
+        DEER => 9.0,
+        CAMEL => 6.0,
+        BEAR => 6.5,
         _ => 10.5,
     }
 }
@@ -39,6 +48,9 @@ pub fn size(kind: u8) -> (f64, f64) {
         COW => (2.2, 5.0),
         SHEEP => (2.0, 4.6),
         CHICKEN => (1.0, 3.0),
+        DEER => (2.0, 7.5),
+        CAMEL => (2.4, 8.2),
+        BEAR => (2.8, 5.4),
         _ => (1.2, 7.4),
     }
 }
@@ -48,6 +60,9 @@ pub fn name(kind: u8) -> &'static str {
         COW => "SIGIR",
         SHEEP => "QO'Y",
         CHICKEN => "TOVUQ",
+        DEER => "KIYIK",
+        CAMEL => "TUYA",
+        BEAR => "AYIQ",
         _ => "ZOMBI",
     }
 }
@@ -278,6 +293,47 @@ fn parts(kind: u8) -> Vec<Part> {
                 ([0.8, 1.0, -1.3], [0.35, 1.0, 0.35], d, true),
             ]
         }
+        DEER => {
+            let t = [0.62, 0.42, 0.25];
+            let d = [0.40, 0.26, 0.15];
+            vec![
+                ([0.0, 4.2, 0.0], [0.9, 1.1, 2.0], t, false),
+                ([0.0, 6.0, 2.3], [0.45, 1.0, 0.5], t, false),
+                ([0.0, 7.0, 2.8], [0.55, 0.55, 0.8], t, false),
+                ([-0.45, 8.0, 2.6], [0.1, 0.55, 0.1], d, false),
+                ([0.45, 8.0, 2.6], [0.1, 0.55, 0.1], d, false),
+                ([-0.6, 1.9, 1.5], [0.25, 1.9, 0.25], d, true),
+                ([0.6, 1.9, 1.5], [0.25, 1.9, 0.25], d, true),
+                ([-0.6, 1.9, -1.5], [0.25, 1.9, 0.25], d, true),
+                ([0.6, 1.9, -1.5], [0.25, 1.9, 0.25], d, true),
+            ]
+        }
+        CAMEL => {
+            let t = [0.80, 0.66, 0.40];
+            let d = [0.62, 0.50, 0.30];
+            vec![
+                ([0.0, 5.0, 0.0], [1.2, 1.3, 2.4], t, false),
+                ([0.0, 6.6, -0.3], [0.8, 0.7, 0.9], t, false),
+                ([0.0, 6.4, 2.7], [0.45, 1.3, 0.45], t, false),
+                ([0.0, 7.8, 3.4], [0.55, 0.5, 0.9], t, false),
+                ([-0.7, 2.2, 1.7], [0.3, 2.2, 0.3], d, true),
+                ([0.7, 2.2, 1.7], [0.3, 2.2, 0.3], d, true),
+                ([-0.7, 2.2, -1.7], [0.3, 2.2, 0.3], d, true),
+                ([0.7, 2.2, -1.7], [0.3, 2.2, 0.3], d, true),
+            ]
+        }
+        BEAR => {
+            let w = [0.93, 0.94, 0.96];
+            vec![
+                ([0.0, 3.4, 0.0], [1.6, 1.6, 2.6], w, false),
+                ([0.0, 4.2, 3.0], [0.9, 0.9, 1.0], w, false),
+                ([0.0, 3.9, 4.0], [0.3, 0.25, 0.2], [0.10, 0.10, 0.12], false),
+                ([-1.0, 1.1, 1.8], [0.55, 1.1, 0.55], w, true),
+                ([1.0, 1.1, 1.8], [0.55, 1.1, 0.55], w, true),
+                ([-1.0, 1.1, -1.8], [0.55, 1.1, 0.55], w, true),
+                ([1.0, 1.1, -1.8], [0.55, 1.1, 0.55], w, true),
+            ]
+        }
         CHICKEN => vec![
             ([0.0, 1.6, 0.0], [0.7, 0.7, 0.9], [0.98, 0.98, 0.95], false),
             ([0.0, 2.6, 0.9], [0.4, 0.45, 0.4], [0.98, 0.98, 0.95], false),
@@ -441,7 +497,7 @@ mod tests {
     fn quti_va_zarrachalar_cho_qqilari() {
         let w = World::new(1);
         let g = ground(&w, find_spawn(&w), true).unwrap();
-        for kind in [COW, SHEEP, CHICKEN, ZOMBIE] {
+        for kind in [COW, SHEEP, CHICKEN, ZOMBIE, DEER, CAMEL, BEAR] {
             let m = Mob::new(kind, g, d_cross(d_norm(g), [0.0, 0.0, 1.0]));
             let mut v = Vec::new();
             mob_vertices(&m, g, &mut v);

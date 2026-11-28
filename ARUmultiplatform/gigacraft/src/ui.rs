@@ -118,6 +118,8 @@ pub enum PauseAct {
     Slot,
     /// Mahalliy tarmoq (Wi-Fi) ko'p o'yinchi.
     Net,
+    /// Yil faslini almashtirish.
+    Season,
 }
 
 pub struct Layout {
@@ -233,14 +235,15 @@ impl Layout {
             PauseAct::SensDown => (px + m, row(4.0), 150.0 * s, bh),
             PauseAct::SensUp => (px + m + inner - 150.0 * s, row(4.0), 150.0 * s, bh),
             PauseAct::Dim => (px + m, row(5.0), inner, bh),
-            PauseAct::Slot => (px + m, row(6.0), inner, bh),
+            PauseAct::Slot => (px + m, row(6.0), inner / 2.0 - 8.0 * s, bh),
+            PauseAct::Season => (px + m + inner / 2.0 + 8.0 * s, row(6.0), inner / 2.0 - 8.0 * s, bh),
             PauseAct::Net => (px + m, row(7.0), inner, bh),
         }
     }
 
     pub fn pause_at(&self, x: f32, y: f32) -> Option<PauseAct> {
         use PauseAct::*;
-        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Net].into_iter().find(|&a| {
+        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Season, Net].into_iter().find(|&a| {
             let (bx, by, bw, bh) = self.pause_btn(a);
             x >= bx && x <= bx + bw && y >= by && y <= by + bh
         })
@@ -355,6 +358,9 @@ pub struct UiState {
     pub status: String,
     pub dim: u8,
     pub slot: u8,
+    pub season: &'static str,
+    pub stamina: f32,
+    pub winded: bool,
     /// Tarmoq yoqilgan bo'lsa — ko'rinayotgan boshqa o'yinchilar soni.
     pub net: Option<usize>,
     pub sel: usize,
@@ -491,6 +497,13 @@ pub fn draw(h: &mut Hud, l: &Layout, u: &UiState) {
     }
     if u.rain > 0.02 {
         draw_rain(h, l, u.rain);
+    }
+    if u.stamina < 0.995 {
+        let (bw, bh) = (360.0 * s, 9.0 * s);
+        let (bx, by) = ((l.w - bw) * 0.5, l.slot_y - 34.0 * s);
+        h.rrect(bx, by, bw, bh, bh * 0.5, rgba(0, 0, 0, 150));
+        let col = if u.winded { rgba(230, 120, 40, 255) } else { rgba(110, 220, 120, 255) };
+        h.rrect(bx, by, (bw * u.stamina.clamp(0.0, 1.0)).max(bh), bh, bh * 0.5, col);
     }
     if u.survival {
         draw_vitals(h, l, u);
@@ -732,7 +745,8 @@ fn draw_pause(h: &mut Hud, l: &Layout, u: &UiState) {
     b(h, PauseAct::Sunset, "KECH", dark, WHITE);
     b(h, PauseAct::Night, "TUN", dark, WHITE);
     b(h, PauseAct::Dim, if u.dim == 0 { "OLCHAM: YER  ->  OY" } else { "OLCHAM: OY  ->  YER" }, dark, WHITE);
-    b(h, PauseAct::Slot, &format!("SAQLASH O'RNI: {}  (KEYINGISI)", u.slot), dark, WHITE);
+    b(h, PauseAct::Slot, &format!("O'RIN: {} (KEYINGI)", u.slot), dark, WHITE);
+    b(h, PauseAct::Season, &format!("FASL: {}", u.season), dark, WHITE);
     let net_label = match u.net {
         None => "TARMOQ: O'CHIQ".to_string(),
         Some(n) => format!("TARMOQ: YOQILGAN  ({} O'YINCHI)", n),
@@ -811,7 +825,7 @@ mod tests {
     fn menyu_va_blok_oynasi_tugmalari() {
         for &(w, h) in &[(2400.0f32, 1080.0f32), (1600.0, 720.0)] {
             let l = Layout::new(w, h);
-            for a in [PauseAct::Resume, PauseAct::Mode, PauseAct::Quality, PauseAct::Day, PauseAct::Sunset, PauseAct::Night, PauseAct::SensDown, PauseAct::SensUp, PauseAct::Dim, PauseAct::Slot, PauseAct::Net] {
+            for a in [PauseAct::Resume, PauseAct::Mode, PauseAct::Quality, PauseAct::Day, PauseAct::Sunset, PauseAct::Night, PauseAct::SensDown, PauseAct::SensUp, PauseAct::Dim, PauseAct::Slot, PauseAct::Season, PauseAct::Net] {
                 let (x, y, bw, bh) = l.pause_btn(a);
                 assert_eq!(l.pause_at(x + bw * 0.5, y + bh * 0.5), Some(a));
                 let (px, py, pw, ph) = l.panel();

@@ -106,6 +106,12 @@ pub struct Game {
     pub net: Option<Net>,
     /// O'lchamlar bo'yicha oxirgi joy (boshqa o'lchamga o'tib, qaytganda tiklanadi).
     pub dim_pos: [Option<D3>; 2],
+    /// Yil fasli [0,1): 0 — 1-yanvar. Boshlanishda haqiqiy sana bo'yicha.
+    pub season: f32,
+    /// Muhit tovushlari: (shamol, suv, qushlar, chirildoq).
+    pub ambient: [f32; 4],
+    amb_t: f32,
+    water_d: f32,
 }
 
 /// O'yin sessiyalari orasida saqlanadigan holat.
@@ -138,6 +144,51 @@ pub fn chest_key(c: &Cell) -> ChestKey {
 /// O'lchamga bog'langan sandiq kaliti (Oy sandiqlari Yernikiga aralashmasin).
 pub fn chest_key_dim(c: &Cell, dim: u8) -> ChestKey {
     (c.f + 8 * dim, c.u, c.v, c.r)
+}
+
+/// Zamin turiga mos qadam tovushi.
+pub fn step_sfx(b: u8) -> Sfx {
+    match b {
+        SAND => Sfx::StepSand,
+        SNOW => Sfx::StepSnow,
+        STONE | COBBLE | COAL_ORE | IRON_ORE | GOLD_ORE | DIAMOND_ORE | REDSTONE_ORE | BRICK | FURNACE | GLASS | CRYSTAL => Sfx::StepStone,
+        PLANK | LOG | CRAFTING | CHEST | LOOTCHEST | ENCHANT => Sfx::StepWood,
+        _ => Sfx::StepGrass,
+    }
+}
+
+/// Yer turi va iqlimga qarab hayvon tanlaydi: o'rmonda kiyik, cho'lda tuya, qor/tundrada ayiq, dalada sigir-qo'y-tovuq.
+pub fn pick_animal(surface: u8, bio: u8, r: f32) -> Option<u8> {
+    use crate::earth;
+    match surface {
+        SAND if bio == earth::DESERT => Some(entity::CAMEL),
+        SNOW => Some(entity::BEAR),
+        GRASS if bio == earth::FOREST => Some(if r < 0.6 { entity::DEER } else if r < 0.8 { entity::COW } else { entity::SHEEP }),
+        GRASS => Some(if r < 0.3 { entity::COW } else if r < 0.6 { entity::SHEEP } else if r < 0.85 { entity::CHICKEN } else { entity::DEER }),
+        DRYGRASS => Some(if r < 0.6 { entity::DEER } else { entity::SHEEP }),
+        _ => None,
+    }
+}
+
+/// Haqiqiy sana bo'yicha yil fasli [0,1).
+pub fn real_season() -> f32 {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    (((secs / 86400.0) % 365.2425) / 365.2425) as f32
+}
+
+/// Fasl nomi (shimoliy yarim shar) va keyingi faslning o'rtasi.
+pub fn season_name(f: f32) -> &'static str {
+    match f {
+        x if (0.17..0.42).contains(&x) => "BAHOR",
+        x if (0.42..0.67).contains(&x) => "YOZ",
+        x if (0.67..0.92).contains(&x) => "KUZ",
+        _ => "QISH",
+    }
+}
+
+fn bump(x: f32, c: f32, w: f32) -> f32 {
+    let d = (x - c).abs().min((x - c + 1.0).abs()).min((x - c - 1.0).abs());
+    (1.0 - d / w).clamp(0.0, 1.0)
 }
 
 /// Boshlanish joyi: Toshkent (41.3° sh.k., 69.28° sh.u.) yoki eng yaqin quruqlik.
@@ -226,6 +277,10 @@ impl Game {
             slot: 1,
             net: None,
             dim_pos: [None, None],
+            season: real_season(),
+            ambient: [0.0; 4],
+            amb_t: 5.0,
+            water_d: 0.0,
         };
         if let Some(s) = saved {
             g.player.pos = s.pos;
@@ -420,6 +475,14 @@ impl Game {
                 self.mode = Mode::Play;
             }
             PauseAct::Net => self.toggle_net(),
+            PauseAct::Season => {
+                self.season = match season_name(self.season) {
+                    "BAHOR" => 0.55,
+                    "YOZ" => 0.80,
+                    "KUZ" => 0.97,
+                    _ => 0.30,
+                };
+            }
             PauseAct::SensDown => self.sens = ((self.sens - 0.2) * 10.0).round() / 10.0,
             PauseAct::SensUp => self.sens = ((self.sens + 0.2) * 10.0).round() / 10.0,
         }
@@ -484,6 +547,22 @@ impl Game {
         self.rain = 0.0;
         self.rain_to = 0.0;
         self.say(if dim == 1 { "OY: OG'IRLIK 6 BARAVAR KAM, HAVO YO'Q" } else { "YERGA QAYTDINGIZ" });
+    }
+
+    /// Quyosh og'ishi (hozirgi fasl bo'yicha).
+    pub fn decl(&self) -> f32 {
+        sky::declination(self.season)
+    }
+
+    /// Fasl o'zgarishi bo'yicha rang ko'rsatkichlari: (kuz, qish) [0,1]. Tropiklarda va Oyda fasl yo'q.
+    pub fn season_tint(&self) -> [f32; 2] {
+        if self.dim == 1 {
+            return [0.0, 0.0];
+        }
+        let up = self.player.up();
+        let f = if up[1] >= 0.0 { self.season } else { (self.season + 0.5).fract() };
+        let k = (((up[1].abs() as f32) - 0.26) / 0.35).clamp(0.0, 1.0);
+        [bump(f, 0.78, 0.10) * k, bump(f, 0.97, 0.10) * k]
     }
 
     pub fn eye_dir(&self) -> D3 {
@@ -750,6 +829,8 @@ impl Game {
                 let r = entity::rnd(&mut self.rng);
                 let drop: Option<(Item, u32)> = match kind {
                     entity::COW => Some((items::RAW_MEAT, 1 + (r * 2.0) as u32)),
+                    entity::DEER | entity::CAMEL => Some((items::RAW_MEAT, 2)),
+                    entity::BEAR => Some((items::RAW_MEAT, 3)),
                     entity::SHEEP | entity::CHICKEN => Some((items::RAW_MEAT, 1)),
                     _ if r < 0.5 => Some((items::COAL, 1)),
                     _ if r < 0.7 => Some((items::IRON_INGOT, 1)),
@@ -880,7 +961,11 @@ impl Game {
             return;
         }
         self.player.gravity = if self.dim == 1 { 1.0 / 6.0 } else { 1.0 };
-        self.time = (self.time + dt / DAY_SECS).fract();
+        let t1 = self.time + dt / DAY_SECS;
+        if t1 >= 1.0 {
+            self.season = (self.season + 1.0 / 365.25).fract();
+        }
+        self.time = t1.fract();
         let r = self.layout().joy_r;
         let mut mv = [0.0f32, 0.0];
         for t in &self.touches {
@@ -1038,15 +1123,29 @@ impl Game {
         self.aim();
     }
 
-    /// Qadam tovushi.
+    /// Qadam tovushi: yer turiga qarab (o't, qum, tosh, qor, yog'och); suvda chayqalish.
     fn footsteps(&mut self) {
         let moved = d_len(d_sub(self.player.pos, self.step_pos));
         self.step_pos = self.player.pos;
-        if moved < 20.0 && self.player.on_ground && !self.player.flying {
+        if moved >= 20.0 || self.player.flying {
+            return;
+        }
+        if self.player.in_water {
+            self.water_d += moved as f32;
+            if self.water_d > 12.0 {
+                self.water_d = 0.0;
+                self.sfx.push(Sfx::Splash);
+            }
+            return;
+        }
+        if self.player.on_ground {
             self.step_d += moved as f32;
-            if self.step_d > 9.0 {
+            let every = if self.player.running { 7.0 } else { 9.0 };
+            if self.step_d > every {
                 self.step_d = 0.0;
-                self.sfx.push(Sfx::Step);
+                let up = self.player.up();
+                let under = self.world.block(&cell_at(d_sub(self.player.pos, d_mul(up, 0.3))));
+                self.sfx.push(step_sfx(under));
             }
         }
     }
@@ -1087,6 +1186,13 @@ impl Game {
             }
         }
         entity::step_particles(&mut self.parts, dt);
+        self.amb_t += dt;
+        if self.amb_t >= 1.0 {
+            self.amb_t = 0.0;
+            self.update_ambient();
+        }
+        let used = self.inv.s.iter().filter(|s| !s.is_empty()).count() as f64;
+        self.player.load = if self.survival { used / items::SLOTS as f64 } else { 0.0 };
         self.speed_t = (self.speed_t - dt).max(0.0);
         self.jump_t = (self.jump_t - dt).max(0.0);
         self.player.speed_mult = if self.speed_t > 0.0 { 1.4 } else { 1.0 };
@@ -1138,6 +1244,35 @@ impl Game {
         self.rain += (self.rain_to - self.rain) * (dt * 0.15).min(1.0);
     }
 
+    /// Muhit tovushlarini hisoblaydi: shamol (balandlik, yomg'ir), suv (yaqin ko'l/daryo), qushlar (kunduz, o'rmon), chirildoq (tun).
+    fn update_ambient(&mut self) {
+        if self.dim == 1 {
+            self.ambient = [0.0; 4];
+            return;
+        }
+        let ppos = self.player.pos;
+        let up = self.player.up();
+        let night = sky::state_at(self.time, d_f32(up), self.decl()).night;
+        let wind = (0.12 + (self.player.agl / 500.0).clamp(0.0, 0.6) + self.rain as f64 * 0.3).min(1.0) as f32;
+        let (right, _, fwd) = self.player.camera_basis_flat();
+        let mut water = 0.0;
+        for k in 0..6 {
+            let a = k as f64 * std::f64::consts::TAU / 6.0;
+            let p = d_add(ppos, d_mul(d_add(d_mul(right, a.cos()), d_mul(fwd, a.sin())), 30.0));
+            let t = self.world.gen.terrain(d_norm(p));
+            if t.wl > t.h {
+                water = 0.8;
+                break;
+            }
+        }
+        let t0 = self.world.gen.terrain(d_norm(ppos));
+        let green = (t0.kind == GRASS || t0.kind == DRYGRASS) && self.player.agl < 150.0;
+        let forest = if t0.bio == crate::earth::FOREST { 1.0 } else { 0.6 };
+        let birds = if night < 0.3 && self.rain < 0.2 && green { forest } else { 0.0 };
+        let crickets = if night > 0.6 && self.rain < 0.3 && green { 0.8 } else { 0.0 };
+        self.ambient = [wind, water, birds, crickets];
+    }
+
     fn try_spawn(&mut self) {
         if self.dim == 1 {
             return;
@@ -1149,7 +1284,7 @@ impl Game {
         if !want_hostile && passive >= 7 {
             return;
         }
-        let kind = if want_hostile { entity::ZOMBIE } else { (entity::rnd(&mut self.rng) * 2.99) as u8 };
+        let mut kind = if want_hostile { entity::ZOMBIE } else { entity::COW };
         let a = entity::rnd(&mut self.rng) * std::f32::consts::TAU;
         let dist = if want_hostile { 40.0 + entity::rnd(&mut self.rng) as f64 * 40.0 } else { 45.0 + entity::rnd(&mut self.rng) as f64 * 65.0 };
         let (right, _, fwd) = self.player.camera_basis_flat();
@@ -1158,8 +1293,11 @@ impl Game {
         let Some(g) = entity::ground(&self.world, p, true) else { return };
         if !want_hostile {
             let below = cell_at(d_sub(g, d_mul(d_norm(g), 0.5)));
-            if !matches!(self.world.block(&below), GRASS | DRYGRASS) {
-                return;
+            let bio = self.world.gen.terrain(d_norm(g)).bio;
+            let r = entity::rnd(&mut self.rng);
+            match pick_animal(self.world.block(&below), bio, r) {
+                Some(k) => kind = k,
+                None => return,
             }
         }
         self.mobs.push(Mob::new(kind, g, dirv));
@@ -1244,6 +1382,9 @@ impl Game {
             cursor_pos: self.cursor_pos,
             dim: self.dim,
             slot: self.slot,
+            season: season_name(self.season),
+            stamina: self.player.stamina as f32,
+            winded: self.player.winded,
             net: self.net.as_ref().map(|n| n.visible(self.dim)),
             rain: self.rain,
             status: {
@@ -2017,6 +2158,64 @@ mod tests {
         g.world.set_logging(false);
         g.world.set_block(&t.cell, STONE);
         assert!(g.world.take_outbox().is_empty());
+    }
+
+    #[test]
+    fn hayvonlar_iqlimga_qarab_va_qadam_tovushi() {
+        use crate::earth;
+        assert_eq!(pick_animal(SAND, earth::DESERT, 0.5), Some(entity::CAMEL));
+        assert_eq!(pick_animal(SAND, earth::GRASS, 0.5), None, "plyajda hayvon yo'q");
+        assert_eq!(pick_animal(SNOW, earth::ICE, 0.5), Some(entity::BEAR));
+        assert_eq!(pick_animal(GRASS, earth::FOREST, 0.1), Some(entity::DEER));
+        assert_eq!(pick_animal(GRASS, earth::GRASS, 0.1), Some(entity::COW));
+        assert_eq!(pick_animal(WATER, earth::GRASS, 0.1), None);
+        assert_eq!(step_sfx(SAND), Sfx::StepSand);
+        assert_eq!(step_sfx(STONE), Sfx::StepStone);
+        assert_eq!(step_sfx(PLANK), Sfx::StepWood);
+        assert_eq!(step_sfx(SNOW), Sfx::StepSnow);
+        assert_eq!(step_sfx(GRASS), Sfx::StepGrass);
+    }
+
+    #[test]
+    fn fasl_va_quyosh_ozgaradi() {
+        let mut g = game_on_floor();
+        g.season = 0.47; // yoz
+        let summer = g.decl();
+        g.season = 0.97; // qish
+        assert!(summer > 0.3 && g.decl() < -0.3);
+        assert_eq!(season_name(0.30), "BAHOR");
+        assert_eq!(season_name(0.55), "YOZ");
+        assert_eq!(season_name(0.80), "KUZ");
+        assert_eq!(season_name(0.05), "QISH");
+        // pauza tugmasi fasllarni aylantiradi
+        g.season = 0.30;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            g.pause_action(PauseAct::Season);
+            seen.push(season_name(g.season));
+        }
+        assert_eq!(seen, vec!["YOZ", "KUZ", "QISH", "BAHOR"]);
+        // fasl rangi: o'rta kenglikda kuzda kuz ko'rsatkichi katta, Oyda yo'q
+        g.player.pos = d_mul(crate::earth::latlon_dir(45.0, 20.0), SEA_R as f64 + 50.0);
+        g.season = 0.78;
+        assert!(g.season_tint()[0] > 0.6 && g.season_tint()[1] < 0.2);
+        g.season = 0.97;
+        assert!(g.season_tint()[1] > 0.6);
+        g.player.pos = d_mul(crate::earth::latlon_dir(2.0, 20.0), SEA_R as f64 + 50.0);
+        assert_eq!(g.season_tint(), [0.0, 0.0], "ekvatorda fasl yo'q");
+        g.dim = 1;
+        assert_eq!(g.season_tint(), [0.0, 0.0]);
+    }
+
+    #[test]
+    fn muhit_tovushlari_hisoblanadi() {
+        let mut g = game_on_floor();
+        g.update_ambient();
+        let a = g.ambient;
+        assert!(a[0] > 0.1 && a[0] <= 1.0, "shamol {a:?}");
+        g.dim = 1;
+        g.update_ambient();
+        assert_eq!(g.ambient, [0.0; 4], "Oyda havo yo'q");
     }
 
     #[test]

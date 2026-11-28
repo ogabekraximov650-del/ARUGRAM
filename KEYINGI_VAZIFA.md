@@ -7881,3 +7881,13 @@ Ikkinchi qism:
 - `net.rs`: bitta Wi-Fi'dagi ko'p o'yinchi (UDP broadcast, port 47321): o'yinchi holati va blok o'zgarishlari; server kerak emas. Manifestda INTERNET ruxsati.
 
 Qilinmagan: sehr/iksir uchun alohida retsept kitobi, internet orqali (Wi-Fi'dan tashqari) ko'p o'yinchi, Nether/End kabi qo'shimcha o'lchamlar (faqat Oy).
+
+Uchinchi qism (realizm):
+- Shader (`render.rs`): protsedur teksturalar (o't, tuproq, tosh, bruschatka, ruda, qum, qor, tana, barg, taxta, g'isht) — blok raqami `Vertex.n[3]` ga manfiy qilib yoziladi (`mesh::vtx_m`), musbat 127 — yorug'lik chiqaruvchi; suv to'lqini, Fresnel aks, quyosh yaltirashi (LOD suv ham, `lod.rs`); osmonda bulutlar (qoplam yomg'irga qarab); fasl ranglari (kuz — barg/o't, qish — oq).
+- `sky::sun_dir/state_at`: haqiqiy quyosh — kenglik, o'q og'ishi (23.44°), fasl (`Game.season`, boshlanishda haqiqiy sana); pauza menyusida FASL tugmasi.
+- `audio.rs`: zamin turiga qarab qadam (o't/qum/tosh/qor/yog'och), suvda chayqalish, muhit: shamol, daryo/ko'l, qushlar (kunduz, o'tloq/o'rmon), chirildoq (tun); Oyda jimlik.
+- Hayvonlar iqlimga qarab (`game::pick_animal`): o'rmonda kiyik, cho'lda tuya, qor/muzda ayiq, dalada sigir/qo'y/tovuq.
+- Harakat: chidamlilik (yugurish ~6 s), tepaga chiqishda sekinlashish, yuk (inventar to'laligi) va qor/qum ta'siri.
+
+Qilinmagan: aniqroq dunyo xaritasi (tashqi ma'lumot kerak), OpenStreetMap shaharlari, kichikroq bloklar (telefon uchun og'ir).
+

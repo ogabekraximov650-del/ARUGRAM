@@ -59,6 +59,14 @@ pub struct Player {
     /// Iksir ta'siri: yurish tezligi va sakrash kuchi ko'paytiruvchilari.
     pub speed_mult: f64,
     pub jump_mult: f64,
+    /// Chidamlilik [0,1]: yugurganda kamayadi, dam olganda tiklanadi.
+    pub stamina: f64,
+    /// Charchagan: chidamlilik 30% ga qaytguncha yugurib bo'lmaydi.
+    pub winded: bool,
+    /// Ko'tarilayotgan yuk [0,1] (inventar to'laligi): to'la bo'lsa tezlik ~12% kamayadi.
+    pub load: f64,
+    last_r: f64,
+    climb_s: f64,
 }
 
 /// Joyi `pos` bo'lgan o'yinchi uchun tegma asos: (o'ng, tepa, oldinga).
@@ -74,7 +82,7 @@ impl Player {
         let up = d_norm(pos);
         let r = if up[1].abs() > 0.95 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
         let heading = d_norm(d_sub(r, d_mul(up, d_dot(r, up))));
-        Player { pos, vel: [0.0; 3], heading, pitch: 0.0, on_ground: false, flying: false, fly_level: 0, in_water: false, running: false, bob_phase: 0.0, bob_amp: 0.0, land_dip: 0.0, agl: 0.0, step_smooth: 0.0, gravity: 1.0, speed_mult: 1.0, jump_mult: 1.0 }
+        Player { pos, vel: [0.0; 3], heading, pitch: 0.0, on_ground: false, flying: false, fly_level: 0, in_water: false, running: false, bob_phase: 0.0, bob_amp: 0.0, land_dip: 0.0, agl: 0.0, step_smooth: 0.0, gravity: 1.0, speed_mult: 1.0, jump_mult: 1.0, stamina: 1.0, winded: false, load: 0.0, last_r: d_len(pos), climb_s: 0.0 }
     }
 
     pub fn up(&self) -> D3 {
@@ -269,9 +277,42 @@ impl Player {
             }
             self.vel = [0.0; 3];
         }
+        let under_early = w.block(&cell_at(d_sub(self.pos, d_mul(up, 0.2))));
         let mag = (sx * sx + sy * sy).sqrt();
-        self.running = mag > 0.92 && self.on_ground && !self.in_water;
+        if self.winded && self.stamina > 0.30 {
+            self.winded = false;
+        }
+        self.running = mag > 0.92 && self.on_ground && !self.in_water && !self.winded && self.stamina > 0.02;
+        if self.running {
+            self.stamina = (self.stamina - 0.16 * dt).max(0.0);
+            if self.stamina <= 0.0 {
+                self.winded = true;
+            }
+        } else {
+            self.stamina = (self.stamina + if mag > 0.1 { 0.07 } else { 0.18 } * dt).min(1.0);
+        }
+        // Tepaga chiqishda sekinlashadi (tik qiyalikda ko'proq), yuk va yumshoq zamin ham tezlikni kamaytiradi
+        let r_now = d_len(self.pos);
+        let climb = (r_now - self.last_r) / dt.max(1e-4);
+        self.last_r = r_now;
+        if self.on_ground && climb.abs() < 400.0 {
+            self.climb_s += (climb - self.climb_s) * (6.0 * dt).min(1.0);
+        } else {
+            self.climb_s *= (1.0 - 5.0 * dt).max(0.0);
+        }
+        let slope_k = 1.0 - (self.climb_s / 18.0).clamp(0.0, 0.4);
+        let load_k = 1.0 - 0.12 * self.load.clamp(0.0, 1.0);
+        let soft_k = if self.on_ground && under_early == crate::blocks::SNOW {
+            0.85
+        } else if self.on_ground && under_early == crate::blocks::SAND {
+            0.93
+        } else {
+            1.0
+        };
         let speed = self.speed_mult
+            * slope_k
+            * load_k
+            * soft_k
             * if self.in_water {
                 WALK * 0.55
             } else if self.running {
@@ -623,5 +664,76 @@ mod odam_yurishi {
         // kamera hech qachon bir kadrda butun blokka sakramaydi
         assert!(jump < 0.9, "kamera sakradi: {jump}");
         assert!(min_smooth > -2.6);
+    }
+
+    #[test]
+    fn chidamlilik_yugurganda_tugaydi_va_tiklanadi() {
+        let w = World::new(1);
+        let (f, u0, v0) = (2u8, 30_000_000i64, 30_000_000i64);
+        let high = SEA_R + 9000;
+        for du in -300..300 {
+            for dv in -20..20 {
+                w.set_block(&Cell { f, u: u0 + du, v: v0 + dv, r: high - 1 }, STONE);
+            }
+        }
+        let mut p = Player::new(d_mul(dir(f, u0 as f64 + 0.5, v0 as f64 + 0.5), high as f64));
+        p.heading = d_norm(d_sub(dir(f, u0 as f64 + 5.5, v0 as f64 + 0.5), dir(f, u0 as f64 + 0.5, v0 as f64 + 0.5)));
+        for _ in 0..30 {
+            p.update(&w, &Input::default(), 0.016);
+        }
+        let run = Input { mv: [0.0, 1.0], ..Default::default() };
+        let mut ran = 0.0;
+        for _ in 0..(8.0 / 0.016) as usize {
+            p.update(&w, &run, 0.016);
+            if p.running {
+                ran += 0.016;
+            }
+        }
+        assert!(ran > 3.0 && ran < 7.5, "yugurish vaqti {ran}");
+        assert!(p.winded || p.stamina < 0.2, "charchamadi: {}", p.stamina);
+        // charchagan holatda yugurmaydi
+        p.stamina = 0.0;
+        p.winded = true;
+        p.update(&w, &run, 0.016);
+        assert!(!p.running);
+        // dam olsa tiklanadi
+        for _ in 0..(6.0 / 0.016) as usize {
+            p.update(&w, &Input::default(), 0.016);
+        }
+        assert!(p.stamina > 0.9 && !p.winded);
+    }
+
+    #[test]
+    fn yuk_va_qiyalik_tezlikni_kamaytiradi() {
+        let walk = |load: f64, slope: bool| {
+            let w = World::new(1);
+            let (f, u0, v0) = (2u8, 30_000_000i64, 30_000_000i64);
+            let high = SEA_R + 9000;
+            for du in -10..140 {
+                for dv in -10..10 {
+                    let rise = if slope && du > 6 { (du - 6) / 2 } else { 0 };
+                    for dr in 1..=(rise + 1) {
+                        w.set_block(&Cell { f, u: u0 + du, v: v0 + dv, r: high - 2 + dr }, STONE);
+                    }
+                    w.set_block(&Cell { f, u: u0 + du, v: v0 + dv, r: high - 2 }, STONE);
+                }
+            }
+            let mut p = Player::new(d_mul(dir(f, u0 as f64 + 0.5, v0 as f64 + 0.5), high as f64 - 1.0));
+            p.heading = d_norm(d_sub(dir(f, u0 as f64 + 5.5, v0 as f64 + 0.5), dir(f, u0 as f64 + 0.5, v0 as f64 + 0.5)));
+            p.load = load;
+            for _ in 0..30 {
+                p.update(&w, &Input::default(), 0.016);
+            }
+            let s = p.pos;
+            for _ in 0..(2.0 / 0.016) as usize {
+                p.update(&w, &Input { mv: [0.0, 0.9], ..Default::default() }, 0.016);
+            }
+            d_len(d_sub(p.pos, s))
+        };
+        let flat = walk(0.0, false);
+        let heavy = walk(1.0, false);
+        let hill = walk(0.0, true);
+        assert!(heavy < flat * 0.95 && heavy > flat * 0.8, "yuk: {heavy} / {flat}");
+        assert!(hill < flat * 0.93, "qiyalik: {hill} / {flat}");
     }
 }

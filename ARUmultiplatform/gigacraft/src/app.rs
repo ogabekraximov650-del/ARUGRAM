@@ -59,6 +59,7 @@ pub struct App {
     started: Instant,
     pub fov: f32,
     slot: u8,
+    clock: f32,
     /// Hozir faol bo'lmagan o'lchamning blok tahrirlari.
     edits_other: Vec<u8>,
     workers: usize,
@@ -139,6 +140,7 @@ impl App {
             started: Instant::now(),
             fov: 1.15,
             slot,
+            clock: 0.0,
             edits_other,
             workers,
         })
@@ -446,6 +448,7 @@ impl App {
     /// Mantiq va oqim (chizmasdan). Testlarda tez yuklash uchun alohida.
     pub fn step(&mut self, w: i32, h: i32, dt: f32) {
         self.game.resize(w as f32, h as f32);
+        self.clock = (self.clock + dt) % 100_000.0;
         if dt > 0.0 {
             self.game.fps = if self.game.fps == 0.0 { 1.0 / dt } else { self.game.fps * 0.92 + 0.08 / dt };
         }
@@ -467,6 +470,8 @@ impl App {
             crate::audio::play(s);
         }
         crate::audio::set_rain(self.game.rain);
+        let a = self.game.ambient;
+        crate::audio::set_ambient(a[0], a[1], a[2], a[3]);
         crate::audio::set_music(self.game.mode == Mode::Play);
         self.since_save += dt;
         if self.since_save > 30.0 {
@@ -479,7 +484,8 @@ impl App {
         let ready = self.game.loading >= 1.0;
         let pl = &self.game.player;
         let up = d_f32(pl.up());
-        let sky_state = if self.game.dim == 1 { sky::airless(sky::state(self.game.time, up)) } else { sky::overcast(sky::state(self.game.time, up), self.game.rain) };
+        let st = sky::state_at(self.game.time, up, self.game.decl());
+        let sky_state = if self.game.dim == 1 { sky::airless(st) } else { sky::overcast(st, self.game.rain) };
         let alt = pl.altitude().max(0.0);
         let horizon = self.horizon();
         let (r, cu, f) = pl.camera_basis();
@@ -495,6 +501,9 @@ impl App {
             h,
             near: near_plane(pl.agl),
             far: (horizon * 1.3 + 8000.0) as f32,
+            time: self.clock,
+            cover: if self.game.dim == 1 { 0.0 } else { (0.30 + self.game.rain * 0.55).min(1.0) },
+            season: self.game.season_tint(),
         };
         let meshes: Vec<&GpuMesh> = self
             .scene

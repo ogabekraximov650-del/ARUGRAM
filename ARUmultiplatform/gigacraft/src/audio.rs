@@ -16,6 +16,13 @@ pub enum Sfx {
     Groan,
     Craft,
     Moo,
+    StepGrass,
+    StepSand,
+    StepStone,
+    StepSnow,
+    StepWood,
+    Splash,
+    Chirp,
 }
 
 #[derive(Clone, Copy)]
@@ -38,6 +45,16 @@ pub struct Synth {
     lp: f32,
     next_note: f32,
     note_v: Vec<Voice>,
+    /// Muhit tovushlari: shamol, suv, qushlar, chirildoq (har biri [0,1]).
+    pub wind: f32,
+    pub water: f32,
+    pub birds: f32,
+    pub crickets: f32,
+    lp_w: f32,
+    lp_r: f32,
+    lfo: f32,
+    bird_t: u32,
+    cr_t: f32,
 }
 
 impl Default for Synth {
@@ -48,7 +65,7 @@ impl Default for Synth {
 
 impl Synth {
     pub fn new() -> Synth {
-        Synth { voices: Vec::new(), rng: 0x9E37_79B9, rain: 0.0, music: true, mt: 0.0, lp: 0.0, next_note: 3.0, note_v: Vec::new() }
+        Synth { voices: Vec::new(), rng: 0x9E37_79B9, rain: 0.0, music: true, mt: 0.0, lp: 0.0, next_note: 3.0, note_v: Vec::new(), wind: 0.0, water: 0.0, birds: 0.0, crickets: 0.0, lp_w: 0.0, lp_r: 0.0, lfo: 0.0, bird_t: 0, cr_t: 0.0 }
     }
 
     fn noise(&mut self) -> f32 {
@@ -71,6 +88,13 @@ impl Synth {
             Sfx::Groan => vec![v(95.0, -25.0, 0.1, 0.45, 2.5), v(142.0, -30.0, 0.1, 0.3, 2.5)],
             Sfx::Craft => vec![v(520.0, 300.0, 0.0, 0.25, 7.0), v(780.0, 300.0, 0.0, 0.15, 7.0)],
             Sfx::Moo => vec![v(130.0, 30.0, 0.05, 0.4, 1.6)],
+            Sfx::StepGrass => vec![v(110.0, -50.0, 0.85, 0.10, 26.0)],
+            Sfx::StepSand => vec![v(60.0, 0.0, 1.0, 0.13, 16.0)],
+            Sfx::StepStone => vec![v(240.0, -120.0, 0.55, 0.20, 40.0)],
+            Sfx::StepSnow => vec![v(70.0, 0.0, 1.0, 0.16, 12.0), v(75.0, 0.0, 1.0, 0.0, 12.0)],
+            Sfx::StepWood => vec![v(150.0, -60.0, 0.30, 0.24, 30.0)],
+            Sfx::Splash => vec![v(300.0, -200.0, 0.9, 0.22, 7.0)],
+            Sfx::Chirp => vec![v(3400.0, 900.0, 0.0, 0.05, 28.0)],
         };
         for x in list {
             if self.voices.len() < 24 {
@@ -88,6 +112,13 @@ impl Synth {
             let mut i = 0;
             while i < self.voices.len() {
                 let mut vc = self.voices[i];
+                if vc.t < 0.0 {
+                    // hali boshlanmagan (kechikkan) ovoz
+                    vc.t += dt;
+                    self.voices[i] = vc;
+                    i += 1;
+                    continue;
+                }
                 let env = (-vc.t * vc.decay).exp();
                 if env < 0.004 {
                     self.voices.swap_remove(i);
@@ -110,6 +141,35 @@ impl Synth {
                 let n = self.noise();
                 self.lp += (n - self.lp) * 0.25;
                 sum += self.lp * 0.22 * self.rain;
+            }
+            // Muhit: shamol (past chastotali shovqin, sekin to'lqinlanadi) va suv shovqini
+            if self.wind > 0.01 {
+                self.lfo += dt * 0.35;
+                let n = self.noise();
+                self.lp_w += (n - self.lp_w) * 0.035;
+                sum += self.lp_w * 0.55 * self.wind * (0.65 + 0.35 * (self.lfo * std::f32::consts::TAU).sin());
+            }
+            if self.water > 0.01 {
+                let n = self.noise();
+                self.lp_r += (n - self.lp_r) * 0.30;
+                sum += (n - self.lp_r) * 0.07 * self.water;
+            }
+            if self.birds > 0.01 {
+                self.bird_t += 1;
+                if self.bird_t >= 2205 {
+                    self.bird_t = 0;
+                    if (self.noise() + 1.0) * 0.5 < self.birds * 0.04 && self.voices.len() < 20 {
+                        let f0 = 2600.0 + (self.noise() + 1.0) * 900.0;
+                        for k in 0..3 {
+                            self.voices.push(Voice { f: f0 + k as f32 * 150.0, slide: 700.0, noise: 0.0, amp: 0.05 * (1.0 - k as f32 * 0.25), decay: 24.0 + k as f32 * 4.0, t: -(k as f32) * 0.09, phase: 0.0 });
+                        }
+                    }
+                }
+            }
+            if self.crickets > 0.01 {
+                self.cr_t += dt;
+                let gate = if (self.cr_t * 7.0).fract() < 0.4 { 1.0 } else { 0.0 };
+                sum += (self.cr_t * 4300.0 * std::f32::consts::TAU).sin() * 0.012 * self.crickets * gate;
             }
             // Sokin musiqa: sekin-asta ttanlanadigan pentatonik notalar
             if self.music {
@@ -162,6 +222,15 @@ pub fn play(s: Sfx) {
 pub fn set_rain(r: f32) {
     if let Ok(mut g) = global().lock() {
         g.rain = r.clamp(0.0, 1.0);
+    }
+}
+
+pub fn set_ambient(wind: f32, water: f32, birds: f32, crickets: f32) {
+    if let Ok(mut g) = global().lock() {
+        g.wind = wind.clamp(0.0, 1.0);
+        g.water = water.clamp(0.0, 1.0);
+        g.birds = birds.clamp(0.0, 1.0);
+        g.crickets = crickets.clamp(0.0, 1.0);
     }
 }
 
@@ -265,7 +334,7 @@ mod tests {
         let mut buf = vec![0i16; 4000];
         s.render(&mut buf);
         assert!(buf.iter().all(|&x| x == 0), "jim bo'lishi kerak");
-        for sfx in [Sfx::Break, Sfx::Place, Sfx::Hurt, Sfx::Pickup, Sfx::Step, Sfx::Eat, Sfx::Hit, Sfx::Groan, Sfx::Craft, Sfx::Moo] {
+        for sfx in [Sfx::Break, Sfx::Place, Sfx::Hurt, Sfx::Pickup, Sfx::Step, Sfx::Eat, Sfx::Hit, Sfx::Groan, Sfx::Craft, Sfx::Moo, Sfx::StepGrass, Sfx::StepSand, Sfx::StepStone, Sfx::StepSnow, Sfx::StepWood, Sfx::Splash, Sfx::Chirp] {
             s.trigger(sfx);
             let mut b = vec![0i16; 2000];
             s.render(&mut b);
@@ -292,5 +361,25 @@ mod tests {
         s2.render(&mut b2);
         assert!(b2.iter().any(|&x| x.abs() > 200), "musiqa yo'q");
         assert!(b2.iter().all(|&x| x.abs() < 20000));
+    }
+
+    #[test]
+    fn muhit_tovushlari() {
+        let loud = |f: &dyn Fn(&mut Synth)| {
+            let mut s = Synth::new();
+            s.music = false;
+            f(&mut s);
+            let mut b = vec![0i16; RATE as usize * 3];
+            s.render(&mut b);
+            b.iter().map(|&x| (x as i32).abs()).max().unwrap_or(0)
+        };
+        assert_eq!(loud(&|_| {}), 0);
+        assert!(loud(&|s| s.wind = 1.0) > 300, "shamol");
+        assert!(loud(&|s| s.water = 1.0) > 300, "suv");
+        assert!(loud(&|s| s.crickets = 1.0) > 100, "chirildoq");
+        // qushlar tasodifiy: ko'p urinishda kamida bir marta chiriqlaydi
+        assert!(loud(&|s| s.birds = 1.0) > 100, "qush");
+        // yuqori shamol past shamoldan baland
+        assert!(loud(&|s| s.wind = 1.0) > loud(&|s| s.wind = 0.1));
     }
 }

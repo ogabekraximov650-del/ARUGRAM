@@ -41,12 +41,18 @@ pub fn push_quad(parts: &mut Vec<Vec<Vertex>>, q: [Vertex; 4]) {
 }
 
 pub fn vtx(p: [f32; 3], col: [f32; 3], ao: f32, n: [f32; 3], emis: bool) -> Vertex {
+    vtx_m(p, col, ao, n, emis, 0)
+}
+
+/// Cho'qqi + material (blok raqami): shader teksturani shunga qarab chizadi. Material `n[3]` ga manfiy qilib yoziladi
+/// (musbat 127 — yorug'lik chiqaruvchi).
+pub fn vtx_m(p: [f32; 3], col: [f32; 3], ao: f32, n: [f32; 3], emis: bool, mat: u8) -> Vertex {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
     let s = |v: f32| (v.clamp(-1.0, 1.0) * 127.0).round() as i8;
     Vertex {
         p,
         c: [q(col[0]), q(col[1]), q(col[2]), q(ao)],
-        n: [s(n[0]), s(n[1]), s(n[2]), if emis { 127 } else { 0 }],
+        n: [s(n[0]), s(n[1]), s(n[2]), if emis { 127 } else { -(mat.min(127) as i8) }],
     }
 }
 
@@ -212,7 +218,7 @@ pub fn mesh_chunk_into(world: &World, cp: CP, anchor: D3, out: &mut MeshData) {
                             ry = y as f64 + block_height(b) as f64;
                         }
                         let br = if emis { 1.0 } else { AO_LEVEL[ao[ci]] * shade };
-                        vs[ci] = vtx(world_pos(pp[0], ry, pp[2]), col, br, nrm, emis);
+                        vs[ci] = vtx_m(world_pos(pp[0], ry, pp[2]), col, br, nrm, emis, b);
                     }
                     let flip = ao[0] + ao[2] < ao[1] + ao[3];
                     let q = if flip { [vs[1], vs[2], vs[3], vs[0]] } else { vs };
