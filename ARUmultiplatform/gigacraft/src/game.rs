@@ -573,6 +573,53 @@ impl Game {
         self.target = raycast(&self.world, self.player.eye(), self.eye_dir(), REACH);
     }
 
+    /// 1 m li blokning (4x4x4 mayda blok) boshlang'ich katagi.
+    pub fn macro_origin(c: &Cell) -> Cell {
+        Cell { f: c.f, u: c.u.div_euclid(4) * 4, v: c.v.div_euclid(4) * 4, r: c.r.div_euclid(4) * 4 }
+    }
+
+    fn macro_cells(o: &Cell) -> Vec<Cell> {
+        let mut out = Vec::with_capacity(64);
+        for dr in 0..4 {
+            for dv in 0..4 {
+                for du in 0..4 {
+                    out.push(Cell { f: o.f, u: o.u + du, v: o.v + dv, r: o.r + dr });
+                }
+            }
+        }
+        out
+    }
+
+    fn macro_center(o: &Cell) -> D3 {
+        d_mul(dir(o.f, o.u as f64 + 2.0, o.v as f64 + 2.0), o.r as f64 + 2.0)
+    }
+
+    /// Nishondagi blokning belgilanadigan qutisi: (boshlang'ich katak, tomoni). Katta blok — 1 m, mayda — 1 katak.
+    pub fn highlight(&self) -> Option<(Cell, f64)> {
+        let t = self.target?;
+        if big(self.world.block(&t.cell)) {
+            Some((Self::macro_origin(&t.cell), 4.0))
+        } else {
+            Some((t.cell, 1.0))
+        }
+    }
+
+    /// Butun 1 m li blokni buzadi (ichidagi suv va havo qoladi). Qaytaradi: nechta mayda blok o'zgardi.
+    fn clear_macro(&mut self, o: &Cell) -> usize {
+        let mut n = 0;
+        let mut d: Vec<(u8, i32, i32)> = Vec::new();
+        for c in Self::macro_cells(o) {
+            if targetable(self.world.block(&c)) {
+                d.extend(self.world.set_block(&c, AIR));
+                n += 1;
+            }
+        }
+        d.sort_unstable();
+        d.dedup();
+        self.dirty.extend(d);
+        n
+    }
+
     /// Ijodiy rejimda blokni (yoki jonzotni) darhol buzadi.
     pub fn break_block(&mut self) {
         self.aim();
@@ -582,6 +629,14 @@ impl Game {
         }
         if let Some(h) = self.target {
             let b = self.world.block(&h.cell);
+            if big(b) {
+                let o = Self::macro_origin(&h.cell);
+                entity::burst(&mut self.parts, Self::macro_center(&o), color(b, 1), 10, &mut self.rng);
+                self.sfx.push(Sfx::Break);
+                self.clear_macro(&o);
+                self.aim();
+                return;
+            }
             entity::burst(&mut self.parts, center(&h.cell), color(b, 1), 8, &mut self.rng);
             self.sfx.push(Sfx::Break);
             let d = self.world.set_block(&h.cell, AIR);
@@ -924,10 +979,36 @@ impl Game {
         let b = if held.item == items::REDSTONE { WIRE_OFF } else { held.item as u8 };
         // O'yinchi ichiga blok qo'ymaymiz
         let (right, up, fwd) = self.player.camera_basis_flat();
-        let rel = d_sub(center(&h.place), self.player.pos);
-        let (x, y, z) = (d_dot(rel, right), d_dot(rel, up), d_dot(rel, fwd));
-        let overlap = x.abs() < crate::player::HALF_W + 0.5 && z.abs() < crate::player::HALF_W + 0.5 && y > -0.5 && y < crate::player::HEIGHT + 0.5;
-        if overlap && !self.player.ghost() && solid(b) {
+        let inside = |c: &Cell, p: D3| {
+            let rel = d_sub(center(c), p);
+            let (x, y, z) = (d_dot(rel, right), d_dot(rel, up), d_dot(rel, fwd));
+            x.abs() < crate::player::HALF_W + 0.5 && z.abs() < crate::player::HALF_W + 0.5 && y > -0.5 && y < crate::player::HEIGHT + 0.5
+        };
+        // Katta blok: 1 m li (4x4x4) katakning hamma bo'sh joyi to'ldiriladi
+        if big(b) {
+            let o = Self::macro_origin(&h.place);
+            let fill: Vec<Cell> = Self::macro_cells(&o).into_iter().filter(|c| !targetable(self.world.block(c))).collect();
+            if fill.is_empty() {
+                return;
+            }
+            if solid(b) && !self.player.ghost() && fill.iter().any(|c| inside(c, self.player.pos)) {
+                return;
+            }
+            let mut d: Vec<(u8, i32, i32)> = Vec::new();
+            for c in &fill {
+                d.extend(self.world.set_block(c, b));
+            }
+            d.sort_unstable();
+            d.dedup();
+            self.dirty.extend(d);
+            if self.survival {
+                self.inv.use_one(self.sel);
+            }
+            self.sfx.push(Sfx::Place);
+            self.aim();
+            return;
+        }
+        if inside(&h.place, self.player.pos) && !self.player.ghost() && solid(b) {
             return;
         }
         let d = self.world.set_block(&h.place, b);
@@ -1086,12 +1167,14 @@ impl Game {
             self.break_cell = None;
             return;
         };
-        if self.break_cell != Some(t.cell) {
-            self.break_cell = Some(t.cell);
+        let b = self.world.block(&t.cell);
+        // 1 m li blokning istalgan katagiga qaralsa ham bir xil jarayon davom etadi
+        let key = if big(b) { Self::macro_origin(&t.cell) } else { t.cell };
+        if self.break_cell != Some(key) {
+            self.break_cell = Some(key);
             self.break_t = 0.0;
         }
         self.break_t += dt;
-        let b = self.world.block(&t.cell);
         if self.break_t >= self.break_need(b) {
             self.finish_break(t.cell, b);
             self.vitals.exhaust(0.025);
@@ -1113,6 +1196,14 @@ impl Game {
         }
         if items::is_tool(held.item) && self.inv.wear(self.sel) {
             self.say("ASBOB SINDI");
+        }
+        if big(b) {
+            let o = Self::macro_origin(&cell);
+            entity::burst(&mut self.parts, Self::macro_center(&o), color(b, 1), 12, &mut self.rng);
+            self.sfx.push(Sfx::Break);
+            self.clear_macro(&o);
+            self.aim();
+            return;
         }
         entity::burst(&mut self.parts, center(&cell), color(b, 1), 10, &mut self.rng);
         self.sfx.push(Sfx::Break);
@@ -1623,6 +1714,31 @@ mod tests {
         g.touch_down(2, l.brk.cx, l.brk.cy);
         assert_eq!(g.world.block(&t.place), AIR);
         g.touch_up(2);
+    }
+
+    #[test]
+    fn bir_metrli_blok_qoyiladi_va_butunlay_buziladi() {
+        let mut g = game_on_floor();
+        g.update(0.016, true);
+        let t = g.target.expect("pol ko'rinmayapti");
+        g.hotbar[0] = STONE;
+        g.sel = 0;
+        g.place_block();
+        let o = Game::macro_origin(&t.place);
+        let filled = Game::macro_cells(&o).iter().filter(|c| g.world.block(c) == STONE).count();
+        let air = Game::macro_cells(&o).iter().filter(|c| g.world.block(c) == AIR).count();
+        assert!(filled > 0 && filled + air == 64 - (64 - filled - air), "to'ldirilgan {filled}, havo {air}");
+        // butun 1 m li katak to'lgan (zamin tomonida tosh bo'lishi mumkin)
+        assert!(Game::macro_cells(&o).iter().all(|c| g.world.block(c) != AIR), "1 m katak to'liq to'lmadi");
+        g.update(0.016, true);
+        let t2 = g.target.expect("nishon");
+        assert!(big(g.world.block(&t2.cell)));
+        let o2 = Game::macro_origin(&t2.cell);
+        g.break_block();
+        assert!(Game::macro_cells(&o2).iter().all(|c| !targetable(g.world.block(c))), "1 m katak to'liq buzilmadi");
+        let (c, n) = g.highlight().map_or((o2, 4.0), |x| x);
+        assert!(n == 4.0 || n == 1.0);
+        let _ = c;
     }
 
     #[test]

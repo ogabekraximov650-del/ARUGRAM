@@ -3,7 +3,8 @@
 Noldan yozilgan voxel o'yin: **Rust + OpenGL ES 2.0, tashqi kutubxonasiz**. Android (NativeActivity), APK ~1 MB.
 
 ## Asosiy g'oyalar
-- **1 blok = 25 sm**, o'yinchi bo'yi 7 blok (1.75 m). Minecraft'dan 4 baravar mayda bloklar.
+- **1 blok = 25 sm** (mayda "piksel"), o'yinchi bo'yi 7 blok (1.75 m). Qo'yish va buzish esa **1 m li (4x4x4) katak** bilan bo'ladi, ya'ni Minecraft'dagi kub o'lchamida, lekin ichi piksellarga bo'lingan. Ekin, sim, tutqich, sandiq va rele chirog'i 1 katakli qoladi (`blocks::big`).
+- Uzoq relyef silliq (burchaklar o'rtachalanadi, normal gradientdan), yaqin-o'rta masofada katakchalar mayda (`lod.rs`).
 - **Cheksiz dunyo**: `gen.rs` xeshga asoslangan — ixtiyoriy joy mustaqil hosil bo'ladi. Koordinatalar `f64`/`i64`, kamera atrofida "suzuvchi boshlang'ich nuqta" bilan chiziladi (uzoqda titramaydi).
 - **Uzoqdagi relyef yirik kataklar bilan** (`lod.rs`): yaqinda bloklar, undan keyin har daraja 2 baravar yirik plitalar (halqalar), tutashgan joylarda "etak" yoriqlarni yopadi.
 - **Faqat sirt chiziladi** (`mesh.rs`): havoga tegmaydigan yuzlar yo'q, burchaklarda AO.

@@ -273,11 +273,16 @@ pub fn bounds(m: &MeshData) -> ([f32; 3], [f32; 3]) {
 
 /// Bitta blokni o'rab turuvchi (biroz kattalashtirilgan) quti: tanlangan blokni ko'rsatish uchun. (boshlanish nuqtasi, cho'qqilar)
 pub fn cell_box(c: &Cell) -> (D3, Vec<Vertex>) {
+    cell_box_n(c, 1.0)
+}
+
+/// Tomoni `n` blok bo'lgan kub (1 m li blokni belgilash uchun n = 4).
+pub fn cell_box_n(c: &Cell, n: f64) -> (D3, Vec<Vertex>) {
     let e = 0.012;
     let anchor = center(c);
-    let (a0, a1) = (c.u as f64 - e, c.u as f64 + 1.0 + e);
-    let (b0, b1) = (c.v as f64 - e, c.v as f64 + 1.0 + e);
-    let (r0, r1) = (c.r as f64 - e, c.r as f64 + 1.0 + e);
+    let (a0, a1) = (c.u as f64 - e, c.u as f64 + n + e);
+    let (b0, b1) = (c.v as f64 - e, c.v as f64 + n + e);
+    let (r0, r1) = (c.r as f64 - e, c.r as f64 + n + e);
     let pt = |a: f64, b: f64, r: f64| d_mul(dir(c.f, a, b), r);
     let mut out = Vec::with_capacity(24);
     // 6 yuz: har biri (a,b,r) ning bittasi qat'iy, qolgan ikkitasi o'zgaradi

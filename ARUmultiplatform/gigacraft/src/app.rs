@@ -2,7 +2,7 @@
 use crate::game::{decode_save, encode_save, Game};
 use crate::hud::Hud;
 use crate::math::*;
-use crate::mesh::{bounds, cell_box, mesh_column, Vertex};
+use crate::mesh::{bounds, cell_box_n, mesh_column, Vertex};
 use crate::planet::*;
 use crate::render::{GpuMesh, Renderer, Stats, View};
 use crate::sky;
@@ -517,7 +517,7 @@ impl App {
             .filter(|(k, m)| !m.is_empty() && !self.streamer.is_wanted(k) && self.stale.contains_key(k))
             .map(|(_, m)| m)
             .collect();
-        let hl: Option<(D3, Vec<Vertex>)> = if self.game.mode == Mode::Play && ready { self.game.target.map(|t| cell_box(&t.cell)) } else { None };
+        let hl: Option<(D3, Vec<Vertex>)> = if self.game.mode == Mode::Play && ready { self.game.highlight().map(|(c, n)| cell_box_n(&c, n)) } else { None };
         let dynm = if ready { self.game.dynamic() } else { None };
         let shadows_on = self.game.quality >= 1 && ready;
         let shadow_meshes: Vec<&GpuMesh> = if shadows_on {

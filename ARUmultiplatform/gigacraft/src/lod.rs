@@ -14,7 +14,8 @@ pub fn tile_size(level: u32) -> i64 {
 
 /// Plitadagi kataklar soni (bir tomonda).
 pub fn cells(level: u32) -> usize {
-    if level <= 2 || level >= 12 {
+    // Yaqin va o'rta masofada katakchalar mayda (4x ko'p): uzoqdagi tog'lar ham aniq ko'rinadi
+    if level <= 7 || level >= 12 {
         16
     } else {
         8
@@ -30,7 +31,7 @@ pub struct Leaf {
 }
 
 /// Sifat bo'yicha daraxt bo'linish koeffitsientlari: (0-daraja ustunlar uchun, plitalar uchun).
-pub const K_LOD: [(f64, f64); 3] = [(4.0, 2.4), (6.0, 3.2), (8.0, 4.0)];
+pub const K_LOD: [(f64, f64); 3] = [(4.5, 2.8), (6.5, 3.8), (8.5, 4.8)];
 
 /// Kamera (dunyo koordinatalari) uchun kerakli barg tugunlar va ularning masofasi.
 pub fn leaves(cam: D3, k1: f64, k2: f64) -> Vec<(Leaf, f64)> {
@@ -181,18 +182,80 @@ pub fn build_tile(g: &Gen, lf: Leaf) -> Vec<Vertex> {
     let skirt = cell as f64 * 3.0 + 6.0;
     let mut out: Vec<Vec<Vertex>> = Vec::new();
     let pt = |a: i64, b: i64, r: f64| d_mul(dir(lf.f, a as f64, b as f64), r);
+    let ptf = |a: f64, b: f64, r: f64| d_mul(dir(lf.f, a, b), r);
+    let at = |ci: usize, cj: usize| cj * m + ci;
+    // Katak ranglari (faqat haqiqiy kataklar uchun)
+    let mut tcols = vec![[0f32; 3]; m * m];
     for cj in 1..=n {
         for ci in 1..=n {
-            let idx = cj * m + ci;
-            let (t, h, wl) = (top[idx], hint[idx], wls[idx]);
+            let idx = at(ci, cj);
+            let (a0, b0) = (iu0 + (ci as i64 - 1) * cell, iv0 + (cj as i64 - 1) * cell);
+            let dc = dir(lf.f, a0 as f64 + cell as f64 * 0.5, b0 as f64 + cell as f64 * 0.5);
+            tcols[idx] = terrain_color(g, dc, hint[idx], wls[idx], kinds[idx], bios[idx], a0, b0, cell);
+        }
+    }
+    // Silliqlash: har bir katakning burchagi atrofdagi o'xshash (bir xil tur, tik jarlik bo'lmagan) kataklar o'rtachasi.
+    // Burchak (cx, cy) — katakning (a, b) o'qlari bo'yicha 0 yoki 1 tomoni. Natija: (balandlik, rang).
+    let lim = cell as f64 * 1.5 + 2.0;
+    let corner = |ci: usize, cj: usize, cx: usize, cy: usize| -> (f64, [f32; 3]) {
+        let own = at(ci, cj);
+        let own_water = hint[own] < wls[own];
+        let (mut sh, mut n_h, mut sc, mut n_c) = (0.0f64, 0.0f64, [0f32; 3], 0.0f32);
+        for dj in 0..2usize {
+            for di in 0..2usize {
+                let (x, y) = (ci + cx + di - 1, cj + cy + dj - 1);
+                let k = at(x, y);
+                if (hint[k] < wls[k]) != own_water || (top[k] - top[own]).abs() > lim {
+                    continue;
+                }
+                sh += top[k];
+                n_h += 1.0;
+                if (1..=n).contains(&x) && (1..=n).contains(&y) {
+                    for c in 0..3 {
+                        sc[c] += tcols[k][c];
+                    }
+                    n_c += 1.0;
+                }
+            }
+        }
+        let col = if n_c > 0.0 { [sc[0] / n_c, sc[1] / n_c, sc[2] / n_c] } else { tcols[own] };
+        (sh / n_h, col)
+    };
+    // Burchakdagi normal: atrofdagi to'rt katak balandliklari gradienti (qiyalik cheklangan).
+    let corner_normal = |ci: usize, cj: usize, cx: usize, cy: usize, a: f64, b: f64| -> [f32; 3] {
+        let (x0, y0) = (ci + cx - 1, cj + cy - 1);
+        let t = |dx: usize, dy: usize| top[at(x0 + dx, y0 + dy)];
+        let sa = (((t(1, 0) + t(1, 1)) - (t(0, 0) + t(0, 1))) / (2.0 * cell as f64)).clamp(-1.5, 1.5);
+        let sb = (((t(0, 1) + t(1, 1)) - (t(0, 0) + t(1, 0))) / (2.0 * cell as f64)).clamp(-1.5, 1.5);
+        let up = dir(lf.f, a, b);
+        let ea = d_norm(d_sub(dir(lf.f, a + 1.0, b), dir(lf.f, a - 1.0, b)));
+        let eb = d_norm(d_sub(dir(lf.f, a, b + 1.0), dir(lf.f, a, b - 1.0)));
+        let nrm = d_norm(d_sub(up, d_add(d_mul(ea, sa), d_mul(eb, sb))));
+        [nrm[0] as f32, nrm[1] as f32, nrm[2] as f32]
+    };
+    // Barcha haqiqiy kataklar burchaklari: [ (0,0), (1,0), (1,1), (0,1) ]
+    const CORNERS: [(usize, usize); 4] = [(0, 0), (1, 0), (1, 1), (0, 1)];
+    let mut ch = vec![[0f64; 4]; m * m];
+    let mut cc = vec![[[0f32; 3]; 4]; m * m];
+    for cj in 1..=n {
+        for ci in 1..=n {
+            for (k, &(cx, cy)) in CORNERS.iter().enumerate() {
+                let (h, c) = corner(ci, cj, cx, cy);
+                ch[at(ci, cj)][k] = h;
+                cc[at(ci, cj)][k] = c;
+            }
+        }
+    }
+    for cj in 1..=n {
+        for ci in 1..=n {
+            let idx = at(ci, cj);
+            let (h, wl) = (hint[idx], wls[idx]);
             let (a0, b0) = (iu0 + (ci as i64 - 1) * cell, iv0 + (cj as i64 - 1) * cell);
             let (a1, b1) = (a0 + cell, b0 + cell);
-            let (ca, cb) = (a0 as f64 + cell as f64 * 0.5, b0 as f64 + cell as f64 * 0.5);
-            let dc = dir(lf.f, ca, cb);
-            let (kd, bo) = (kinds[idx], bios[idx]);
-            let tcol = terrain_color(g, dc, h, wl, kd, bo, a0, b0, cell);
-            let scol = if h < wl {
-                tcol
+            let water = h < wl;
+            let kd = kinds[idx];
+            let scol = if water {
+                tcols[idx]
             } else {
                 let c = match kd {
                     GRASS | DRYGRASS => color(GRASS, 1),
@@ -202,32 +265,46 @@ pub fn build_tile(g: &Gen, lf: Leaf) -> Vec<Vertex> {
                 };
                 [c[0] * 0.95, c[1] * 0.95, c[2] * 0.95]
             };
-            let q = [pt(a0, b0, t), pt(a1, b0, t), pt(a1, b1, t), pt(a0, b1, t)];
-            let up = [dc[0] as f32, dc[1] as f32, dc[2] as f32];
-            let mt = if h < wl { WATER } else { 0 };
-            push_quad(&mut out, [vtx_m(rel(q[0], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[1], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[2], anchor), tcol, 1.0, up, false, mt), vtx_m(rel(q[3], anchor), tcol, 1.0, up, false, mt)]);
-            let inside = d_mul(dc, t - 1.0);
-            // (qo'shni siljish, chekka nuqtalari)
-            let dirs: [(i32, i32, (i64, i64), (i64, i64)); 4] = [(-1, 0, (a0, b0), (a0, b1)), (1, 0, (a1, b0), (a1, b1)), (0, -1, (a0, b0), (a1, b0)), (0, 1, (a0, b1), (a1, b1))];
-            for (di, dj, e0, e1) in dirs {
-                let nt = top[(cj as i32 + dj) as usize * m + (ci as i32 + di) as usize];
-                let at_edge = (di == -1 && ci == 1) || (di == 1 && ci == n) || (dj == -1 && cj == 1) || (dj == 1 && cj == n);
-                let mut low = if t > nt + 0.01 {
-                    nt
-                } else if at_edge {
-                    t - skirt
-                } else {
-                    continue;
-                };
+            let mt = if water { WATER } else { 0 };
+            let ab = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)];
+            let hs = ch[idx];
+            let mut vs: Vec<Vertex> = Vec::with_capacity(4);
+            for (k, &(cx, cy)) in CORNERS.iter().enumerate() {
+                let (a, b) = (ab[k].0 as f64, ab[k].1 as f64);
+                let nrm = if water { let u = dir(lf.f, a, b); [u[0] as f32, u[1] as f32, u[2] as f32] } else { corner_normal(ci, cj, cx, cy, a, b) };
+                vs.push(vtx_m(rel(ptf(a, b, hs[k]), anchor), cc[idx][k], 1.0, nrm, false, mt));
+            }
+            push_quad(&mut out, [vs[0], vs[1], vs[2], vs[3]]);
+            let dc = dir(lf.f, a0 as f64 + cell as f64 * 0.5, b0 as f64 + cell as f64 * 0.5);
+            let inside = d_mul(dc, top[idx] - 1.0);
+            // (qo'shni siljish, bu katakning shu chekkadagi ikki burchagi, qo'shnining mos burchaklari)
+            let dirs: [(i32, i32, [usize; 2], [usize; 2]); 4] = [(-1, 0, [0, 3], [1, 2]), (1, 0, [1, 2], [0, 3]), (0, -1, [0, 1], [3, 2]), (0, 1, [3, 2], [0, 1])];
+            for (di, dj, mine, theirs) in dirs {
+                let (ni, nj) = ((ci as i32 + di) as usize, (cj as i32 + dj) as usize);
+                let at_edge = ni == 0 || ni == n + 1 || nj == 0 || nj == n + 1;
+                let (e0, e1) = (ab[mine[0]], ab[mine[1]]);
+                let (ha, hb) = (hs[mine[0]], hs[mine[1]]);
+                let (la, lb);
                 if at_edge {
-                    low = low.min(t - skirt);
+                    let lo = ha.min(hb) - skirt;
+                    la = lo;
+                    lb = lo;
+                } else {
+                    let nh = ch[at(ni, nj)];
+                    let (na, nb) = (nh[theirs[0]], nh[theirs[1]]);
+                    if ha + hb <= na + nb + 0.02 {
+                        continue;
+                    }
+                    la = na.min(ha);
+                    lb = nb.min(hb);
                 }
-                let w = [pt(e0.0, e0.1, t), pt(e1.0, e1.1, t), pt(e1.0, e1.1, low), pt(e0.0, e0.1, low)];
+                let w = [ptf(e0.0 as f64, e0.1 as f64, ha), ptf(e1.0 as f64, e1.1 as f64, hb), ptf(e1.0 as f64, e1.1 as f64, lb), ptf(e0.0 as f64, e0.1 as f64, la)];
                 let nrm = quad_normal(w, inside);
                 push_quad(&mut out, [vtx(rel(w[0], anchor), scol, 1.0, nrm, false), vtx(rel(w[1], anchor), scol, 1.0, nrm, false), vtx(rel(w[2], anchor), scol, 1.0, nrm, false), vtx(rel(w[3], anchor), scol, 1.0, nrm, false)]);
             }
         }
     }
+    let _ = pt;
     if lf.l <= 6 {
         add_features(g, lf, anchor, &mut out);
     }
@@ -319,7 +396,8 @@ mod tests {
         let mut walls = 0;
         for q in v.chunks_exact(4) {
             let r: Vec<f64> = q.iter().map(|c| d_len(d_add(anchor, [c.p[0] as f64, c.p[1] as f64, c.p[2] as f64]))).collect();
-            let flat = r.iter().all(|x| (x - r[0]).abs() < 0.05);
+            // Silliqlangan tepalar: balandlik burchaklarda farq qilishi mumkin, lekin yuz yuqoriga qaraydi va tik emas
+            let flat = r.iter().all(|x| (x - r[0]).abs() < 0.5 * (tile_size(lf.l) as f64 / n as f64) + 2.0);
             let up = anchor;
             let nd = [q[0].n[0] as f64, q[0].n[1] as f64, q[0].n[2] as f64];
             let radial = d_dot(d_norm(nd), d_norm(up)) > 0.9;

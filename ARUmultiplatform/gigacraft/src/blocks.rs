@@ -65,6 +65,11 @@ pub fn block_height(b: u8) -> f32 {
     }
 }
 
+/// Katta (1 m = 4x4x4 mayda blok) qo'yiladigan va buziladigan bloklar. Ekin, sim, tutqich, sandiq va rele chirog'i mayda (1 katak) qoladi.
+pub fn big(b: u8) -> bool {
+    b != AIR && b != WATER && !is_thin(b) && !matches!(b, CHEST | LOOTCHEST | RLAMP_OFF | RLAMP_ON)
+}
+
 /// To'siq (o'yinchi o'tolmaydi va ko'rinishni to'sadi). Past bloklar to'siq emas.
 pub fn solid(b: u8) -> bool {
     b != AIR && b != WATER && !is_thin(b)

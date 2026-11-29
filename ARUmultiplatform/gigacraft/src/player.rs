@@ -252,7 +252,7 @@ impl Player {
                 let moved = d_add(self.pos, d_mul(v, dt));
                 self.pos = d_mul(d_norm(moved), r_target);
                 // Yerga kirib bo'lmaydi: relyef ustida qoladi (tog'larni bosib o'tadi)
-                let floor = Self::ground_radius(w, self.pos) + 0.5;
+                let floor = Self::ground_radius(w, self.pos) + 1.2;
                 if d_len(self.pos) < floor {
                     self.pos = d_mul(d_norm(self.pos), floor);
                 }
@@ -313,9 +313,7 @@ impl Player {
             * slope_k
             * load_k
             * soft_k
-            * if self.in_water {
-                WALK * 0.55
-            } else if self.running {
+            * if self.running {
                 WALK * RUN
             } else {
                 WALK
@@ -526,6 +524,31 @@ mod tests {
         assert!(p.altitude() + (SEA_R as f64) < HIGH as f64 + 2.0, "tubiga cho'kmadi");
         run(&mut p, &w, &Input { jump: true, ..Default::default() }, 1.5);
         assert!(d_len(p.pos) > HIGH as f64 + 10.0, "suzib chiqmadi {}", d_len(p.pos) - HIGH as f64);
+    }
+
+    #[test]
+    fn suvda_va_yerda_tezlik_bir_xil() {
+        // Quruqlikda va suvda (to'liq suvga botgan) bir xil tezlik bilan yuriladi.
+        let go = |water: bool| {
+            let (w, floor) = world_with_floor();
+            let (f, u0, v0) = (2u8, 30_000_000i64, 30_000_000i64);
+            if water {
+                for du in -60..60 {
+                    for dv in -60..60 {
+                        for dr in 0..30 {
+                            w.set_block(&Cell { f, u: u0 + du, v: v0 + dv, r: HIGH + dr }, WATER);
+                        }
+                    }
+                }
+            }
+            let mut p = Player::new(floor);
+            run(&mut p, &w, &Input::default(), 0.5);
+            let start = p.pos;
+            run(&mut p, &w, &Input { mv: [0.0, 0.85], ..Default::default() }, 1.5);
+            d_len(d_sub(p.pos, start))
+        };
+        let (land, swim) = (go(false), go(true));
+        assert!(swim > land * 0.9 && swim < land * 1.1, "suv {swim}, yer {land}");
     }
 
     #[test]

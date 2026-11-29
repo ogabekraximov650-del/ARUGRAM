@@ -7894,3 +7894,6 @@ Qilinmagan: aniqroq dunyo xaritasi (tashqi ma'lumot kerak), OpenStreetMap shahar
 
 ## OYNA o'yini (ARUmultiplatform/oyna)
 Nima: ikki dunyo, bitta boshqaruv (tepa o'ngga, pastki ko'zgu chapga yuradi), 10 raund, 1-raund qiyinchiliksiz, Level Devil uslubi. Nega: foydalanuvchi tanlagan 16-g'oya. Fayllar: `ARUmultiplatform/oyna/**`, `.github/workflows/oyna.yml` (APK + Release `oyna-latest` + Telegram).
+
+## GigaCraft: 1 m li qo'yish/buzish, silliq uzoq relyef, suvda tezlik
+Nima: (1) `blocks::big` bloklar 4x4x4 mayda blokdan iborat 1 m li katak sifatida qo'yiladi/buziladi (`game.rs`: `macro_origin`, `clear_macro`, `place_block`, `highlight`); belgilash qutisi `mesh::cell_box_n`. (2) Suvda yurish tezligi quruqlikdagi bilan bir xil (`player.rs`). (3) `lod.rs`: plita burchaklari o'rtachalanadi (silliq tepalik), normal gradientdan, 3..7-daraja plitalari 16x16 katak, `K_LOD` kattalashtirildi, tuman uzoqroqdan boshlanadi (`render.rs`). (4) Ghost uchishda yer ostiga kirmaslik chegarasi 1.2 blok. Nega: foydalanuvchi talabi — Minecraft o'lchamidagi kub, uzoqni aniq ko'rish, haqiqiyroq silliq ko'rinish.
