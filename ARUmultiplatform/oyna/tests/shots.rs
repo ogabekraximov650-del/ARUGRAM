@@ -50,10 +50,10 @@ fn ekran_rasmlari() {
     let bg = px(&m, 6, 6);
     assert!(bg[0] > 80 && bg[0] < 140 && bg[1] < 40, "menyu foni: {bg:?}");
     let (cx, cy) = l.door_center(1);
-    let d = px(&m, cx as i32, (cy + 40.0 * l.s) as i32);
+    let d = px(&m, cx as i32, (cy + 64.0 * l.s) as i32);
     assert!(d[0] > 200 && d[1] > 200, "1-eshik yorqin bo'lishi kerak: {d:?}");
     let (lx, ly) = l.door_center(10);
-    let lk = px(&m, lx as i32, (ly + 40.0 * l.s) as i32);
+    let lk = px(&m, lx as i32, (ly + 64.0 * l.s) as i32);
     assert!(lk[0] < 190, "qulflangan eshik xira: {lk:?}");
 
     // 2. 1-raund: tepa — sariq-to'q sariq, pastki — qizil; ikkita qora qahramon
