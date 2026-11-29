@@ -75,6 +75,26 @@ pub const LAMP_R: f32 = 14.0;
 
 const AO_LEVEL: [f32; 4] = [0.50, 0.68, 0.84, 1.0];
 
+/// Panjara nuqtasining (px, py, pz) tik siljishi (blok): atrofidagi to'rt ustun shu tekislikdan balandmi yoki pastmi.
+/// Faqat nuqta atrofidagi 8 katakka qaraydi — qo'shni bo'laklar bir xil natija beradi. Tashqi qirralar pastga, ichki burchaklar tepaga siljiydi.
+fn soft_offset(at: &dyn Fn(i32, i32, i32) -> u8, px: i32, py: i32, pz: i32) -> f64 {
+    let (mut hi, mut lo) = (0i32, 0i32);
+    for dz in [-1, 0] {
+        for dx in [-1, 0] {
+            let below = solid(at(px + dx, py - 1, pz + dz));
+            if solid(at(px + dx, py, pz + dz)) {
+                // tekislik ustida ham, ostida ham qattiq: ustun balandroq. Faqat ustida (shift) — bu tom, siljitilmaydi
+                if below {
+                    hi += 1;
+                }
+            } else if !below {
+                lo += 1;
+            }
+        }
+    }
+    ((hi - lo) as f64 * 0.2).clamp(-0.4, 0.4)
+}
+
 /// Bo'lakni `out` ga mesh qiladi (cho'qqilar `anchor` ga nisbatan). Qo'shni bo'laklar kerak bo'lsa avtomatik hosil qilinadi.
 pub fn mesh_chunk_into(world: &World, cp: CP, anchor: D3, out: &mut MeshData) {
     let p = world.padded(cp);
@@ -216,6 +236,10 @@ pub fn mesh_chunk_into(world: &World, cp: CP, anchor: D3, out: &mut MeshData) {
                         }
                         if is_thin(b) && pp[1] == y + 1 {
                             ry = y as f64 + block_height(b) as f64;
+                        }
+                        // Silliqlash: pog'onali relyef yumshoq qiyalikka aylanadi (barcha yuzlarda bir xil siljish, yoriq bo'lmaydi)
+                        if b != WATER && b != GLASS && !is_thin(b) && !emis {
+                            ry += soft_offset(&at, pp[0], pp[1], pp[2]);
                         }
                         let br = if emis { 1.0 } else { AO_LEVEL[ao[ci]] * shade };
                         vs[ci] = vtx_m(world_pos(pp[0], ry, pp[2]), col, br, nrm, emis, b);
@@ -547,5 +571,29 @@ mod tests {
                 assert!(x.p.iter().all(|c| c.abs() < 2.0));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod soft_tests {
+    use super::*;
+
+    #[test]
+    fn silliq_siljish_qoidalari() {
+        // tekis yer: y < 5 qattiq
+        let flat = |_x: i32, y: i32, _z: i32| -> u8 { if y < 5 { STONE } else { AIR } };
+        assert_eq!(soft_offset(&flat, 3, 5, 3), 0.0, "tekis yer siljimasligi kerak");
+        // plato chetidagi nuqta: bir tomonda (x >= 3) balandroq (y < 6), boshqa tomonda pastroq (y < 5)
+        let step = |x: i32, y: i32, _z: i32| -> u8 {
+            let top = if x >= 3 { 6 } else { 5 };
+            if y < top { STONE } else { AIR }
+        };
+        let hi_edge = soft_offset(&step, 3, 6, 3); // yuqori plato qirrasi: ikki ustun tekislikda, ikkisi pastda
+        let lo_edge = soft_offset(&step, 3, 5, 3); // pastki tomon etagi: ikki ustun balandroq
+        assert!(hi_edge < -0.3, "qirra pastga: {hi_edge}");
+        assert!(lo_edge > 0.3, "etak tepaga: {lo_edge}");
+        // tom (osti bo'sh) siljimaydi
+        let roof = |_x: i32, y: i32, _z: i32| -> u8 { if y >= 5 { STONE } else { AIR } };
+        assert_eq!(soft_offset(&roof, 3, 5, 3), 0.0);
     }
 }

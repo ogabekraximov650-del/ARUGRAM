@@ -57,8 +57,13 @@ pub struct Streamer {
 
 /// Kamera nuqtasi va sifat uchun kerakli kalitlar (kalit, masofa).
 pub fn wanted(cam: D3, quality: usize) -> Vec<(Key, f32)> {
+    wanted_at(cam, quality, SEA_R as f64)
+}
+
+/// `ref_r` — kamera ostidagi yer radiusi (qarang: `lod::leaves_at`).
+pub fn wanted_at(cam: D3, quality: usize, ref_r: f64) -> Vec<(Key, f32)> {
     let (k1, k2) = K_LOD[quality.min(2)];
-    lod::leaves(cam, k1, k2)
+    lod::leaves_at(cam, k1, k2, ref_r)
         .into_iter()
         .map(|(l, d)| {
             let k = if l.l == 0 { Key::Col(l.f, l.tu as i32, l.tv as i32) } else { Key::Tile(l) };
@@ -143,7 +148,11 @@ impl Streamer {
     /// Kerakli ishlar ro'yxatini yangilaydi. Endi kerak bo'lmagan yuklangan kalitlar qaytariladi (GPU dan o'chirish uchun).
     /// `have` — GPU keshida allaqachon bor kalitlar: ular qayta qurilmaydi, darhol "yuklangan" hisoblanadi.
     pub fn update(&mut self, cam: D3, quality: usize, have: impl Fn(&Key) -> bool) -> Vec<Key> {
-        let list = wanted(cam, quality);
+        self.update_at(cam, quality, SEA_R as f64, have)
+    }
+
+    pub fn update_at(&mut self, cam: D3, quality: usize, ref_r: f64, have: impl Fn(&Key) -> bool) -> Vec<Key> {
+        let list = wanted_at(cam, quality, ref_r);
         self.want = list.iter().map(|(k, _)| *k).collect();
         for (k, _) in &list {
             if have(k) {
@@ -265,5 +274,43 @@ mod tests {
         assert_eq!(s.loaded.len(), cached.len());
         let unload = s.update(cam(1, 30_000_000.0, 30_000_000.0, 8.0), 0, |_| false);
         assert_eq!(unload.len(), cached.len());
+    }
+}
+
+#[cfg(test)]
+mod budget {
+    use super::*;
+    use crate::game::find_spawn;
+    use crate::math::*;
+
+    /// Yerda turganda chiziladigan to'rtburchaklar soni (daraja bo'yicha): kadr tezligi shunga bog'liq.
+    #[test]
+    #[ignore]
+    fn yerdagi_chizish_hajmi() {
+        let w = std::sync::Arc::new(World::new(3));
+        let sp = find_spawn(&w);
+        let cam = d_add(sp, d_mul(d_norm(sp), 6.4));
+        eprintln!("kamera balandligi {}", d_len(cam) - SEA_R as f64);
+        let cache = TileCache::new(None);
+        let mut per = std::collections::BTreeMap::<u32, (usize, usize)>::new();
+        let gr = d_len(cam) - 6.4;
+        for (k, _) in wanted_at(cam, 1, gr) {
+            let q = match k {
+                Key::Col(..) => {
+                    let b = build(&w, &cache, k);
+                    (0, b.mesh.quads())
+                }
+                Key::Tile(lf) => (lf.l, cache.get(&w.gen, lf).len() / 4),
+            };
+            let e = per.entry(q.0).or_insert((0, 0));
+            e.0 += 1;
+            e.1 += q.1;
+        }
+        let mut total = 0;
+        for (l, (n, q)) in &per {
+            eprintln!("daraja {l}: {n} ta, {q} to'rtburchak");
+            total += q;
+        }
+        eprintln!("JAMI {total}");
     }
 }

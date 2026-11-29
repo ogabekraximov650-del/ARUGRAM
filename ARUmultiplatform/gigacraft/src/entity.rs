@@ -235,30 +235,44 @@ pub fn ray_hit(m: &Mob, o: D3, d: D3, reach: f64) -> Option<f64> {
     best
 }
 
+/// Yumaloqlangan quti (jonzot qismlari): kubning har bir yuzi bo'laklarga bo'linib, sharsimon shaklga tortiladi;
+/// normal ham silliq, soya (yorug'lik) normaldan uzluksiz hisoblanadi.
 fn push_box(out: &mut Vec<Vertex>, anchor: D3, c: D3, ax: (D3, D3, D3), half: [f64; 3], col: [f32; 3]) {
+    const SUB: usize = 3;
+    const ROUND: f64 = 0.62;
     let (r, u, f) = ax;
-    let corner = |sx: f64, sy: f64, sz: f64| -> D3 {
-        d_add(c, d_add(d_mul(r, sx * half[0]), d_add(d_mul(u, sy * half[1]), d_mul(f, sz * half[2]))))
+    let q8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+    // kub nuqtasi (x, y, z in [-1, 1]) -> yumaloqlangan nuqta va silliq normal (mahalliy o'qlarda)
+    let shape = |p: [f64; 3]| -> ([f64; 3], [f64; 3]) {
+        let l = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt().max(1e-9);
+        let q = [p[0] * (1.0 - ROUND) + p[0] / l * ROUND, p[1] * (1.0 - ROUND) + p[1] / l * ROUND, p[2] * (1.0 - ROUND) + p[2] / l * ROUND];
+        let n = [q[0] / (half[0] * half[0]).max(1e-9), q[1] / (half[1] * half[1]).max(1e-9), q[2] / (half[2] * half[2]).max(1e-9)];
+        let nl = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-9);
+        (q, [n[0] / nl, n[1] / nl, n[2] / nl])
     };
-    // (normal ignishi, 4 burchak)
-    let faces: [([f64; 3], [[f64; 3]; 4], f32); 6] = [
-        ([0.0, 1.0, 0.0], [[-1.0, 1.0, -1.0], [1.0, 1.0, -1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]], 1.0),
-        ([0.0, -1.0, 0.0], [[-1.0, -1.0, -1.0], [1.0, -1.0, -1.0], [1.0, -1.0, 1.0], [-1.0, -1.0, 1.0]], 0.62),
-        ([1.0, 0.0, 0.0], [[1.0, -1.0, -1.0], [1.0, 1.0, -1.0], [1.0, 1.0, 1.0], [1.0, -1.0, 1.0]], 0.86),
-        ([-1.0, 0.0, 0.0], [[-1.0, -1.0, -1.0], [-1.0, 1.0, -1.0], [-1.0, 1.0, 1.0], [-1.0, -1.0, 1.0]], 0.86),
-        ([0.0, 0.0, 1.0], [[-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]], 0.94),
-        ([0.0, 0.0, -1.0], [[-1.0, -1.0, -1.0], [1.0, -1.0, -1.0], [1.0, 1.0, -1.0], [-1.0, 1.0, -1.0]], 0.74),
-    ];
-    for (n, cs, shade) in faces {
-        let nd = d_add(d_mul(r, n[0]), d_add(d_mul(u, n[1]), d_mul(f, n[2])));
-        let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-        for k in cs {
-            let p = corner(k[0], k[1], k[2]);
-            out.push(Vertex {
-                p: rel(p, anchor),
-                c: [q(col[0] * shade), q(col[1] * shade), q(col[2] * shade), 255],
-                n: [(nd[0] * 127.0) as i8, (nd[1] * 127.0) as i8, (nd[2] * 127.0) as i8, 0],
-            });
+    // (qat'iy o'q, ishora, o'zgaruvchan ikki o'q) — yuzlar tashqariga qaragan tartibda
+    let faces: [(usize, f64, usize, usize); 6] = [(1, 1.0, 0, 2), (1, -1.0, 2, 0), (0, 1.0, 1, 2), (0, -1.0, 2, 1), (2, 1.0, 0, 1), (2, -1.0, 1, 0)];
+    for (fixed, sign, a1, a2) in faces {
+        for i in 0..SUB {
+            for j in 0..SUB {
+                let (t0, t1) = (i as f64 / SUB as f64 * 2.0 - 1.0, (i + 1) as f64 / SUB as f64 * 2.0 - 1.0);
+                let (s0, s1) = (j as f64 / SUB as f64 * 2.0 - 1.0, (j + 1) as f64 / SUB as f64 * 2.0 - 1.0);
+                for (ta, sb) in [(t0, s0), (t1, s0), (t1, s1), (t0, s1)] {
+                    let mut p = [0.0f64; 3];
+                    p[fixed] = sign;
+                    p[a1] = ta;
+                    p[a2] = sb;
+                    let (q, n) = shape(p);
+                    let pw = d_add(c, d_add(d_mul(r, q[0] * half[0]), d_add(d_mul(u, q[1] * half[1]), d_mul(f, q[2] * half[2]))));
+                    let nd = d_add(d_mul(r, n[0]), d_add(d_mul(u, n[1]), d_mul(f, n[2])));
+                    let shade = (0.78 + 0.22 * n[1]) as f32;
+                    out.push(Vertex {
+                        p: rel(pw, anchor),
+                        c: [q8(col[0] * shade), q8(col[1] * shade), q8(col[2] * shade), 255],
+                        n: [(nd[0] * 127.0) as i8, (nd[1] * 127.0) as i8, (nd[2] * 127.0) as i8, 0],
+                    });
+                }
+            }
         }
     }
 }

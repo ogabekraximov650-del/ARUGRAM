@@ -52,7 +52,10 @@ vec3 surface(vec3 col, vec3 n){
   float g = 0.0;
   float g2 = 0.0;
   if (nr > 0.0) { g = vn(q) - 0.5; g2 = vn(q * 2.3 + 11.0) - 0.5; }
-  float grain = (g * 0.5 + g2 * 0.35) * nr;
+  // 1 sm li mayda donadorlik: faqat juda yaqinda (uzoqda miltillamasin)
+  float nr2 = 1.0 - smoothstep(12.0, 45.0, v_dist);
+  float fine = nr2 > 0.0 ? (vn(v_loc * 28.0) - 0.5) * nr2 : 0.0;
+  float grain = (g * 0.5 + g2 * 0.35) * nr + fine * 0.45;
   if (isb(1.0) || isb(13.0)) {
     float bl = nr > 0.0 ? vn(vec3(q.x * 2.5, q.y * 0.6, q.z * 2.5)) - 0.5 : 0.0;
     float k = (g + bl) * nr;

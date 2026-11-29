@@ -15,7 +15,7 @@ pub fn tile_size(level: u32) -> i64 {
 /// Plitadagi kataklar soni (bir tomonda).
 pub fn cells(level: u32) -> usize {
     // Yaqin va o'rta masofada katakchalar mayda (4x ko'p): uzoqdagi tog'lar ham aniq ko'rinadi
-    if level <= 7 || level >= 12 {
+    if level <= 4 || level >= 12 {
         16
     } else {
         8
@@ -31,10 +31,17 @@ pub struct Leaf {
 }
 
 /// Sifat bo'yicha daraxt bo'linish koeffitsientlari: (0-daraja ustunlar uchun, plitalar uchun).
-pub const K_LOD: [(f64, f64); 3] = [(4.5, 2.8), (6.5, 3.8), (8.5, 4.8)];
+pub const K_LOD: [(f64, f64); 3] = [(3.0, 2.4), (4.0, 3.2), (6.0, 4.0)];
 
 /// Kamera (dunyo koordinatalari) uchun kerakli barg tugunlar va ularning masofasi.
 pub fn leaves(cam: D3, k1: f64, k2: f64) -> Vec<(Leaf, f64)> {
+    leaves_at(cam, k1, k2, SEA_R as f64)
+}
+
+/// Xuddi `leaves`, lekin plita markazigacha masofa `ref_r` radiusdagi sirtdan o'lchanadi: kamera yer ustida turgan bo'lsa
+/// (masalan, Toshkent dengiz sathidan 1900 blok balandda) `ref_r` = o'yinchi turgan yer radiusi. Aks holda yaqin plitalar
+/// hech qachon mayda bo'linmaydi va ko'rinadigan yer fizik yerdan farq qiladi (yerga kirib ketgandek ko'rinadi).
+pub fn leaves_at(cam: D3, k1: f64, k2: f64, ref_r: f64) -> Vec<(Leaf, f64)> {
     let cam_r = d_len(cam);
     let cam_dir = d_mul(cam, 1.0 / cam_r);
     let sea = SEA_R as f64;
@@ -49,7 +56,7 @@ pub fn leaves(cam: D3, k1: f64, k2: f64) -> Vec<(Leaf, f64)> {
         if theta - rho > horizon {
             continue;
         }
-        let dist = d_len(d_sub(d_mul(cd, sea), cam));
+        let dist = d_len(d_sub(d_mul(cd, ref_r.max(sea)), cam));
         let k = if n.l == 1 { k1 } else { k2 };
         if n.l > 0 && dist < s * k {
             for (du, dv) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -356,6 +363,17 @@ mod tests {
         assert!(lv.len() > 300 && lv.len() < 4000, "bargalar soni {}", lv.len());
         let cols = lv.iter().filter(|(l, _)| l.l == 0).count();
         assert!(cols > 200 && cols < 1500, "ustunlar {cols}");
+    }
+
+    /// Tog'li joyda (dengiz sathidan 1900 blok baland, Toshkent) yaqin atrof baribir bloklar (ustunlar) bilan chizilishi shart.
+    #[test]
+    fn baland_joyda_ham_yaqin_ustunlar_bor() {
+        let cam = cam_at(0, 30_000_000.0, 30_000_000.0, 1900.0 + 6.4);
+        // dengiz sathidan o'lchasak yaqin plitalar bo'linmaydi (eski xato)
+        assert!(!leaves(cam, 4.0, 3.2).iter().any(|(l, _)| l.l == 0));
+        let lv = leaves_at(cam, 4.0, 3.2, SEA_R as f64 + 1900.0);
+        assert!(lv.iter().any(|(l, d)| l.l == 0 && *d < 60.0), "yaqin ustunlar yo'q");
+        assert!(lv.len() < 4000, "{}", lv.len());
     }
 
     #[test]

@@ -328,7 +328,9 @@ impl App {
         if self.quality_applied != self.game.quality || self.anchor != self.last_anchor || self.since_stream > 1.5 {
             self.quality_applied = self.game.quality;
             let have: HashSet<Key> = self.scene.keys().copied().collect();
-            let unload = self.streamer.update(self.anchor, self.game.quality, |k| have.contains(k));
+            // Plitalar bo'linishi yer yuzasidan o'lchanadi (tog'li joyda dengiz sathidan emas)
+            let ref_r = (d_len(self.anchor) - self.game.player.agl.max(0.0)).max(SEA_R as f64);
+            let unload = self.streamer.update_at(self.anchor, self.game.quality, ref_r, |k| have.contains(k));
             for k in unload {
                 if self.scene.contains_key(&k) {
                     self.stale.insert(k, 0.0);
