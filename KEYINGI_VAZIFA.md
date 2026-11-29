@@ -7891,3 +7891,6 @@ Uchinchi qism (realizm):
 
 Qilinmagan: aniqroq dunyo xaritasi (tashqi ma'lumot kerak), OpenStreetMap shaharlari, kichikroq bloklar (telefon uchun og'ir).
 
+
+## OYNA o'yini (ARUmultiplatform/oyna)
+Nima: ikki dunyo, bitta boshqaruv (tepa o'ngga, pastki ko'zgu chapga yuradi), 10 raund, 1-raund qiyinchiliksiz, Level Devil uslubi. Nega: foydalanuvchi tanlagan 16-g'oya. Fayllar: `ARUmultiplatform/oyna/**`, `.github/workflows/oyna.yml` (APK + Release `oyna-latest` + Telegram).

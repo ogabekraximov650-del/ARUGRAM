@@ -1,0 +1,19 @@
+[package]
+name = "oyna"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "OYNA — ikki dunyo, bitta barmoq: qiyin platformer (Rust + OpenGL ES, tashqi kutubxonasiz)"
+
+[lib]
+name = "oyna"
+crate-type = ["cdylib", "rlib"]
+
+# Tashqi kutubxona YO'Q.
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true
