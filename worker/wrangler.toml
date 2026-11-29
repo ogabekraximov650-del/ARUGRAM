@@ -73,8 +73,11 @@ workers_dev = true
 
 # UZ: baza Supabase'da (Tokio, ap-northeast-1). Har so'rovda bazaga ketma-ket o'nlab murojaat bo'ladi; worker bazaga YAQIN ishlasa har
 # murojaat ~250 ms o'rniga ~10 ms. EN: run the Worker next to the database (one client hop instead of dozens of DB hops).
-[env.production.placement]
-region = "aws:ap-northeast-1"
+# 2026-11-29: JOYLASHTIRISH O'CHIRILDI. Ilova "Animelar yuklab olib bo'lmadi" deb qotib qoldi: worker HTTP so'rovlarining ~80% i bo'sh 500
+# qaytardi, vaqt-jadvalli (cron) ishlar esa Supabase'ga bemalol yetib bordi — ya'ni xato aynan Tokioga yo'naltirishda (oldingi
+# uzilishdagi belgi: 907bcd966). Tezlik kamroq, lekin ishonchli. Qayta yoqishdan oldin tashqi so'rovlarni ~1 soat sinang.
+# [env.production.placement]
+# region = "aws:ap-northeast-1"
 
 # AI bog'lanishi ham muhitga meros bo'lmaydi.
 [env.production.ai]
