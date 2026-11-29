@@ -274,6 +274,11 @@ pub fn mesh_column(world: &World, f: u8, cu: i32, cv: i32) -> MeshData {
     for cr in c0..=c1 {
         mesh_chunk_into(world, CP { f, u: cu, v: cv, r: cr }, anchor, &mut out);
     }
+    for cr in world.extra_sections(f, cu, cv) {
+        if cr < c0 || cr > c1 {
+            mesh_chunk_into(world, CP { f, u: cu, v: cv, r: cr }, anchor, &mut out);
+        }
+    }
     out
 }
 

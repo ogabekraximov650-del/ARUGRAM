@@ -135,6 +135,13 @@ void main(){
     float wk = 0.55 * (1.0 - smoothstep(150.0, 600.0, v_dist));
     n = normalize(n + (pert - n * dot(pert, n)) * wk);
   }
+  // 1 sm li mayda g'adir-budir: yaqinda sirt normali shovqin gradienti bilan biroz buziladi (quyosh nurida haqiqiy relyef ko'rinadi)
+  if (!water && v_emis < 0.5 && v_dist < 30.0) {
+    vec3 bp = v_loc * 14.0;
+    float b0 = vn(bp);
+    vec3 bg = vec3(vn(bp + vec3(0.45, 0.0, 0.0)) - b0, vn(bp + vec3(0.0, 0.45, 0.0)) - b0, vn(bp + vec3(0.0, 0.0, 0.45)) - b0);
+    n = normalize(n - (bg - n * dot(bg, n)) * 0.9 * (1.0 - smoothstep(8.0, 30.0, v_dist)));
+  }
   float ndl = max(dot(n, u_ldir), 0.0);
   float sh = 1.0;
   if (u_shadow > 0.5 && ndl > 0.0 && v_emis < 0.5) {
@@ -165,6 +172,13 @@ void main(){
     float sp = pow(max(dot(R, V), 0.0), 90.0) * step(0.0, dot(u_ldir, u_up));
     c += u_lcol * sp * 0.9 * u_fogamt;
     alpha = clamp(u_alpha + fr * 0.3, 0.0, 1.0);
+  }
+  // Kino ranglari: yorqin joylar yumshoq siqiladi, ranglar biroz to'yinadi (grafika yaxshiroq ko'rinadi)
+  if (v_emis < 0.5) {
+    c *= 1.10;
+    c = c * (1.0 + c / 2.25) / (1.0 + c);
+    float lm = dot(c, vec3(0.30, 0.59, 0.11));
+    c = clamp(mix(vec3(lm), c, 1.14), 0.0, 1.0);
   }
   float d = clamp((v_dist * u_fogk - 0.72) / 0.28, 0.0, 1.0);
   float f = d * d * (3.0 - 2.0 * d) * u_fogamt;

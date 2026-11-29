@@ -28,6 +28,10 @@ pub struct World {
     chunks: RwLock<HashMap<CP, Arc<Chunk>>>,
     cols: Mutex<HashMap<(u8, i32, i32), Arc<ColInfo>>>,
     dirty: Mutex<HashSet<CP>>,
+    /// Tahrirlangan bo'laklar bo'yicha ustun (yuz, cu, cv) -> eng past va eng yuqori radial bo'lak: relyefdan tashqarida (chuqur qazilgan yoki baland qurilgan) joylar ham chiziladi.
+    spans: Mutex<HashMap<(u8, i32, i32), (i32, i32)>>,
+    /// Relyefdan juda uzoqdagi (chuqur yer osti) tahrirlangan bo'laklar: ular alohida chiziladi, oraliqdagi millionlab bo'sh bo'laklar emas.
+    far: Mutex<HashMap<(u8, i32, i32), std::collections::BTreeSet<i32>>>,
     tick: AtomicU64,
     /// Tarmoq uchun: mahalliy blok o'zgarishlari jurnali (faqat yoqilganda yoziladi).
     outbox: Mutex<Vec<(Cell, u8)>>,
@@ -45,6 +49,8 @@ impl World {
             chunks: RwLock::new(HashMap::new()),
             cols: Mutex::new(HashMap::new()),
             dirty: Mutex::new(HashSet::new()),
+            spans: Mutex::new(HashMap::new()),
+            far: Mutex::new(HashMap::new()),
             tick: AtomicU64::new(1),
             outbox: Mutex::new(Vec::new()),
             logging: std::sync::atomic::AtomicBool::new(false),
@@ -85,11 +91,45 @@ impl World {
         v
     }
 
-    /// Chizish kerak bo'lgan radial bo'laklar oralig'i (ikkalasi ham kiradi).
+    /// Relyef atrofida chizish kerak bo'lgan radial bo'laklar oralig'i (ikkalasi ham kiradi).
     pub fn section_range(&self, f: u8, cu: i32, cv: i32) -> (i32, i32) {
+        let (mut c0, mut c1) = self.base_range(f, cu, cv);
+        if let Some(&(e0, e1)) = self.spans.lock().unwrap().get(&(f, cu, cv)) {
+            c0 = c0.min(e0 - 1);
+            c1 = c1.max(e1 + 1);
+        }
+        (c0, c1)
+    }
+
+    fn base_range(&self, f: u8, cu: i32, cv: i32) -> (i32, i32) {
         let col = self.col(f, cu, cv);
         let (lo, hi) = col.span();
         ((lo - 48).div_euclid(16) as i32, (hi.max(col.wmax()) + 75).div_euclid(16) as i32)
+    }
+
+    /// Relyefdan uzoqdagi (masalan, mantiya yoki yadroga qazilgan) tahrirlangan bo'laklar va ularning qo'shnilari.
+    pub fn extra_sections(&self, f: u8, cu: i32, cv: i32) -> Vec<i32> {
+        let far = self.far.lock().unwrap();
+        let Some(set) = far.get(&(f, cu, cv)) else { return Vec::new() };
+        let mut out = std::collections::BTreeSet::new();
+        for &r in set {
+            out.insert(r - 1);
+            out.insert(r);
+            out.insert(r + 1);
+        }
+        out.into_iter().collect()
+    }
+
+    fn note_edit(&self, cp: CP) {
+        let (b0, b1) = self.base_range(cp.f, cp.u, cp.v);
+        if cp.r < b0 - 300 || cp.r > b1 + 300 {
+            self.far.lock().unwrap().entry((cp.f, cp.u, cp.v)).or_default().insert(cp.r);
+            return;
+        }
+        let mut s = self.spans.lock().unwrap();
+        let e = s.entry((cp.f, cp.u, cp.v)).or_insert((cp.r, cp.r));
+        e.0 = e.0.min(cp.r);
+        e.1 = e.1.max(cp.r);
     }
 
     pub fn chunk(&self, cp: CP) -> Arc<Chunk> {
@@ -105,6 +145,57 @@ impl World {
     pub fn block(&self, c: &Cell) -> u8 {
         let (cp, i) = chunk_of(c);
         self.chunk(cp).b[i]
+    }
+
+    /// Katta to'rtburchak hajmni (hamma uchta o'qda [a0, a1) oralig'i: u, v, r) bitta blok bilan to'ldiradi: har bir bo'lak faqat
+    /// bir marta qayta yoziladi (millionlab `set_block` o'rniga). Atrofdagi bir qavat bo'laklar ham "ko'rinadigan" deb belgilanadi
+    /// (devorlar to'liq chizilsin va saqlansin). Qaytarish: qayta qurish kerak bo'lgan ustunlar. Tarmoq jurnaliga yozilmaydi.
+    pub fn fill_box(&self, f: u8, u: (i64, i64), v: (i64, i64), r: (i64, i64), block: u8) -> Vec<(u8, i32, i32)> {
+        let mut cols: Vec<(u8, i32, i32)> = Vec::new();
+        let (cu0, cu1) = (u.0.div_euclid(16) - 1, (u.1 - 1).div_euclid(16) + 1);
+        let (cv0, cv1) = (v.0.div_euclid(16) - 1, (v.1 - 1).div_euclid(16) + 1);
+        let (cr0, cr1) = (r.0.div_euclid(16) - 1, (r.1 - 1).div_euclid(16) + 1);
+        for cr in cr0..=cr1 {
+            for cv in cv0..=cv1 {
+                for cu in cu0..=cu1 {
+                    let cp = CP { f, u: cu as i32, v: cv as i32, r: cr as i32 };
+                    let (ou, ov, or) = chunk_origin(cp);
+                    let (lu0, lu1) = ((u.0 - ou).clamp(0, 16), (u.1 - ou).clamp(0, 16));
+                    let (lv0, lv1) = ((v.0 - ov).clamp(0, 16), (v.1 - ov).clamp(0, 16));
+                    let (lr0, lr1) = ((r.0 - or).clamp(0, 16), (r.1 - or).clamp(0, 16));
+                    let old = self.chunk(cp);
+                    if lu0 < lu1 && lv0 < lv1 && lr0 < lr1 {
+                        let mut nb = old.b.clone();
+                        for lr in lr0..lr1 {
+                            for lv in lv0..lv1 {
+                                for lu in lu0..lu1 {
+                                    nb[(lu + lv * 16 + lr * 256) as usize] = block;
+                                }
+                            }
+                        }
+                        let mut lamps: Vec<u16> = old.lamps.iter().copied().filter(|&l| nb[l as usize] == LAMP || nb[l as usize] == RLAMP_ON).collect();
+                        if light_source(block) {
+                            for lr in lr0..lr1 {
+                                for lv in lv0..lv1 {
+                                    for lu in lu0..lu1 {
+                                        lamps.push((lu + lv * 16 + lr * 256) as u16);
+                                    }
+                                }
+                            }
+                        }
+                        let nc = Chunk { b: nb, used: AtomicU64::new(self.now()), lamps };
+                        self.chunks.write().unwrap().insert(cp, Arc::new(nc));
+                    }
+                    self.dirty.lock().unwrap().insert(cp);
+                    self.note_edit(cp);
+                    let k = (cp.f, cp.u, cp.v);
+                    if !cols.contains(&k) {
+                        cols.push(k);
+                    }
+                }
+            }
+        }
+        cols
     }
 
     /// Blokni o'zgartiradi. Qayta qurish kerak bo'lgan ustunlar ((yuz, cu, cv)) ro'yxatini qaytaradi.
@@ -130,6 +221,7 @@ impl World {
         let nc = Chunk { b: nb, used: AtomicU64::new(t), lamps };
         self.chunks.write().unwrap().insert(cp, Arc::new(nc));
         self.dirty.lock().unwrap().insert(cp);
+        self.note_edit(cp);
         let mut cols: Vec<(u8, i32, i32)> = vec![(cp.f, cp.u, cp.v)];
         let (lu, lv) = (c.u.rem_euclid(16), c.v.rem_euclid(16));
         for (du, dv, on) in [(-1, 0, lu == 0), (1, 0, lu == 15), (0, -1, lv == 0), (0, 1, lv == 15), (-1, -1, lu == 0 && lv == 0), (1, 1, lu == 15 && lv == 15), (-1, 1, lu == 0 && lv == 15), (1, -1, lu == 15 && lv == 0)] {
@@ -275,6 +367,7 @@ impl World {
         for (cp, b) in loaded {
             map.insert(cp, Arc::new(Chunk::new(b, 0)));
             dirty.insert(cp);
+            self.note_edit(cp);
         }
         true
     }
@@ -399,6 +492,24 @@ mod tests {
         assert!(r.len() < 20);
         assert_eq!(rle_decode(&r, 4096).unwrap(), v);
         assert!(rle_decode(&r, 10).is_none());
+    }
+
+    #[test]
+    fn baland_qurilgan_va_chuqur_qazilgan_joy_chiziladi() {
+        let w = World::new(1);
+        let (f, u, v) = (2u8, 5_000_000i64, 5_000_000i64);
+        let (cu, cv) = ((u / 16) as i32, (v / 16) as i32);
+        let (a0, a1) = w.section_range(f, cu, cv);
+        // relyefdan juda baland joyga tosh qo'yamiz, juda chuqurda esa bo'shliq qazamiz
+        let top = Cell { f, u, v, r: (a1 as i64 + 30) * 16 };
+        let bot = Cell { f, u, v, r: (a0 as i64 - 20) * 16 };
+        w.set_block(&top, STONE);
+        w.set_block(&bot, AIR);
+        let (b0, b1) = w.section_range(f, cu, cv);
+        assert!(b1 as i64 >= top.r.div_euclid(16), "yuqori blok chizilmaydi");
+        assert!(b0 as i64 <= bot.r.div_euclid(16), "pastki blok chizilmaydi");
+        let m = crate::mesh::mesh_column(&w, f, cu, cv);
+        assert!(m.quads() >= 12, "ikki yolg'iz blok ko'rinishi kerak: {}", m.quads());
     }
 
     #[test]

@@ -120,6 +120,8 @@ pub enum PauseAct {
     Net,
     /// Yil faslini almashtirish.
     Season,
+    /// Yer qatlamlariga tushish: yuza -> qobiq -> mantiya -> yadro.
+    Deep,
 }
 
 pub struct Layout {
@@ -237,13 +239,14 @@ impl Layout {
             PauseAct::Dim => (px + m, row(5.0), inner, bh),
             PauseAct::Slot => (px + m, row(6.0), inner / 2.0 - 8.0 * s, bh),
             PauseAct::Season => (px + m + inner / 2.0 + 8.0 * s, row(6.0), inner / 2.0 - 8.0 * s, bh),
-            PauseAct::Net => (px + m, row(7.0), inner, bh),
+            PauseAct::Net => (px + m, row(7.0), inner / 2.0 - 8.0 * s, bh),
+            PauseAct::Deep => (px + m + inner / 2.0 + 8.0 * s, row(7.0), inner / 2.0 - 8.0 * s, bh),
         }
     }
 
     pub fn pause_at(&self, x: f32, y: f32) -> Option<PauseAct> {
         use PauseAct::*;
-        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Season, Net].into_iter().find(|&a| {
+        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Season, Net, Deep].into_iter().find(|&a| {
             let (bx, by, bw, bh) = self.pause_btn(a);
             x >= bx && x <= bx + bw && y >= by && y <= by + bh
         })
@@ -358,6 +361,8 @@ pub struct UiState {
     pub status: String,
     pub dim: u8,
     pub slot: u8,
+    /// Yer qatlami bosqichi (0 — yuza).
+    pub deep: u8,
     pub season: &'static str,
     pub stamina: f32,
     pub winded: bool,
@@ -749,9 +754,10 @@ fn draw_pause(h: &mut Hud, l: &Layout, u: &UiState) {
     b(h, PauseAct::Season, &format!("FASL: {}", u.season), dark, WHITE);
     let net_label = match u.net {
         None => "TARMOQ: O'CHIQ".to_string(),
-        Some(n) => format!("TARMOQ: YOQILGAN  ({} O'YINCHI)", n),
+        Some(n) => format!("TARMOQ: {} O'YINCHI", n),
     };
     b(h, PauseAct::Net, &net_label, if u.net.is_some() { SIG } else { dark }, WHITE);
+    b(h, PauseAct::Deep, &format!("QATLAM: {}", crate::game::DEEP_NAMES[(u.deep as usize).min(5)]), if u.deep > 0 { SIG } else { dark }, WHITE);
     b(h, PauseAct::SensDown, "-", dark, WHITE);
     b(h, PauseAct::SensUp, "+", dark, WHITE);
     let (sx, sy, sw, sh) = l.pause_btn(PauseAct::SensDown);

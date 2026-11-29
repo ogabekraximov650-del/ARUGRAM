@@ -7901,3 +7901,9 @@ Nima: (1) `blocks::big` bloklar 4x4x4 mayda blokdan iborat 1 m li katak sifatida
 ## GigaCraft: yer ustidagi LOD xatosi (FPS va "yerga kirib ketish"), yaqin relyefni silliqlash, yumaloq jonzotlar
 Sabab: `lod::leaves` plita markazigacha masofani dengiz sathidan o'lchardi. Toshkent kabi baland joyda (dengizdan ~1900 blok) yaqin plitalar hech qachon mayda bo'linmasdi: ko'rinadigan yer fizik yerdan farq qilar, uzoq ko'rinish xira edi. Endi `leaves_at`/`wanted_at`/`Streamer::update_at` yer radiusidan (`ref_r = |pos| - agl`) o'lchaydi (`app.rs`). Shu bilan birga 3..4-daraja plitalari 16x16, qolganlari 8x8 katak, `K_LOD` yer ustidagi o'lchovga moslab (3.0, 4.0, 6.0) qilindi (budjet: `stream::budget` ignored testi).
 Yaqin relyef: `mesh::soft_offset` — panjara nuqtasi atrofidagi 8 katak bo'yicha tik siljish (qirra pastga, etak tepaga, tom siljimaydi). Jonzotlar: `entity::push_box` yumaloqlangan, silliq normalli. Shader: 1 sm li mayda donadorlik (`fine`, faqat 45 blokkacha).
+
+## GigaCraft: ko'rinmay qolish, FPS moslashuvi, grafika, yer qatlamlari
+- Ko'rinmay qolish: `world::section_range` relyefdan tashqarida (baland qurilgan, chuqur qazilgan) tahrirlangan bo'laklarni ham chizadi (`spans`; juda uzoq tahrirlar — `far`/`extra_sections`). `app::lod_ref_radius`: yer ustida 100 m gacha tik masofa hisobga olinmaydi — minora tepasida ham pastdagi qurilma blok bilan chiziladi.
+- FPS: `App::perf_scale` kadr vaqtiga qarab yaqin atrofdagi blok sonini moslaydi (`stream::wanted_at` scale), sekin qurilmada soya o'chadi.
+- Grafika: shaderda kino ranglari (yumshoq siqish, to'yinish), 30 blokkacha 1 sm li g'adir-budir yoritish.
+- Yer qatlamlari: `gen::deep_layer`, yangi bloklar MANTLE/HOTMANTLE/OUTERCORE/INNERCORE, `World::fill_box`, pauza menyusida `PauseAct::Deep`.

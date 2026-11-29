@@ -9,6 +9,12 @@ use crate::rivers;
 
 pub const CV: usize = 4096;
 const R: f64 = SEA_R as f64;
+/// Yer qatlamlari (radius ulushlari; haqiqiy Yer: radius 6371 km): qobiq qalinligi 35 km, yuqori mantiya 660 km gacha,
+/// pastki mantiya 2891 km gacha (radius 3480 km), tashqi yadro 5150 km gacha (radius 1220 km), undan markazgacha ichki yadro.
+pub const LAYER_CRUST: f64 = 35.0 / 6371.0;
+pub const LAYER_UPPER: f64 = 1.0 - 660.0 / 6371.0;
+pub const LAYER_LOWER: f64 = 3480.0 / 6371.0;
+pub const LAYER_INNER: f64 = 1220.0 / 6371.0;
 pub const TREE_CELL: i64 = 14;
 pub const CRYS_CELL: i64 = 80;
 pub const HOUSE_CELL: i64 = 160;
@@ -341,6 +347,8 @@ impl Gen {
                         surf
                     } else if layer > s - 1 - depth {
                         sub
+                    } else if let Some(deep) = self.deep_layer(layer) {
+                        deep
                     } else {
                         self.underground(f_of(cp), iu0 + lu as i64, iv0 + lv as i64, layer, s - layer)
                     };
@@ -352,9 +360,30 @@ impl Gen {
         b
     }
 
+    /// Chuqur qatlamlar (faqat Yerda): haqiqiy Yerdagi nisbatlar bo'yicha radius ulushiga ko'ra.
+    /// Qobiq (0–35 km) — oddiy tosh/g'or/ruda (`underground`); 35–660 km yuqori mantiya; 660–2891 km pastki mantiya;
+    /// 2891–5150 km suyuq tashqi yadro; 5150 km dan markazgacha qattiq ichki yadro.
+    pub fn deep_layer(&self, layer: i64) -> Option<u8> {
+        if self.dim != 0 {
+            return None;
+        }
+        let f = layer as f64 / SEA_R as f64;
+        if f >= 1.0 - LAYER_CRUST {
+            None
+        } else if f >= LAYER_UPPER {
+            Some(MANTLE)
+        } else if f >= LAYER_LOWER {
+            Some(HOTMANTLE)
+        } else if f >= LAYER_INNER {
+            Some(OUTERCORE)
+        } else {
+            Some(INNERCORE)
+        }
+    }
+
     /// Yer osti bloki: g'or (havo), ruda yoki oddiy tosh. `depth` — sirtdan chuqurlik (blok).
     pub fn underground(&self, f: u8, u: i64, v: i64, layer: i64, depth: i64) -> u8 {
-        if depth < 9 {
+        if depth < 9 || depth > 20_000 {
             return STONE;
         }
         let d = dir(f, u as f64 + 0.5, v as f64 + 0.5);
@@ -625,6 +654,26 @@ mod tests {
             }
         }
         panic!("quruqlik topilmadi");
+    }
+
+    #[test]
+    fn yer_qatlamlari_haqiqiy_tartibda() {
+        let g = Gen::new(1);
+        let r = SEA_R as f64;
+        let at = |f: f64| g.deep_layer((r * f) as i64);
+        assert_eq!(at(0.999), None, "qobiq oddiy yer osti");
+        assert_eq!(at(0.95), Some(MANTLE));
+        assert_eq!(at(0.70), Some(HOTMANTLE));
+        assert_eq!(at(0.40), Some(OUTERCORE));
+        assert_eq!(at(0.10), Some(INNERCORE));
+        assert_eq!(at(0.0), Some(INNERCORE), "markaz — yadro");
+        // Oy o'lchamida qatlam yo'q
+        assert_eq!(Gen::with_dim(1, 1).deep_layer((r * 0.5) as i64), None);
+        // bo'lak ichida: chuqur joyda mantiya/yadro bloklari to'ldiriladi
+        let cp = CP { f: 2, u: 1_000_000, v: 1_000_000, r: ((r * 0.30) as i64 / 16) as i32 };
+        let col = g.column(cp.f, cp.u, cp.v);
+        let b = g.fill_chunk(cp, &col);
+        assert!(b.iter().all(|&x| x == OUTERCORE), "tashqi yadro bo'lagi to'liq bo'lishi kerak");
     }
 
     #[test]

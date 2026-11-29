@@ -26,6 +26,12 @@ pub fn near_plane(agl: f64) -> f32 {
     (agl.max(0.0) * 0.004).clamp(0.3, 500_000.0) as f32
 }
 
+/// Plita bo'linishi o'lchanadigan sfera radiusi. Yer ustida 100 m gacha (400 blok) tik masofa hisobga olinmaydi: minora tepasida
+/// yoki qazilgan chuqurda turganda ham pastdagi qurilgan/qazilgan joy blok bilan chiziladi. Undan baland uchganda masofa oshadi.
+pub fn lod_ref_radius(cam_r: f64, agl: f64) -> f64 {
+    (cam_r - (agl - 400.0).max(0.0)).max(SEA_R as f64)
+}
+
 pub const SEED: u32 = 20_261_128;
 const EYE_PAD: f64 = 6.4;
 const FONT: &[u8] = include_bytes!("../assets/font.ttf");
@@ -48,6 +54,10 @@ pub struct App {
     stale: HashMap<Key, f32>,
     dir: String,
     quality_applied: usize,
+    /// Qurilma tezligiga moslashuvchi aniqlik: kadr sekin bo'lsa kamayadi, tez bo'lsa oshadi.
+    pub perf_scale: f32,
+    ema_dt: f32,
+    since_adapt: f32,
     /// Oqim hisoblash nuqtasi: o'yinchi 24 blokdan ko'p uzoqlashgandagina siljiydi (halqalar tez-tez almashmasin).
     anchor: D3,
     last_anchor: D3,
@@ -130,6 +140,9 @@ impl App {
             stale: HashMap::new(),
             dir: dir.to_string(),
             quality_applied: usize::MAX,
+            perf_scale: 0.8,
+            ema_dt: 0.02,
+            since_adapt: 0.0,
             anchor: [f64::MAX; 3],
             last_anchor: [f64::MAX; 3],
             last_used: HashMap::new(),
@@ -329,8 +342,13 @@ impl App {
             self.quality_applied = self.game.quality;
             let have: HashSet<Key> = self.scene.keys().copied().collect();
             // Plitalar bo'linishi yer yuzasidan o'lchanadi (tog'li joyda dengiz sathidan emas)
-            let ref_r = (d_len(self.anchor) - self.game.player.agl.max(0.0)).max(SEA_R as f64);
-            let unload = self.streamer.update_at(self.anchor, self.game.quality, ref_r, |k| have.contains(k));
+            let ref_r = lod_ref_radius(d_len(self.anchor), self.game.player.agl);
+            // Chuqur yer ostida (mantiya/yadro) yuza plitalari kerak emas: faqat atrofdagi ustunlar
+            let unload = if self.game.player.agl < -50_000.0 {
+                self.streamer.update_local(self.anchor, 4, |k| have.contains(k))
+            } else {
+                self.streamer.update_at(self.anchor, self.game.quality, ref_r, self.perf_scale as f64, |k| have.contains(k))
+            };
             for k in unload {
                 if self.scene.contains_key(&k) {
                     self.stale.insert(k, 0.0);
@@ -454,6 +472,21 @@ impl App {
         if dt > 0.0 {
             self.game.fps = if self.game.fps == 0.0 { 1.0 / dt } else { self.game.fps * 0.92 + 0.08 / dt };
         }
+        // Qurilma tezligiga moslashish: kadr sekin bo'lsa yaqin atrofdagi blok soni kamayadi, tez bo'lsa ko'payadi
+        self.ema_dt = self.ema_dt * 0.95 + dt.clamp(0.0, 0.25) * 0.05;
+        self.since_adapt += dt;
+        if self.game.loading >= 1.0 && self.since_adapt > 3.0 {
+            self.since_adapt = 0.0;
+            let old = self.perf_scale;
+            if self.ema_dt > 0.040 {
+                self.perf_scale = (self.perf_scale * 0.85).max(0.45);
+            } else if self.ema_dt < 0.022 {
+                self.perf_scale = (self.perf_scale * 1.08).min(1.7);
+            }
+            if (self.perf_scale - old).abs() > 1e-4 {
+                self.since_stream = 10.0;
+            }
+        }
         self.update_streaming(dt);
         if self.game.loading < 1.0 {
             let p = self.loading_progress();
@@ -521,11 +554,11 @@ impl App {
             .collect();
         let hl: Option<(D3, Vec<Vertex>)> = if self.game.mode == Mode::Play && ready { self.game.highlight().map(|(c, n)| cell_box_n(&c, n)) } else { None };
         let dynm = if ready { self.game.dynamic() } else { None };
-        let shadows_on = self.game.quality >= 1 && ready;
+        let shadows_on = self.game.quality >= 1 && ready && self.ema_dt < 0.045;
         let shadow_meshes: Vec<&GpuMesh> = if shadows_on {
             self.scene
                 .iter()
-                .filter(|(k, m)| matches!(k, Key::Col(..)) && !m.is_empty() && self.streamer.is_wanted(k) && d_len(d_sub(m.origin, view.pos)) < 300.0)
+                .filter(|(k, m)| matches!(k, Key::Col(..)) && !m.is_empty() && self.streamer.is_wanted(k) && d_len(d_sub(m.origin, view.pos)) < 240.0)
                 .map(|(_, m)| m)
                 .collect()
         } else {
@@ -553,6 +586,20 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lod_sferasi_minora_va_chuqurda_yerga_yaqin() {
+        let r = SEA_R as f64 + 2000.0;
+        // yer ustida 100 m gacha balandlikda masofa sferasi kamera radiusida (tik masofa hisobga olinmaydi)
+        assert_eq!(lod_ref_radius(r, 6.4), r);
+        assert_eq!(lod_ref_radius(r, 380.0), r);
+        // yer ostida (agl < 0) ham shunday
+        assert_eq!(lod_ref_radius(r, -50.0), r);
+        // baland uchganda pasayadi
+        let hi = SEA_R as f64 + 20_000.0;
+        assert!(lod_ref_radius(hi, 5000.0) < hi - 4000.0);
+        assert!(lod_ref_radius(SEA_R as f64 + 10.0, 5000.0) >= SEA_R as f64);
+    }
 
     #[test]
     fn yaqin_tekislik_yer_ustidagi_balandlikka_bogliq() {

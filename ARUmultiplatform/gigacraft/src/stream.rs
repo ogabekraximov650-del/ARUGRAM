@@ -57,13 +57,14 @@ pub struct Streamer {
 
 /// Kamera nuqtasi va sifat uchun kerakli kalitlar (kalit, masofa).
 pub fn wanted(cam: D3, quality: usize) -> Vec<(Key, f32)> {
-    wanted_at(cam, quality, SEA_R as f64)
+    wanted_at(cam, quality, SEA_R as f64, 1.0)
 }
 
-/// `ref_r` — kamera ostidagi yer radiusi (qarang: `lod::leaves_at`).
-pub fn wanted_at(cam: D3, quality: usize, ref_r: f64) -> Vec<(Key, f32)> {
+/// `ref_r` — kamera ostidagi yer radiusi (qarang: `lod::leaves_at`), `scale` — qurilma tezligiga moslashuvchi aniqlik koeffitsienti
+/// (1.0 — sozlama bo'yicha; kichik — yaqin atrofda kamroq blok, katta — ko'proq).
+pub fn wanted_at(cam: D3, quality: usize, ref_r: f64, scale: f64) -> Vec<(Key, f32)> {
     let (k1, k2) = K_LOD[quality.min(2)];
-    lod::leaves_at(cam, k1, k2, ref_r)
+    lod::leaves_at(cam, k1 * scale, k2 * (0.5 + 0.5 * scale), ref_r)
         .into_iter()
         .map(|(l, d)| {
             let k = if l.l == 0 { Key::Col(l.f, l.tu as i32, l.tv as i32) } else { Key::Tile(l) };
@@ -148,11 +149,32 @@ impl Streamer {
     /// Kerakli ishlar ro'yxatini yangilaydi. Endi kerak bo'lmagan yuklangan kalitlar qaytariladi (GPU dan o'chirish uchun).
     /// `have` — GPU keshida allaqachon bor kalitlar: ular qayta qurilmaydi, darhol "yuklangan" hisoblanadi.
     pub fn update(&mut self, cam: D3, quality: usize, have: impl Fn(&Key) -> bool) -> Vec<Key> {
-        self.update_at(cam, quality, SEA_R as f64, have)
+        self.update_at(cam, quality, SEA_R as f64, 1.0, have)
     }
 
-    pub fn update_at(&mut self, cam: D3, quality: usize, ref_r: f64, have: impl Fn(&Key) -> bool) -> Vec<Key> {
-        let list = wanted_at(cam, quality, ref_r);
+    pub fn update_at(&mut self, cam: D3, quality: usize, ref_r: f64, scale: f64, have: impl Fn(&Key) -> bool) -> Vec<Key> {
+        let list = wanted_at(cam, quality, ref_r, scale);
+        self.update_list(list, have)
+    }
+
+    /// Chuqur yer ostida (mantiya, yadro): faqat o'yinchi atrofidagi ustunlar kerak (yuza plitalari ko'rinmaydi).
+    pub fn update_local(&mut self, cam: D3, radius: i32, have: impl Fn(&Key) -> bool) -> Vec<Key> {
+        let (f, a, b) = dir_to_face(crate::math::d_norm(cam));
+        let (cu, cv) = ((a as i64).div_euclid(16) as i32, (b as i64).div_euclid(16) as i32);
+        let max = (N / 16) as i32;
+        let mut list = Vec::new();
+        for dv in -radius..=radius {
+            for du in -radius..=radius {
+                let (u, v) = (cu + du, cv + dv);
+                if u >= 0 && v >= 0 && u < max && v < max {
+                    list.push((Key::Col(f, u, v), (du.abs().max(dv.abs()) * 16) as f32));
+                }
+            }
+        }
+        self.update_list(list, have)
+    }
+
+    fn update_list(&mut self, list: Vec<(Key, f32)>, have: impl Fn(&Key) -> bool) -> Vec<Key> {
         self.want = list.iter().map(|(k, _)| *k).collect();
         for (k, _) in &list {
             if have(k) {
@@ -294,7 +316,7 @@ mod budget {
         let cache = TileCache::new(None);
         let mut per = std::collections::BTreeMap::<u32, (usize, usize)>::new();
         let gr = d_len(cam) - 6.4;
-        for (k, _) in wanted_at(cam, 1, gr) {
+        for (k, _) in wanted_at(cam, 1, gr, 1.0) {
             let q = match k {
                 Key::Col(..) => {
                     let b = build(&w, &cache, k);

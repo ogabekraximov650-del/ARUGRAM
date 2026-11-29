@@ -16,6 +16,10 @@ use crate::world::World;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+pub const DEEP_NAMES: [&str; 6] = ["YUZA", "YER QOBIG'I", "YUQORI MANTIYA", "PASTKI MANTIYA", "TASHQI YADRO", "ICHKI YADRO"];
+/// Har bir bosqichdagi radius ulushi (yuza — joyida, qobiq ~10 km chuqurlikda).
+const DEEP_F: [f64; 6] = [1.0, 0.9990, 0.95, 0.75, 0.37, 0.15];
+
 /// Blok qo'yish/buzish masofasi (blok): 28 blok = 7 m.
 pub const REACH: f64 = 28.0;
 
@@ -103,6 +107,8 @@ pub struct Game {
     pub dim: u8,
     pub request: Option<Req>,
     pub slot: u8,
+    /// Yer qatlami bosqichi: 0 yuza, 1 qobiq, 2 yuqori mantiya, 3 pastki mantiya, 4 tashqi yadro, 5 ichki yadro.
+    pub deep_stage: u8,
     pub net: Option<Net>,
     /// O'lchamlar bo'yicha oxirgi joy (boshqa o'lchamga o'tib, qaytganda tiklanadi).
     pub dim_pos: [Option<D3>; 2],
@@ -275,6 +281,7 @@ impl Game {
             dim: 0,
             request: None,
             slot: 1,
+            deep_stage: 0,
             net: None,
             dim_pos: [None, None],
             season: real_season(),
@@ -475,6 +482,7 @@ impl Game {
                 self.mode = Mode::Play;
             }
             PauseAct::Net => self.toggle_net(),
+            PauseAct::Deep => self.go_deep(),
             PauseAct::Season => {
                 self.season = match season_name(self.season) {
                     "BAHOR" => 0.55,
@@ -487,6 +495,42 @@ impl Game {
             PauseAct::SensUp => self.sens = ((self.sens + 0.2) * 10.0).round() / 10.0,
         }
         self.sens = self.sens.clamp(0.4, 2.5);
+    }
+
+    /// Yer qatlamlariga tushish (har bosishda keyingi qatlam): o'sha chuqurlikda 3 m li bo'shliq ochiladi va o'yinchi shu yerga qo'yiladi.
+    pub fn go_deep(&mut self) {
+        if self.dim != 0 {
+            self.say("FAQAT YERDA");
+            return;
+        }
+        self.deep_stage = (self.deep_stage + 1) % 6;
+        self.mode = Mode::Play;
+        self.touches.clear();
+        self.player.flying = false;
+        self.player.vel = [0.0; 3];
+        if self.deep_stage == 0 {
+            self.player.pos = self.spawn;
+            self.say("YUZADA");
+            return;
+        }
+        let ur = d_norm(self.spawn);
+        let r = SEA_R as f64 * DEEP_F[self.deep_stage as usize];
+        let (f, a, b) = dir_to_face(ur);
+        // Katak (u, v) burchak bo'yicha: radius kichraygan sari ular ingichkalashadi, shuning uchun bo'shliq kengligi kataklarda ko'paytiriladi
+        let frac = DEEP_F[self.deep_stage as usize];
+        let wc = ((14.0 / frac).ceil() as i64).max(14);
+        let (u0, v0) = (a as i64 - wc / 2, b as i64 - wc / 2);
+        let r0 = (r as i64).div_euclid(16) * 16;
+        let mut d = self.world.fill_box(f, (u0, u0 + wc), (v0, v0 + wc), (r0 + 1, r0 + 13), AIR);
+        for (du, dv) in [(2i64, 2i64), (wc - 3, 2), (2, wc - 3), (wc - 3, wc - 3), (wc / 2, wc / 2)] {
+            d.extend(self.world.set_block(&Cell { f, u: u0 + du, v: v0 + dv, r: r0 + 12 }, LAMP));
+        }
+        d.sort_unstable();
+        d.dedup();
+        self.dirty.extend(d);
+        let c = Cell { f, u: u0 + wc / 2, v: v0 + wc / 2, r: r0 + 1 };
+        self.player.pos = d_mul(dir(f, c.u as f64 + 0.5, c.v as f64 + 0.5), c.r as f64 + 0.02);
+        self.say(DEEP_NAMES[self.deep_stage as usize]);
     }
 
     /// Tarmoq rejimini yoqadi/o'chiradi.
@@ -1473,6 +1517,7 @@ impl Game {
             cursor_pos: self.cursor_pos,
             dim: self.dim,
             slot: self.slot,
+            deep: self.deep_stage,
             season: season_name(self.season),
             stamina: self.player.stamina as f32,
             winded: self.player.winded,
@@ -1714,6 +1759,35 @@ mod tests {
         g.touch_down(2, l.brk.cx, l.brk.cy);
         assert_eq!(g.world.block(&t.place), AIR);
         g.touch_up(2);
+    }
+
+    #[test]
+    fn yer_qatlamlariga_tushish_va_qaytish() {
+        let mut g = game_on_floor();
+        let r = SEA_R as f64;
+        for (stage, (name, want)) in [("QOBIQ", None), ("YUQORI MANTIYA", Some(MANTLE)), ("PASTKI MANTIYA", Some(HOTMANTLE)), ("TASHQI YADRO", Some(OUTERCORE)), ("ICHKI YADRO", Some(INNERCORE))].into_iter().enumerate() {
+            g.pause_action(PauseAct::Deep);
+            assert_eq!(g.deep_stage as usize, stage + 1, "{name}");
+            let rr = d_len(g.player.pos);
+            assert!((rr / r - DEEP_F[stage + 1]).abs() < 0.001, "{name}: radius ulushi {}", rr / r);
+            // bo'shliqda turibdi, ichida emas
+            assert!(!g.player.collides(&g.world, g.player.pos), "{name}: devor ichida");
+            // atrofdagi devor kutilgan qatlamdan
+            if let Some(b) = want {
+                let c = cell_at(d_add(g.player.pos, d_mul(d_norm(g.player.pos), -1.5)));
+                assert_eq!(g.world.block(&c), b, "{name}: pol");
+            }
+            // bu joyning ustuni chiziladi (bo'sh emas) va tez quriladi
+            let (f, cu, cv) = { let c = cell_at(g.player.pos); (c.f, (c.u / 16) as i32, (c.v / 16) as i32) };
+            let t0 = std::time::Instant::now();
+            let m = crate::mesh::mesh_column(&g.world, f, cu, cv);
+            assert!(m.quads() > 100, "{name}: bo'shliq ko'rinmaydi ({})", m.quads());
+            assert!(t0.elapsed().as_secs() < 20, "{name}: mesh sekin");
+        }
+        // keyingi bosish — yuzaga qaytadi
+        g.pause_action(PauseAct::Deep);
+        assert_eq!(g.deep_stage, 0);
+        assert!((d_len(g.player.pos) - d_len(g.spawn)).abs() < 1.0);
     }
 
     #[test]

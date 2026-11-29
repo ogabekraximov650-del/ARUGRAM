@@ -38,7 +38,12 @@ pub const RLAMP_OFF: u8 = 35;
 pub const RLAMP_ON: u8 = 36;
 /// Hali ochilmagan o'ljali sandiq (uylar va qal'alarda): birinchi ochilganda oddiy sandiqqa aylanadi.
 pub const LOOTCHEST: u8 = 37;
-pub const COUNT: u8 = 38;
+/// Yer qatlamlari (haqiqiy Yerdagidek): yuqori mantiya, pastki mantiya, suyuq tashqi yadro, qattiq ichki yadro.
+pub const MANTLE: u8 = 38;
+pub const HOTMANTLE: u8 = 39;
+pub const OUTERCORE: u8 = 40;
+pub const INNERCORE: u8 = 41;
+pub const COUNT: u8 = 42;
 
 /// Qo'yish mumkin bo'lgan bloklar (havo va suvdan tashqari), tanlash oynasida shu tartibda.
 pub const PLACEABLE: [u8; 22] = [
@@ -87,7 +92,7 @@ pub fn see_through(b: u8) -> bool {
 
 /// Yorug'lik chiqaradi (soyalanmaydi).
 pub fn emissive(b: u8) -> bool {
-    b == CRYSTAL || b == LAMP || b == RLAMP_ON || b == WIRE_ON
+    b == CRYSTAL || b == LAMP || b == RLAMP_ON || b == WIRE_ON || b == OUTERCORE || b == INNERCORE
 }
 
 /// Atrofni yoritadigan blok.
@@ -128,6 +133,10 @@ pub fn name(b: u8) -> &'static str {
         LEVER_OFF | LEVER_ON => "TUTQICH",
         RLAMP_OFF | RLAMP_ON => "REDSTONE CHIROQ",
         LOOTCHEST => "SANDIQ",
+        MANTLE => "YUQORI MANTIYA",
+        HOTMANTLE => "PASTKI MANTIYA",
+        OUTERCORE => "TASHQI YADRO",
+        INNERCORE => "ICHKI YADRO",
         _ => "HAVO",
     }
 }
@@ -153,6 +162,10 @@ pub fn hardness(b: u8) -> f32 {
         REDSTONE_ORE => 4.5,
         WIRE_OFF | WIRE_ON | LEVER_OFF | LEVER_ON => 0.1,
         LOOTCHEST => 2.2,
+        MANTLE => 8.0,
+        HOTMANTLE => 10.0,
+        OUTERCORE => 20.0,
+        INNERCORE => 30.0,
         CROP0..=CROP3 => 0.05,
         CRYSTAL => 2.0,
         WHITE | PINK => 1.5,
@@ -225,6 +238,10 @@ pub fn color(b: u8, face: u8) -> [f32; 3] {
             0 => [0.86, 0.62, 0.28],
             _ => [0.70, 0.46, 0.20],
         },
+        MANTLE => [0.36, 0.40, 0.30],
+        HOTMANTLE => [0.62, 0.30, 0.18],
+        OUTERCORE => [1.00, 0.52, 0.10],
+        INNERCORE => [1.00, 0.93, 0.62],
         CROP0 => [0.45, 0.78, 0.35],
         b if is_crop(b) => lerp_col([0.45, 0.78, 0.35], [0.92, 0.80, 0.30], (b - CROP0) as f32 / 3.0),
         _ => [1.0, 0.0, 1.0],
@@ -248,7 +265,7 @@ pub enum Tool {
 /// Blokni qaysi asbob tez buzadi.
 pub fn best_tool(b: u8) -> Tool {
     match b {
-        STONE | COBBLE | COAL_ORE | IRON_ORE | GOLD_ORE | DIAMOND_ORE | REDSTONE_ORE | ENCHANT | BRICK | FURNACE | CRYSTAL => Tool::Pick,
+        STONE | COBBLE | COAL_ORE | IRON_ORE | GOLD_ORE | DIAMOND_ORE | REDSTONE_ORE | ENCHANT | BRICK | FURNACE | CRYSTAL | MANTLE | HOTMANTLE | OUTERCORE | INNERCORE => Tool::Pick,
         LOG | PLANK | CRAFTING | CHEST | LOOTCHEST => Tool::Axe,
         GRASS | DIRT | SAND | SNOW | DRYGRASS => Tool::Shovel,
         _ => Tool::Hand,
@@ -262,6 +279,7 @@ pub fn min_tier(b: u8) -> u8 {
         IRON_ORE => 2,
         GOLD_ORE | DIAMOND_ORE | REDSTONE_ORE => 3,
         ENCHANT => 2,
+        MANTLE | HOTMANTLE | OUTERCORE | INNERCORE => 4,
         _ => 0,
     }
 }

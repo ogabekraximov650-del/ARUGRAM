@@ -18,3 +18,6 @@ Noldan yozilgan voxel o'yin: **Rust + OpenGL ES 2.0, tashqi kutubxonasiz**. Andr
 
 ## Yig'ish va testlar
 Faqat GitHub Actions: `.github/workflows/android.yml` — birlik testlari, Mesa (llvmpipe) bilan **haqiqiy OpenGL kadrlari** (`tests/shots.rs` rasmlari artifact'da), keyin APK (arm64-v8a + armeabi-v7a), imzolanadi va **Releases → latest** ga yuklanadi.
+
+## Yer qatlamlari (haqiqiy Yerdagidek)
+Radius ulushlari haqiqiy Yerniki: qobiq 35 km (oddiy tosh, g'or, ruda), yuqori mantiya 660 km gacha, pastki mantiya 2891 km gacha, suyuq tashqi yadro 5150 km gacha, markazgacha qattiq ichki yadro (`gen.rs`: `LAYER_*`, `deep_layer`). Tashqi va ichki yadro yorqin (emissive). Pauza menyusidagi "QATLAM" tugmasi har bosishda keyingi qatlamga tushiradi (3 m li bo'shliq ochiladi), oxirgisidan keyin yuzaga qaytaradi.
