@@ -109,6 +109,10 @@ pub struct Game {
     pub slot: u8,
     /// Yer qatlami bosqichi: 0 yuza, 1 qobiq, 2 yuqori mantiya, 3 pastki mantiya, 4 tashqi yadro, 5 ichki yadro.
     pub deep_stage: u8,
+    /// Uchinchi shaxs ko'rinishi (PUBG kabi): kamera orqada, qahramon ko'rinadi.
+    pub third: bool,
+    /// Rasmdan yasalgan qahramon (yo'q bo'lsa — oddiy odam modeli).
+    pub avatar: Option<std::sync::Arc<crate::avatar::Avatar>>,
     pub net: Option<Net>,
     /// O'lchamlar bo'yicha oxirgi joy (boshqa o'lchamga o'tib, qaytganda tiklanadi).
     pub dim_pos: [Option<D3>; 2],
@@ -282,6 +286,8 @@ impl Game {
             request: None,
             slot: 1,
             deep_stage: 0,
+            third: false,
+            avatar: None,
             net: None,
             dim_pos: [None, None],
             season: real_season(),
@@ -483,6 +489,10 @@ impl Game {
             }
             PauseAct::Net => self.toggle_net(),
             PauseAct::Deep => self.go_deep(),
+            PauseAct::Camera => {
+                self.third = !self.third;
+                self.say(if self.third { "3-SHAXS KO'RINISHI" } else { "1-SHAXS KO'RINISHI" });
+            }
             PauseAct::Season => {
                 self.season = match season_name(self.season) {
                     "BAHOR" => 0.55,
@@ -1441,11 +1451,14 @@ impl Game {
     /// Jonzotlar va zarrachalar mesh'i (o'yinchi atrofida).
     pub fn dynamic(&self) -> Option<(D3, Vec<Vertex>)> {
         let peers: Vec<(u32, crate::net::Peer)> = self.net.as_ref().map(|n| n.peers.iter().filter(|(_, p)| p.dim == self.dim).map(|(i, p)| (*i, *p)).collect()).unwrap_or_default();
-        if self.mobs.is_empty() && self.parts.is_empty() && peers.is_empty() {
+        if self.mobs.is_empty() && self.parts.is_empty() && peers.is_empty() && !self.third {
             return None;
         }
         let anchor = self.player.pos;
         let mut v = Vec::new();
+        if self.third {
+            self.own_vertices(anchor, &mut v);
+        }
         for m in &self.mobs {
             if d_len(d_sub(m.pos, anchor)) < 300.0 {
                 entity::mob_vertices(m, anchor, &mut v);
@@ -1465,6 +1478,43 @@ impl Game {
             None
         } else {
             Some((anchor, v))
+        }
+    }
+
+    /// O'z qahramonim (uchinchi shaxs ko'rinishida): rasmdan yasalgan figura yoki oddiy odam modeli.
+    fn own_vertices(&self, anchor: D3, v: &mut Vec<Vertex>) {
+        let (_, _, fwd) = self.player.camera_basis_flat();
+        match &self.avatar {
+            Some(a) => a.vertices(self.player.pos, fwd, anchor, v),
+            None => entity::peer_vertices(self.player.pos, fwd, [0.25, 0.45, 0.85], anchor, v),
+        }
+    }
+
+    /// Uchinchi shaxs kamerasining joyi: ko'zdan orqaga va biroz tepaga; relyef yoki blok bo'lsa o'sha joydan oldin to'xtaydi.
+    pub fn third_cam(&self, eye: D3, fwd: D3, up: D3) -> D3 {
+        const DIST: f64 = 16.0;
+        let want = d_add(d_mul(fwd, -DIST), d_mul(up, 3.0));
+        let len = d_len(want);
+        let dirn = d_mul(want, 1.0 / len);
+        let mut t = 0.0;
+        while t + 0.5 <= len {
+            let p = d_add(eye, d_mul(dirn, t + 0.5));
+            if solid(self.world.block(&cell_at(p))) {
+                break;
+            }
+            t += 0.5;
+        }
+        d_add(eye, d_mul(dirn, (t - 0.5).max(0.0)))
+    }
+
+    /// Rasm (PNG) baytlaridan qahramon yasaydi. `true` — muvaffaqiyatli.
+    pub fn set_avatar_png(&mut self, bytes: &[u8]) -> bool {
+        match crate::avatar::Avatar::from_png(bytes, crate::player::HEIGHT as f32) {
+            Some(a) => {
+                self.avatar = Some(std::sync::Arc::new(a));
+                true
+            }
+            None => false,
         }
     }
 
@@ -1518,6 +1568,7 @@ impl Game {
             dim: self.dim,
             slot: self.slot,
             deep: self.deep_stage,
+            third: self.third,
             season: season_name(self.season),
             stamina: self.player.stamina as f32,
             winded: self.player.winded,
@@ -1759,6 +1810,40 @@ mod tests {
         g.touch_down(2, l.brk.cx, l.brk.cy);
         assert_eq!(g.world.block(&t.place), AIR);
         g.touch_up(2);
+    }
+
+    #[test]
+    fn uchinchi_shaxs_kamera_va_model() {
+        let mut g = game_on_floor();
+        g.update(0.016, true);
+        assert!(g.set_avatar_png(include_bytes!("../assets/avatar.png")), "standart rasm o'qilmadi");
+        let (_, _, f) = g.player.camera_basis();
+        let up = g.player.up();
+        let eye = g.player.eye();
+        // 1-shaxs: o'z modeli chizilmaydi
+        assert!(g.dynamic().is_none());
+        g.pause_action(PauseAct::Camera);
+        assert!(g.third);
+        let (anchor, v) = g.dynamic().expect("3-shaxs: model chizilishi kerak");
+        assert_eq!(anchor, g.player.pos);
+        assert!(v.len() >= 400 && v.len() % 4 == 0, "model cho'qqilari {}", v.len());
+        // kamera ko'zdan orqada, lekin blok ichida emas
+        let cam = g.third_cam(eye, f, up);
+        assert!(d_len(d_sub(cam, eye)) > 3.0, "kamera orqaga ketmadi");
+        assert!(!solid(g.world.block(&cell_at(cam))), "kamera blok ichida");
+        // orqasida devor bo'lsa kamera yaqinlashadi
+        let wall = d_add(eye, d_mul(f, -6.0));
+        for dy in -4..8 {
+            for k in -4..=4 {
+                let right = d_norm(d_cross(up, f));
+                let p = d_add(d_add(wall, d_mul(up, dy as f64)), d_mul(right, k as f64));
+                g.world.set_block(&cell_at(p), STONE);
+            }
+        }
+        let cam2 = g.third_cam(eye, f, up);
+        assert!(d_len(d_sub(cam2, eye)) < 6.5, "devor orqasiga o'tib ketdi: {}", d_len(d_sub(cam2, eye)));
+        g.pause_action(PauseAct::Camera);
+        assert!(!g.third);
     }
 
     #[test]

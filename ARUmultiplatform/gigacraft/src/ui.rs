@@ -122,6 +122,8 @@ pub enum PauseAct {
     Season,
     /// Yer qatlamlariga tushish: yuza -> qobiq -> mantiya -> yadro.
     Deep,
+    /// 1-shaxs / 3-shaxs ko'rinishi.
+    Camera,
 }
 
 pub struct Layout {
@@ -230,7 +232,8 @@ impl Layout {
         match a {
             PauseAct::Resume => (px + m, row(0.0), inner, bh),
             PauseAct::Mode => (px + m, row(1.0), inner, bh),
-            PauseAct::Quality => (px + m, row(2.0), inner, bh),
+            PauseAct::Quality => (px + m, row(2.0), inner / 2.0 - 8.0 * s, bh),
+            PauseAct::Camera => (px + m + inner / 2.0 + 8.0 * s, row(2.0), inner / 2.0 - 8.0 * s, bh),
             PauseAct::Day => (px + m, row(3.0), inner / 3.0 - 14.0 * s, bh),
             PauseAct::Sunset => (px + m + inner / 3.0 + 7.0 * s, row(3.0), inner / 3.0 - 14.0 * s, bh),
             PauseAct::Night => (px + m + 2.0 * inner / 3.0 + 14.0 * s, row(3.0), inner / 3.0 - 14.0 * s, bh),
@@ -246,7 +249,7 @@ impl Layout {
 
     pub fn pause_at(&self, x: f32, y: f32) -> Option<PauseAct> {
         use PauseAct::*;
-        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Season, Net, Deep].into_iter().find(|&a| {
+        [Resume, Mode, Quality, Day, Sunset, Night, SensDown, SensUp, Dim, Slot, Season, Net, Deep, Camera].into_iter().find(|&a| {
             let (bx, by, bw, bh) = self.pause_btn(a);
             x >= bx && x <= bx + bw && y >= by && y <= by + bh
         })
@@ -363,6 +366,7 @@ pub struct UiState {
     pub slot: u8,
     /// Yer qatlami bosqichi (0 — yuza).
     pub deep: u8,
+    pub third: bool,
     pub season: &'static str,
     pub stamina: f32,
     pub winded: bool,
@@ -746,6 +750,7 @@ fn draw_pause(h: &mut Hud, l: &Layout, u: &UiState) {
     b(h, PauseAct::Resume, "DAVOM ETISH", SIG, WHITE);
     b(h, PauseAct::Mode, if u.survival { "REJIM: OMON QOLISH" } else { "REJIM: IJODIY" }, dark, WHITE);
     b(h, PauseAct::Quality, &format!("SIFAT: {}", QUALITY_NAMES[u.quality.min(2)]), dark, WHITE);
+    b(h, PauseAct::Camera, if u.third { "KAMERA: 3-SHAXS" } else { "KAMERA: 1-SHAXS" }, if u.third { SIG } else { dark }, WHITE);
     b(h, PauseAct::Day, "KUN", dark, WHITE);
     b(h, PauseAct::Sunset, "KECH", dark, WHITE);
     b(h, PauseAct::Night, "TUN", dark, WHITE);

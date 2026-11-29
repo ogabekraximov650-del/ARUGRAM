@@ -21,3 +21,6 @@ Faqat GitHub Actions: `.github/workflows/android.yml` — birlik testlari, Mesa 
 
 ## Yer qatlamlari (haqiqiy Yerdagidek)
 Radius ulushlari haqiqiy Yerniki: qobiq 35 km (oddiy tosh, g'or, ruda), yuqori mantiya 660 km gacha, pastki mantiya 2891 km gacha, suyuq tashqi yadro 5150 km gacha, markazgacha qattiq ichki yadro (`gen.rs`: `LAYER_*`, `deep_layer`). Tashqi va ichki yadro yorqin (emissive). Pauza menyusidagi "QATLAM" tugmasi har bosishda keyingi qatlamga tushiradi (3 m li bo'shliq ochiladi), oxirgisidan keyin yuzaga qaytaradi.
+
+## Uchinchi shaxs va rasmdan qahramon
+Pauza menyusida "KAMERA" tugmasi 1-shaxs / 3-shaxs ko'rinishini almashtiradi (kamera orqada 4 m, devor bo'lsa yaqinlashadi). Qahramon `avatar.rs` bilan rasmdan yasaladi: PNG o'qiladi (siqilgan ham), fon olib tashlanadi, rasm 56 vokselli "shishirilgan" 3D figuraga aylanadi (oldi rasm, orqasi qoramtir nusxa, yonlari chekka ranglari). Rasm manbai: o'yin papkasidagi `avatar.png`, `Download/gigacraft_avatar.png`, bo'lmasa `assets/avatar.png` (o'yin ichida). Faqat PNG (JPEG emas).

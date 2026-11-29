@@ -32,6 +32,25 @@ pub fn lod_ref_radius(cam_r: f64, agl: f64) -> f64 {
     (cam_r - (agl - 400.0).max(0.0)).max(SEA_R as f64)
 }
 
+const DEFAULT_AVATAR: &[u8] = include_bytes!("../assets/avatar.png");
+
+/// Qahramon rasmi: avval o'yin papkasidagi `avatar.png`, keyin Yuklamalardagi `gigacraft_avatar.png`, bo'lmasa o'yin ichidagi standart.
+fn load_avatar(game: &mut Game, dir: &str) {
+    let mut paths = Vec::new();
+    if !dir.is_empty() {
+        paths.push(format!("{dir}/avatar.png"));
+    }
+    paths.push("/storage/emulated/0/Download/gigacraft_avatar.png".to_string());
+    for p in paths {
+        if let Ok(b) = std::fs::read(&p) {
+            if game.set_avatar_png(&b) {
+                return;
+            }
+        }
+    }
+    game.set_avatar_png(DEFAULT_AVATAR);
+}
+
 pub const SEED: u32 = 20_261_128;
 const EYE_PAD: f64 = 6.4;
 const FONT: &[u8] = include_bytes!("../assets/font.ttf");
@@ -115,6 +134,7 @@ impl App {
         let renderer = Renderer::new(&atlas)?;
         let mut game = Game::new(world.clone(), saved);
         game.slot = slot;
+        load_avatar(&mut game, dir);
         if !dir.is_empty() {
             let crash = format!("{dir}/crash.txt");
             let flag = format!("{dir}/running.flag");
@@ -221,6 +241,7 @@ impl App {
         let (fov, quality) = (self.fov, self.game.quality);
         let mut game = Game::new(world.clone(), saved);
         game.slot = n;
+        load_avatar(&mut game, &self.dir);
         game.quality = quality;
         game.toast = Some((format!("SAQLASH O'RNI {n}"), 3.0));
         self.game = game;
@@ -524,8 +545,9 @@ impl App {
         let alt = pl.altitude().max(0.0);
         let horizon = self.horizon();
         let (r, cu, f) = pl.camera_basis();
+        let eye_pos = if self.game.third { self.game.third_cam(pl.eye_render(), f, cu) } else { pl.eye_render() };
         let view = View {
-            pos: pl.eye_render(),
+            pos: eye_pos,
             right: d_f32(r),
             up: d_f32(cu),
             fwd: d_f32(f),

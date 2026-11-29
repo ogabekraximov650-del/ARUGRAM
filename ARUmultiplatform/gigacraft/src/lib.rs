@@ -4,6 +4,7 @@
 //! `stream` (fonda yuklash) -> `render` (OpenGL) ; `player`, `ray`, `game`, `ui` — o'yin mantig'i; `app` hammasini birlashtiradi;
 //! `android` — NativeActivity qobig'i.
 pub mod app;
+pub mod avatar;
 pub mod audio;
 pub mod blocks;
 pub mod earth;

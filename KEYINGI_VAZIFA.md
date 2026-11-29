@@ -7907,3 +7907,6 @@ Yaqin relyef: `mesh::soft_offset` — panjara nuqtasi atrofidagi 8 katak bo'yich
 - FPS: `App::perf_scale` kadr vaqtiga qarab yaqin atrofdagi blok sonini moslaydi (`stream::wanted_at` scale), sekin qurilmada soya o'chadi.
 - Grafika: shaderda kino ranglari (yumshoq siqish, to'yinish), 30 blokkacha 1 sm li g'adir-budir yoritish.
 - Yer qatlamlari: `gen::deep_layer`, yangi bloklar MANTLE/HOTMANTLE/OUTERCORE/INNERCORE, `World::fill_box`, pauza menyusida `PauseAct::Deep`.
+
+## GigaCraft: uchinchi shaxs kamera va rasmdan qahramon
+`game.rs`: `third`, `third_cam`, `own_vertices`, `set_avatar_png`; `avatar.rs`: PNG ochish (inflate noldan), fon olib tashlash, vokselli figura; `app.rs`: `load_avatar`, kamera. Pauza menyusi: `PauseAct::Camera` (Sifat tugmasi yarmida). Haqiqiy silliq AI 3D (TripoSR/Higgsfield) hali ulanmagan.
