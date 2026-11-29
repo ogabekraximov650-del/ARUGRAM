@@ -89,6 +89,7 @@ Paket: `uz.arumediatv.com`. Worker nomi `arumediatv` (eski `arumediatv` worker u
   butun ilovani o'ldiradi, `unwrap()` dan saqlaning.
 - `glass_pumpkin = "=2.0.0-rc0"` qotirilgan — o'zgartirmang.
 - Kanalda "Restrict saving content" yoqilmasin (bot `copyMessage` qila olmaydi).
+- **Worker `placement` (Tokio/Smart Placement) HECH QACHON yoqilmaydi** (foydalanuvchi talabi, 2026-11-29): u bir necha marta barcha HTTP so'rovlarga bo'sh 500 qaytartirdi. Worker doim Cloudflare'ning odatiy joylashuvida (foydalanuvchiga yaqin) ishlaydi. `worker/wrangler.toml` ga `[placement]` qo'shmang.
 - Vaqt mintaqasi — UTC+5 (Toshkent).
 - Maxfiy kalitlar (`TG_API_ID`, `TG_API_HASH`, `TG_CHANNEL_ID`,
   `ENCODE_TOKEN` va h.k.) GitHub Secrets'da — kodga yozmang.
