@@ -116,6 +116,7 @@ pub(crate) async fn main_menu(env: &Env, chat: i64) {
     encbot_send(env, chat,
         "\u{1F3E0} <b>Bosh menyu</b>\n\n\
          \u{1F4F1} <b>Ilova uchun</b> \u{2014} ilovadagi anime bo'limiga qism qo'shish.\n\
+         \u{1F4E3} <b>Post joylash</b> \u{2014} ilovadagi qismni tanlab, uning slaydshou postini asosiy kanalga joylaydi.\n\
          \u{1F3AC} <b>Post kodlash</b> \u{2014} rasm + video + nom: kodlab, tayyor videoni yuboradi.\n\
          \u{1F310} <b>Manga tarjima</b> \u{2014} rasmlar yoki ZIP/CBZ/PDF yuborilsa, o'zbekchaga tarjima qilib bitta fayl qaytaradi.\n\
          \u{1F5DC} <b>Siqish</b> \u{2014} video yuborilsa H.265, CRF 30 bilan 5 MB gacha (o'lchamni kamaytirib) siqib, GIF (ovozsiz) qilib asosiy akkauntning Saqlangan xabarlariga yuboradi.\n\
@@ -128,6 +129,7 @@ pub(crate) async fn main_menu(env: &Env, chat: i64) {
         Some(encbot_keyboard({
             let mut rows = vec![
                 vec![BTN_APP.to_string(), BTN_POST.to_string()],
+                vec![super::pubbot::BTN.to_string()],
                 vec![super::anibla::BTN.to_string(), super::trbot::BTN.to_string()],
                 vec![super::cmpbot::BTN.to_string(), super::dubbot::BTN.to_string()],
                 vec![super::channels::BTN_CHANNELS.to_string()],

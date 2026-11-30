@@ -40,6 +40,7 @@ mod channels;
 mod postbot;
 mod frames;
 mod partdel;
+mod pubbot;
 mod purge;
 mod trbot;
 mod cmpbot;
@@ -14226,6 +14227,11 @@ async fn encbot_webhook(env: &Env, mut req: Request) -> Result<Response> {
         postbot::post_menu(env, chat).await;
         return ok(json!({"ok": true}));
     }
+    // "📣 Post joylash": ilovadagi mavjud qismning slaydshou postini asosiy kanalga joylash (`pubbot.rs`).
+    if text == pubbot::BTN {
+        pubbot::start(env, chat).await;
+        return ok(json!({"ok": true}));
+    }
     if text == trbot::BTN {
         trbot::menu(env, chat).await;
         return ok(json!({"ok": true}));
@@ -14339,6 +14345,12 @@ async fn encbot_webhook(env: &Env, mut req: Request) -> Result<Response> {
     }
     if !is_status && config_get(env, "encbot_mode").await.as_deref() == Some("post") {
         postbot::on_message(env, msg, chat).await;
+        return ok(json!({"ok": true}));
+    }
+    // "📣 Post joylash" rejimi: tugmalar "Ilova uchun" bilan bir xil, qism tugmasi esa kanalga post joylaydi.
+    if !is_status && !has_video && config_get(env, "encbot_mode").await.as_deref() == Some("pub")
+        && pubbot::on_message(env, chat, &text).await
+    {
         return ok(json!({"ok": true}));
     }
 
