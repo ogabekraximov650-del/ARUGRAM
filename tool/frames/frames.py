@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UZ: Qism kadrlari (post afishasi albomi) — ALOHIDA workflow (`frames.yml`). Navbat bo'shaguncha `/api/frames/claim` qiladi:
+"""UZ: Qism kadrlari (post afishasi albomi) va anime kartasi uchun qisqa lavha (8 soniyalik ovozsiz mp4) — ALOHIDA workflow (`frames.yml`). Navbat bo'shaguncha `/api/frames/claim` qiladi:
 kadrsiz qismning eng yuqori sifatli videosini video omboridan (`vdlib.download`) yuklaydi, `n` ta to'liq o'lchamli kadr oladi va
 `/api/encode/collage` ga SHIFRLAB yuboradi (worker saqlaydi). Xato bo'lsa `/api/frames/fail` (keyinroq qayta uriniladi).
 EN: Separate workflow that takes the frames of episodes that have none: claim -> download best quality from the video store ->
@@ -71,6 +71,42 @@ def make_frames(video: Path, dur: float, n: int = FRAMES_N) -> list:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+PREVIEW_SEC = 8          # anime kartasidagi lavha uzunligi (soniya)
+PREVIEW_FROM = 0.35      # videoning 35% idan (intro va titrlar tushib qolmasin)
+PREVIEW_MAX_BYTES = 6 * 1024 * 1024
+
+
+def make_preview(video: Path, dur: float) -> bytes:
+    """`PREVIEW_SEC` soniyalik OVOZSIZ mp4 (Telegram uni animatsiya/GIF qilib ko'rsatadi): H.264, eng ko'pi 480p, 20 kadr/s, ~1-3 MB.
+    Hajm katta chiqsa sifat pasaytirilib qayta kodlanadi."""
+    sec = min(PREVIEW_SEC, max(2.0, dur * 0.5))
+    start = max(0.0, min(dur * PREVIEW_FROM, dur - sec - 1))
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        out = tmp / "preview.mp4"
+        for crf in (28, 32, 36):
+            r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{start:.2f}", "-i", str(video), "-t", f"{sec:.2f}",
+                                "-an", "-vf", "fps=20,scale='min(480,iw)':-2:flags=lanczos", "-c:v", "libx264", "-profile:v", "main",
+                                "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", str(crf), "-movflags", "+faststart", str(out)],
+                               capture_output=True, timeout=300)
+            if r.returncode != 0 or not out.exists() or out.stat().st_size < 1000:
+                raise RuntimeError("lavha olinmadi: " + (r.stderr or b"")[-200:].decode(errors="replace"))
+            if out.stat().st_size <= PREVIEW_MAX_BYTES:
+                return out.read_bytes()
+        raise RuntimeError(f"lavha juda katta: {out.stat().st_size} bayt")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def post_preview(job: dict, mp4: bytes) -> dict:
+    """Lavhani `/api/encode/preview` ga yuboradi (worker asosiy bot bilan animatsiya qilib yuklaydi va `file_id` ni saqlaydi)."""
+    q = f"a={job['anime_id']}&s={job['season_id']}&e={job['epizod_id']}"
+    req = urllib.request.Request(f"{API}/api/encode/preview?{q}", data=mp4, method="POST",
+                                 headers={"X-Encode-Token": TOKEN, "Content-Type": "video/mp4", "User-Agent": "arumediatv-frames"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        return json.loads(r.read() or b"{}")
+
+
 def pack_frames(frames: list) -> bytes:
     """Har kadr oldidan 4 bayt (big-endian) uzunlik — worker (`announce::split_frames`) shunday ajratadi."""
     return b"".join(len(f).to_bytes(4, "big") + f for f in frames)
@@ -92,15 +128,24 @@ def post_frames(job: dict, frames: list) -> dict:
 def one(job: dict) -> None:
     work = Path(tempfile.mkdtemp())
     try:
+        need_frames = job.get("need_frames", True)
+        # Kadrlari bor qism uchun faqat lavha kerak: eng kichik sifat yetadi (katta fayl qayta yuklanmaydi).
+        name = job["name"] if need_frames else job.get("small") or job["name"]
         src = work / "video.mp4"
-        log(f"  {job['name']} ({job['quality']}) yuklanmoqda...")
-        size = vdlib.download(job["name"], src)
+        log(f"  {name} ({job['quality'] if need_frames else 'kichik sifat'}) yuklanmoqda...")
+        size = vdlib.download(name, src)
         log(f"  yuklandi: {size / 1048576:.0f} MB")
         dur = probe_duration(src)
-        frames = make_frames(src, dur)
-        log(f"  {len(frames)} ta kadr tayyor ({sum(len(x) for x in frames) // 1024} KB)")
-        r = post_frames(job, frames)
-        log(f"  kadrlar saqlandi: {r}")
+        if need_frames:
+            frames = make_frames(src, dur)
+            log(f"  {len(frames)} ta kadr tayyor ({sum(len(x) for x in frames) // 1024} KB)")
+            r = post_frames(job, frames)
+            log(f"  kadrlar saqlandi: {r}")
+        # Anime kartasidagi qisqa lavha (kadrlar xato bo'lsa ham qism qayta uriniladi; lavha xatosi qismni "xato" qiladi)
+        mp4 = make_preview(src, dur)
+        log(f"  lavha tayyor ({len(mp4) // 1024} KB)")
+        r = post_preview(job, mp4)
+        log(f"  lavha saqlandi: {r}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
