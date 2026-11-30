@@ -4014,8 +4014,13 @@ pub(crate) fn origin_part_index(origin: &str, name: &str) -> Option<usize> {
 /// Asl videoning qismlari: `(nom, xabar)` tartib bo'yicha. Bitta fayl bo'lsa — bo'sh. EN: ordered `(name, msg_id)` parts; empty for a single file.
 pub(crate) async fn origin_part_rows(env: &Env, origin: &str) -> Vec<(String, i64)> {
     let esc: String = origin.chars().flat_map(|c| if matches!(c, '%' | '_' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
-    let res = turso_exec(env, "SELECT file_name, msg_id FROM tg_files WHERE file_name LIKE ? ESCAPE '\\'",
-        vec![TursoArg::text(&format!("{esc}.p%"))]).await;
+    // Bir martalik baza uzilishi bo'laklar ro'yxatini "bo'sh" qilib qo'ymasin (kodlovchi shunda asl videoni noto'g'ri joydan qidirib to'xtardi): 1 marta qayta uriniladi.
+    let q = "SELECT file_name, msg_id FROM tg_files WHERE file_name LIKE ? ESCAPE '\\'";
+    let arg = format!("{esc}.p%");
+    let mut res = turso_exec(env, q, vec![TursoArg::text(&arg)]).await;
+    if res.is_err() {
+        res = turso_exec(env, q, vec![TursoArg::text(&arg)]).await;
+    }
     let mut v: Vec<(usize, String, i64)> = res.map(|r| rows_of(&r)).unwrap_or_default().into_iter()
         .filter_map(|r| {
             let n = r["file_name"].as_str()?.to_string();
@@ -4049,8 +4054,12 @@ pub(crate) async fn origin_fids(env: &Env, origin: &str) -> Vec<String> {
         return Vec::new();
     }
     let esc: String = origin.chars().flat_map(|c| if matches!(c, '%' | '_' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
-    let res = turso_exec(env, "SELECT file_name, fid FROM bot_parts WHERE file_name LIKE ? ESCAPE '\\'",
-        vec![TursoArg::text(&format!("{esc}.p%"))]).await;
+    let q = "SELECT file_name, fid FROM bot_parts WHERE file_name LIKE ? ESCAPE '\\'";
+    let arg = format!("{esc}.p%");
+    let mut res = turso_exec(env, q, vec![TursoArg::text(&arg)]).await;
+    if res.is_err() {
+        res = turso_exec(env, q, vec![TursoArg::text(&arg)]).await;
+    }
     let mut v: Vec<(usize, String)> = res.map(|r| rows_of(&r)).unwrap_or_default().into_iter()
         .filter_map(|r| Some((origin_part_index(origin, r["file_name"].as_str()?)?, r["fid"].as_str()?.to_string())))
         .collect();

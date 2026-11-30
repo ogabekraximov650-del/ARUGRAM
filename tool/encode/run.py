@@ -1314,6 +1314,11 @@ async def process(app: Client, channel: int, job: dict):
             # Telegram YUKLAB OLISHNI cheklamaydi (cheklov faqat yuklashda) — asl video kanaldan umumiy sessiya bilan olinadi.
             bot_msg = None
             origin_id = int(job["origin_msg"])
+            if origin_id >= 10_000_000_000:
+                # Bot API qismi (worker `BOT_OFFSET` bilan siljitgan raqam): u ASOSIY kanalda emas — qismlar ro'yxati (`origin_fids`) bu safar kelmagan
+                # (vaqtinchalik baza uzilishi). Pyrogram'da bunday raqam `OverflowError` berib qismni "yo'q" deb butunlay to'xtatardi: oddiy (qayta
+                # uriniladigan) xato bilan chiqamiz.
+                raise RuntimeError(f"asl video bo'laklari ro'yxati kelmadi (Bot API qismi, xabar {origin_id}) — qayta uriniladi")
             m, why = None, ""
             # ASOSIY akkauntsiz: bot asl videoni yuklovchi akkaunt chatiga nusxalaydi, shu akkaunt yuklaydi (muvaffaqiyatsiz bo'lsa — eski yo'l).
             pooled = None
