@@ -21,11 +21,13 @@ import { api, ApiError, currentUser, onUser, imageUrl, logout } from '../api.js'
 import { esc, formatCount } from '../format.js';
 import { C, icon, spinner, bindTap, ripple, toast, mdDialog } from '../ui.js';
 import { myStats, formatBytes, formatHours, STAT_KINDS, openStatDetail } from './stats.js';
-import { openProfileEdit } from './profile-edit.js';
-import { openSettings } from './settings.js';
-import { openAdmin } from './admin.js';
-import { openSessions } from './sessions.js';
-import { openStorage } from './storage.js';
+// Kam ishlatiladigan ekranlar (sozlamalar, admin, xotira...) alohida fayl bo'lib, kerak bo'lganda yuklanadi: ochilish yengil.
+const lazy = (load, name) => (...a) => load().then((m) => m[name](...a));
+const openProfileEdit = lazy(() => import('./profile-edit.js'), 'openProfileEdit');
+const openSettings = lazy(() => import('./settings.js'), 'openSettings');
+const openAdmin = lazy(() => import('./admin.js'), 'openAdmin');
+const openSessions = lazy(() => import('./sessions.js'), 'openSessions');
+const openStorage = lazy(() => import('./storage.js'), 'openStorage');
 import { cacheStats } from '../tg/chunk-cache.js';
 import { billing, formatLeft } from '../services/billing.js';
 import {

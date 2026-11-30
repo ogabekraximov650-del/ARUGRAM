@@ -4,6 +4,7 @@
 // (280 ms / oraliq, ekran eniga qarab 0.90..1.20 ko'paytma, 320..1400 ms,
 // `easeInOutSine`, bitta kadrga ko'pi bilan 32 ms qo'shiladi).
 
+import { isLite } from './lite.js';
 export const NAV_ITEMS = [
   { icon: 'home', label: 'Bosh sahifa' },
   { icon: 'search', label: 'Qidiruv' },
@@ -110,7 +111,7 @@ export function createBottomNav(root, onTap) {
     last = null;
     const steps = Math.abs(to - from);
     const d = steps * MS_PER_STEP * speedFactor(window.innerWidth);
-    ms = Math.min(1400, Math.max(320, d));
+    ms = isLite() ? 16 : Math.min(1400, Math.max(320, d));
     if (!raf) raf = requestAnimationFrame(tick);
   }
 

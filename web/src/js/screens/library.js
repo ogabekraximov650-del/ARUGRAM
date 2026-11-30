@@ -10,7 +10,7 @@
 //
 // To'xtagan joydagi kadr faqat ilovada yasaladi — saytda bo'lim posteri.
 
-import { icon, spinner, bindTap, glass, seasonCardHtml, bindSeasonCards, cardWidth, paidBadge, mdDialog } from '../ui.js';
+import { icon, spinner, bindTap, glass, cardsHtml, bindCardsProgressive, cardWidth, paidBadge, mdDialog } from '../ui.js';
 import { imageUrl } from '../api.js';
 import { esc } from '../format.js';
 import { hooks } from '../hooks.js';
@@ -330,8 +330,8 @@ export function createLibrary(page) {
       });
       return;
     }
-    favEl.innerHTML = `<div class="grid lib-grid">${rows.map((r) => seasonCardHtml(r, w)).join('')}</div>`;
-    bindSeasonCards(favEl, rows, (season) => hooks.openSeason(season));
+    favEl.innerHTML = `<div class="grid lib-grid">${cardsHtml(rows, w)}</div>`;
+    bindCardsProgressive(favEl.querySelector('.lib-grid'), rows, w, (season) => hooks.openSeason(season));
   }
 
   watchHistory.listen(renderHistory);

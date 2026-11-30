@@ -7910,3 +7910,9 @@ Yaqin relyef: `mesh::soft_offset` — panjara nuqtasi atrofidagi 8 katak bo'yich
 
 ## GigaCraft: uchinchi shaxs kamera va rasmdan qahramon
 `game.rs`: `third`, `third_cam`, `own_vertices`, `set_avatar_png`; `avatar.rs`: PNG ochish (inflate noldan), fon olib tashlash, vokselli figura; `app.rs`: `load_avatar`, kamera. Pauza menyusi: `PauseAct::Camera` (Sifat tugmasi yarmida). Haqiqiy silliq AI 3D (TripoSR/Higgsfield) hali ulanmagan.
+
+## Mini App: kuchsiz telefonlarda qotish (yengil ochilish, yengil rejim, bo'lak-bo'lak ro'yxat)
+- Ochilish: kam ishlatiladigan ekranlar (sozlamalar, admin, xotira, seans, profilni tahrirlash) `profile.js` da `import()` bilan kerak bo'lganda yuklanadi — `dist/app.js` 428 KB -> ~114 KB. Tab ekranlari (qidiruv, katalog, kutubxona, profil) birinchi ko'rsatilganda quriladi (`app.js` `lazyTab`).
+- Yengil rejim (`js/lite.js`, `css/lite.css`): qo'lda (Sozlamalar -> "Yengil rejim") yoki avtomatik (xotira <= 3 GB, yadro <= 4, ochilgach 4 s dan keyin kadr tezligi o'lchovi: median > 26 ms bo'lsa yoqiladi, saqlanadi). O'tish animatsiyalari, soyalar, bosish effektlari o'chadi; pastki navigatsiya darhol almashadi.
+- Ro'yxatlar: `ui.js` `cardsHtml` + `bindCardsProgressive` — birinchi 16 kartochka darhol, qolgani aylantirganda 16 tadan qo'shiladi (bosh sahifa, katalog, sevimlilar). `.season-card` ga `content-visibility:auto`.
+- Eslatma: `backdrop-filter` kodda yo'q edi; emoji shrifti (7,4 MB) allaqachon `unicode-range` bilan faqat emoji ko'ringanda yuklanadi — bularga tegilmadi.

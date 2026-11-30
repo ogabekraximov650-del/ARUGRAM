@@ -12,6 +12,7 @@ import { createBottomNav } from './nav.js';
 import { createHome } from './home.js';
 import { initRouter } from './router.js';
 import { hooks } from './hooks.js';
+import { initLite } from './lite.js';
 import { createSearch } from './screens/search.js';
 import { createCatalog } from './screens/catalog.js';
 import { createLibrary } from './screens/library.js';
@@ -27,6 +28,17 @@ import { unreadBadge, ChatController } from './services/support.js';
 
 const tg = window.Telegram?.WebApp;
 const app = document.getElementById('app');
+initLite();
+
+/** Tab ekrani birinchi marta ko'rsatilganda quriladi: ochilishda 5 ta ekran va ularning so'rovlari birdan ishlamasin. */
+function lazyTab(make) {
+  let inst = null;
+  const ensure = () => (inst ||= make() || {});
+  return {
+    onShow() { ensure().onShow?.(); },
+    onHide() { inst?.onHide?.(); },
+  };
+}
 
 function applyInsets() {
   const root = document.documentElement.style;
@@ -89,10 +101,10 @@ async function main() {
 
   const tabs = [
     createHome(pages[0]),
-    createSearch(pages[1]),
-    createCatalog(pages[2]),
-    createLibrary(pages[3]),
-    createProfile(pages[4]),
+    lazyTab(() => createSearch(pages[1])),
+    lazyTab(() => createCatalog(pages[2])),
+    lazyTab(() => createLibrary(pages[3])),
+    lazyTab(() => createProfile(pages[4])),
   ];
   let current = 0;
 

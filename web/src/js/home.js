@@ -5,7 +5,7 @@
 // Bo'limlar ro'yxati (`SeasonsRepo`) `seasons.js` da — Katalog ham
 // shuni ishlatadi.
 
-import { icon, spinner, seasonCardHtml, bindSeasonCards, cardWidth } from './ui.js';
+import { icon, spinner, cardsHtml, bindCardsProgressive, cardWidth } from './ui.js';
 import { seasonsRepo } from './seasons.js';
 import { hooks } from './hooks.js';
 import { translatorLogos } from './translators.js';
@@ -37,8 +37,8 @@ export function createHome(page) {
       return;
     }
     const w = cardWidth(page.clientWidth);
-    body.innerHTML = `<div class="grid">${seasons.map((s) => seasonCardHtml(s, w)).join('')}</div>`;
-    bindSeasonCards(body, seasons, (s) => hooks.openSeason(s));
+    body.innerHTML = `<div class="grid">${cardsHtml(seasons, w)}</div>`;
+    bindCardsProgressive(body.querySelector('.grid'), seasons, w, (s) => hooks.openSeason(s));
   }
 
   let lastW = 0;

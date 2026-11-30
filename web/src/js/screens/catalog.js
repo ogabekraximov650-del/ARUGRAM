@@ -11,7 +11,7 @@
 // Oflaynga xos qismlar ("Offline" belgisi, yuklab olinganlar filtri)
 // ATAYLAB yo'q: Mini App faqat onlayn.
 
-import { C, icon, spinner, seasonCardHtml, bindSeasonCards, cardWidth, sheet } from '../ui.js';
+import { C, icon, spinner, cardsHtml, bindCardsProgressive, cardWidth, sheet } from '../ui.js';
 import { esc, toInt } from '../format.js';
 import { seasonsRepo } from '../seasons.js';
 import { hooks } from '../hooks.js';
@@ -195,8 +195,8 @@ export function createCatalog(page) {
       return;
     }
     const w = cardWidth(page.clientWidth);
-    body.innerHTML = `<div class="cat-grid">${rows.map((s) => seasonCardHtml(s, w)).join('')}</div><div class="cat-bottom-space"></div>`;
-    bindSeasonCards(body, rows, (s) => hooks.openSeason(s));
+    body.innerHTML = `<div class="cat-grid">${cardsHtml(rows, w)}</div><div class="cat-bottom-space"></div>`;
+    bindCardsProgressive(body.querySelector('.cat-grid'), rows, w, (s) => hooks.openSeason(s));
   }
 
   /** Ko'rinib turgan (va qo'shni) sahifalarni chizadi. */

@@ -15,6 +15,7 @@ import { push } from '../router.js';
 import { C, icon, appBar, bindAppBar, toast } from '../ui.js';
 import { updateSettings, hiddenStats, chanConsent } from '../services/user-settings.js';
 import { STAT_KINDS } from './stats.js';
+import { isLite, setLiteManual } from '../lite.js';
 
 const ROWS = [
   { kind: 'anime', ic: 'movie_filter', hint: "Nechta anime ko'rganingiz" },
@@ -49,14 +50,22 @@ export function openSettings() {
         ${rowHtml('__chan', 'Kanallarga avtomatik obuna',
     "Bepul bo'limlar uchun ilova Telegram hisobingiz bilan majburiy kanallarga qo'shiladi (yopiq kanalga so'rov yuboradi). O'chirsangiz, bepul bo'lim ochilganda ruxsat yana so'raladi.",
     chanConsent())}
+        <div class="ss-sec" style="margin-top:18px">ISHLASH TEZLIGI</div>
+        <div style="height:6px"></div>
+        <div class="ss-row">
+          <div class="ss-main"><div class="ss-t">Yengil rejim</div><div class="ss-h">Kuchsiz telefonlar uchun: animatsiya va soyalar o'chadi, ilova tezroq va silliqroq ishlaydi. Odatda o'zi aniqlanadi.</div></div>
+          <label class="switch"><input type="checkbox" data-id="__lite"${isLite() ? ' checked' : ''}><span class="tr"></span><span class="th"></span></label>
+        </div>
       </div></div>`;
     bindAppBar(el);
 
     el.querySelectorAll('.switch input').forEach((inp) => {
       inp.addEventListener('change', () => {
-        if (!currentUser()) return;
         const id = inp.dataset.id;
         const on = inp.checked;
+        // Yengil rejim — faqat shu qurilmada (hisobga bog'liq emas)
+        if (id === '__lite') { setLiteManual(on); toast(on ? 'Yengil rejim yoqildi' : "Yengil rejim o'chirildi"); return; }
+        if (!currentUser()) return;
         if (id === '__chan') {
           updateSettings({ chanConsent: on });
         } else {

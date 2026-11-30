@@ -302,6 +302,44 @@ export function bindSeasonCards(root, seasons, onOpen) {
   bindImages(root);
 }
 
+/** Uzun ro'yxat: birinchi bo'lak darhol, qolgani aylantirganda bo'lak-bo'lak qo'shiladi (kuchsiz telefonda DOM va rasmlar birdan chizilmasin). */
+export const FIRST_CARDS = 16;
+const MORE_CARDS = 16;
+
+/** Birinchi bo'lak kartochkalari HTML'i (qolganini `bindCardsProgressive` qo'shadi). */
+export function cardsHtml(seasons, w, opts) {
+  return seasons.slice(0, FIRST_CARDS).map((s) => seasonCardHtml(s, w, opts)).join('');
+}
+
+/** `cardsHtml` bilan chizilgan grid'ni bosiladigan qiladi va qolgan kartochkalarni ekran yaqinlashganda qo'shadi. */
+export function bindCardsProgressive(gridEl, seasons, w, onOpen, opts) {
+  if (!gridEl) return;
+  bindSeasonCards(gridEl, seasons.slice(0, FIRST_CARDS), onOpen);
+  let n = Math.min(FIRST_CARDS, seasons.length);
+  if (n >= seasons.length) return;
+  const sent = document.createElement('div');
+  sent.style.cssText = 'grid-column:1/-1;height:1px';
+  gridEl.appendChild(sent);
+  let io = null;
+  const done = () => { if (io) io.disconnect(); sent.remove(); };
+  const add = () => {
+    if (!sent.isConnected) { done(); return; }
+    const part = seasons.slice(n, n + MORE_CARDS);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = part.map((s) => seasonCardHtml(s, w, opts)).join('');
+    const base = n;
+    bindImages(tmp);
+    [...tmp.children].forEach((el, i) => { gridEl.insertBefore(el, sent); bindTap(el, () => onOpen(seasons[base + i])); });
+    n += part.length;
+    if (n >= seasons.length) { done(); return; }
+    // Sentinel hali ekran yaqinida bo'lsa (tez aylantirish) — darhol keyingi bo'lak
+    if (sent.getBoundingClientRect().top < window.innerHeight + 900) requestAnimationFrame(add);
+  };
+  if (!('IntersectionObserver' in window)) { while (n < seasons.length && sent.isConnected) add(); return; }
+  io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) add(); }, { rootMargin: '900px 0px' });
+  io.observe(sent);
+}
+
 /** Ikki ustunli grid uchun kartochka eni. */
 export function cardWidth(containerWidth, pad = 16, gap = 14) {
   const w = containerWidth || window.innerWidth;
