@@ -12,6 +12,7 @@ on:
       - 'tool/encode/run.py'
       - 'tool/post/**'
       - 'tool/frames/**'
+      - 'tool/partdel/**'
       - 'tool/translate/**'
       - 'tool/anibla/download.py'
       - 'tool/anibla/stage.py'
