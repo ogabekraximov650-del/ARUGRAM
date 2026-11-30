@@ -27,9 +27,9 @@ fn episode_number(text: &str) -> Option<i64> {
     t.split("-qism").next()?.trim().parse().ok()
 }
 
-/// Qism belgisi: to'liq kodlangan (asl video o'chgan) — ✓; asl video hali bor (kodlanmagan/kodlanmoqda) — ×.
-const MARK_DONE: &str = "\u{2713}";
-const MARK_PENDING: &str = "\u{00D7}";
+/// Qism belgisi (emoji): to'liq kodlangan (asl video o'chgan) — ✅; asl video hali bor (kodlanmagan/kodlanmoqda) — ❌.
+const MARK_DONE: &str = "\u{2705}";
+const MARK_PENDING: &str = "\u{274C}";
 
 /// Bo'limdagi qismlar: (raqam, asl video hali bormi). Asl video bor = `origin_video` yozilgan yoki kodlash navbatida (`encode_jobs`).
 async fn episode_states(env: &Env, a: i64, s: i64) -> Vec<(i64, bool)> {
@@ -194,8 +194,8 @@ mod tests {
     fn tugma_matnlari() {
         assert_eq!(episode_number("\u{1F39E} 12-qism"), Some(12));
         assert_eq!(episode_number("\u{1F39E} 5"), Some(5));
-        assert_eq!(episode_number("\u{1F39E} 12-qism \u{2713}"), Some(12));
-        assert_eq!(episode_number("\u{1F39E} 7-qism \u{00D7}"), Some(7));
+        assert_eq!(episode_number("\u{1F39E} 12-qism \u{2705}"), Some(12));
+        assert_eq!(episode_number("\u{1F39E} 7-qism \u{274C}"), Some(7));
         assert_eq!(episode_number("\u{1F39E} Anibla orqali"), None);
         assert_eq!(episode_number("12-qism"), None);
         assert_eq!(bolim_number("\u{1F4C2} 2-bo'lim: Nomi \u{2014} 6 ta qism"), Some(2));
