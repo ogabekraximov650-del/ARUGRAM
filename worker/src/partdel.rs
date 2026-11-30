@@ -88,7 +88,8 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
         };
         let res = turso_exec(env, "SELECT msg_id FROM tg_files WHERE msg_id >= ?", vec![TursoArg::int(BOT_OFFSET)]).await?;
         let active: Vec<i64> = rows_of(&res).iter().map(|r| jint(r, "msg_id") - BOT_OFFSET).filter(|m| *m > 0).collect();
-        return ok_nostore(json!({"channel": ch, "active": active}));
+        // `announce_channel`: e'lon kanali — u yerdagi (olib tashlangan lavha funksiyasidan qolgan) "preview.mp4" animatsiyalarini ham tozalash uchun.
+        return ok_nostore(json!({"channel": ch, "active": active, "announce_channel": announce::channel(env)}));
     }
 
     // Run tugagach admin'ga qisqa hisobot (faqat nimadir o'chgan bo'lsa).

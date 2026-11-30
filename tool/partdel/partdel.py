@@ -53,6 +53,26 @@ def is_part(m) -> bool:
     return bool(m.document) and bool(PART_RE.search(cap))
 
 
+async def sweep_previews(app, announce_channel: int) -> int:
+    """Olib tashlangan "qism lavhasi" funksiyasidan e'lon kanalida qolgan `preview.mp4` animatsiyalarini o'chiradi (faqat shu nomli animatsiya/hujjat;
+    boshqa xabarga tegilmaydi). Worker lavhani yuklagach xabarni o'zi o'chirardi — bu faqat qolib ketganlar uchun tekshiruv."""
+    if not announce_channel:
+        return 0
+    ids = []
+    async for m in app.get_chat_history(announce_channel):
+        media = m.animation or m.document or m.video
+        if media is not None and (getattr(media, "file_name", "") or "") == "preview.mp4":
+            ids.append(m.id)
+    log(f"e'lon kanalida preview.mp4: {len(ids)} ta")
+    n = 0
+    if ids and not DRY:
+        for i in range(0, len(ids), 100):
+            await app.delete_messages(announce_channel, ids[i:i + 100])
+            n += len(ids[i:i + 100])
+            await asyncio.sleep(1.5)
+    return n
+
+
 async def main() -> int:
     st = call("/api/pdel/state")
     chan = int(st["channel"])
@@ -82,6 +102,10 @@ async def main() -> int:
             log(f"XATO: o'chiriladigan juda ko'p ({len(victims)}) — to'xtadim (xavfsizlik chegarasi {MAX_DELETE})")
             return 1
         deleted = 0
+        try:
+            deleted += await sweep_previews(app, int(st.get("announce_channel") or 0))
+        except Exception as ex:  # noqa: BLE001  (e'lon kanalini ko'ra olmasa ham asosiy tozalash ishlayveradi)
+            log("preview.mp4 tozalash o'tkazib yuborildi:", ex)
         if victims and not DRY:
             for i in range(0, len(victims), 100):
                 part = victims[i:i + 100]

@@ -1595,7 +1595,6 @@ async fn init_db(env: &Env) -> bool {
         // ── YANGI QISM E'LONI (`announce.rs`) ──
         (announce::DDL[0], vec![]),
         (announce::DDL[1], vec![]),
-        (announce::DDL[2], vec![]),
     ]).await.is_ok();
 
     // ── USTUN QO'SHISH (eski bazalar uchun, bir marta) ────────
@@ -11375,7 +11374,7 @@ fn needs_app_check(path: &str) -> bool {
     // himoyalangan. Ilova chaqiradiganlari (`queue`, `status`) esa
     // tekshiruvdan o'tadi.
     if matches!(path, "/api/encode/peek" | "/api/encode/claim" | "/api/encode/heartbeat" | "/api/encode/release"
-        | "/api/encode/quality" | "/api/encode/finish" | "/api/encode/push" | "/api/encode/meta" | "/api/encode/ulock" | "/api/encode/committed" | "/api/encode/origin" | "/api/encode/refresh" | "/api/encode/collage" | "/api/encode/preview" | "/api/encode/uptest" | "/api/encode/repost"
+        | "/api/encode/quality" | "/api/encode/finish" | "/api/encode/push" | "/api/encode/meta" | "/api/encode/ulock" | "/api/encode/committed" | "/api/encode/origin" | "/api/encode/refresh" | "/api/encode/collage" | "/api/encode/uptest" | "/api/encode/repost"
         | "/api/frames/claim" | "/api/frames/fail" | "/api/pdel/state" | "/api/pdel/report"
         | "/api/post/claim" | "/api/post/check" | "/api/post/finish" | "/api/post/progress"
         | "/api/tr/claim" | "/api/tr/peek" | "/api/tr/check" | "/api/tr/finish" | "/api/tr/progress"
@@ -13077,22 +13076,6 @@ async fn encode_route(mut req: Request, env: &Env, path: &str, method: Method) -
         let bytes = req.bytes().await?;
         return match announce::collage_post(env, a, s, e, &bytes, &key_hex).await {
             Ok(posted) => ok(json!({"ok": true, "posted": posted})),
-            Err(why) => json_resp(&json!({"error": why}), 502),
-        };
-    }
-
-    // Qismning qisqa lavhasi (8 soniyalik ovozsiz mp4, `tool/frames/frames.py`): anime kartasida rasm o'rniga animatsiya bo'ladi (`announce::store_preview`).
-    if path == "/api/encode/preview" && method == Method::Post {
-        let qurl = req.url().ok();
-        let q = |k: &str| qurl.as_ref().and_then(|u| u.query_pairs().find(|(x, _)| x == k).map(|(_, v)| v.to_string())).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
-        let (a, s, e) = (q("a"), q("s"), q("e"));
-        let mut req = req;
-        if a == 0 || s == 0 || e == 0 {
-            return json_resp(&json!({"error": "a, s, e kerak"}), 400);
-        }
-        let bytes = req.bytes().await?;
-        return match announce::store_preview(env, a, s, e, &bytes).await {
-            Ok(()) => ok(json!({"ok": true})),
             Err(why) => json_resp(&json!({"error": why}), 502),
         };
     }

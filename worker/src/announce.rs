@@ -21,7 +21,7 @@ use super::*;
 use aes::Aes128;
 use ctr::cipher::{KeyIvInit, StreamCipher};
 
-pub(crate) const DDL: [&str; 3] = [
+pub(crate) const DDL: [&str; 2] = [
     "CREATE TABLE IF NOT EXISTS announced (
         anime_id INTEGER, season_id INTEGER, epizod_id INTEGER, at INTEGER,
         PRIMARY KEY (anime_id, season_id, epizod_id)
@@ -30,72 +30,7 @@ pub(crate) const DDL: [&str; 3] = [
     "CREATE TABLE IF NOT EXISTS announce_cover (
         photo_name TEXT PRIMARY KEY, file_id TEXT NOT NULL
     )",
-    // Qismning qisqa (taxminan 8 soniyalik, ovozsiz) lavhasi: asosiy botning Telegram `animation` `file_id` si (anime kartasida rasm o'rniga).
-    "CREATE TABLE IF NOT EXISTS ep_preview (
-        anime_id INTEGER NOT NULL, season_id INTEGER NOT NULL, epizod_id INTEGER NOT NULL,
-        file_id TEXT NOT NULL, at INTEGER,
-        PRIMARY KEY (anime_id, season_id, epizod_id)
-    )",
 ];
-
-/// Lavha fayli hajmi chegarasi (kodlovchi ~1–3 MB qiladi).
-const PREVIEW_MAX: usize = 8 * 1024 * 1024;
-
-/// Qismning lavhasi (mp4, ovozsiz) asosiy bot orqali kanalga ANIMATSIYA qilib yuklanadi, `file_id` olinadi, xabar o'chiriladi.
-/// `file_id` asosiy botga tegishli — anime kartasini ham shu bot yuboradi (`watch_card`). Fayl `tool/frames/frames.py` dan keladi.
-pub(crate) async fn store_preview(env: &Env, a: i64, s: i64, e: i64, bytes: &[u8]) -> std::result::Result<(), String> {
-    if bytes.len() < 1000 || bytes.len() > PREVIEW_MAX {
-        return Err(format!("lavha hajmi noto'g'ri: {} bayt", bytes.len()));
-    }
-    let ch = channel(env);
-    if ch == 0 {
-        return Err("e'lon kanali sozlanmagan".into());
-    }
-    let sent = upload_animation(env, ch, bytes).await?;
-    let r = &sent["result"];
-    let fid = r["animation"]["file_id"].as_str()
-        .or_else(|| r["video"]["file_id"].as_str())
-        .or_else(|| r["document"]["file_id"].as_str())
-        .ok_or("yuklangan lavhaning file_id si yo'q")?.to_string();
-    if let Some(m) = r["message_id"].as_i64() {
-        let _ = tg_api(env, "deleteMessage", json!({"chat_id": ch, "message_id": m})).await;
-    }
-    turso_exec(env,
-        "INSERT INTO ep_preview (anime_id, season_id, epizod_id, file_id, at) VALUES (?,?,?,?,?)
-         ON CONFLICT(anime_id, season_id, epizod_id) DO UPDATE SET file_id=excluded.file_id, at=excluded.at",
-        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e), TursoArg::text(&fid), TursoArg::int(now_ms())]).await
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-async fn preview_file_id(env: &Env, a: i64, s: i64, e: i64) -> Option<String> {
-    turso_exec(env, "SELECT file_id FROM ep_preview WHERE anime_id=? AND season_id=? AND epizod_id=?",
-        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await.ok()
-        .and_then(|r| first_row(&r)).and_then(|r| r["file_id"].as_str().map(String::from)).filter(|f| !f.is_empty())
-}
-
-/// `sendAnimation` (multipart) — asosiy bot bilan.
-async fn upload_animation(env: &Env, ch: i64, bytes: &[u8]) -> std::result::Result<Value, String> {
-    let token = tg_secret(env, "TELEGRAM_BOT_TOKEN");
-    let fd = web_sys::FormData::new().map_err(|_| "FormData".to_string())?;
-    fd.append_with_str("chat_id", &ch.to_string()).map_err(|_| "FormData".to_string())?;
-    fd.append_with_str("disable_notification", "true").map_err(|_| "FormData".to_string())?;
-    let arr = js_sys::Uint8Array::from(bytes);
-    let parts = js_sys::Array::new();
-    parts.push(&arr);
-    let blob = web_sys::Blob::new_with_u8_array_sequence(&parts).map_err(|_| "Blob".to_string())?;
-    fd.append_with_blob_and_filename("animation", &blob, "preview.mp4").map_err(|_| "FormData".to_string())?;
-    let req = Request::new_with_init(
-        &format!("https://api.telegram.org/bot{token}/sendAnimation"),
-        RequestInit::new().with_method(Method::Post).with_body(Some(fd.into())),
-    ).map_err(|e| e.to_string())?;
-    let mut r = Fetch::Request(req).send().await.map_err(|e| e.to_string())?;
-    let v: Value = r.json().await.map_err(|e| e.to_string())?;
-    if v["ok"] != json!(true) {
-        return Err(format!("sendAnimation: {}", v["description"].as_str().unwrap_or("noma'lum")));
-    }
-    Ok(v)
-}
 
 /// Cho'ntakdagi muqova hajmi chegarasi (Bot API `getFile` — 20 MB, muqova esa kichik bo'ladi).
 const COVER_MAX: usize = 8 * 1024 * 1024;
@@ -104,7 +39,7 @@ const FRAMES_MAX: usize = 18 * 1024 * 1024;
 /// Telegram albomi: 2..=10 ta rasm.
 const FRAMES_MAX_N: usize = 10;
 
-fn channel(env: &Env) -> i64 {
+pub(crate) fn channel(env: &Env) -> i64 {
     serde_json::from_str::<Value>(&tg_secret(env, "ANNOUNCE_CHANNEL")).ok()
         .and_then(|v| v["channel_id"].as_i64().or_else(|| v["channel_id"].as_str().and_then(|s| s.trim().parse().ok())))
         .unwrap_or(0)
@@ -745,16 +680,6 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
         "menu_button": {"type": "web_app", "text": "ARUmediaTV", "web_app": {"url": tma::WEB_URL}},
     })).await;
 
-    // Qismning qisqa lavhasi (animatsiya) bo'lsa — rasm o'rniga shu; bo'lmasa bo'lim muqovasi, u ham bo'lmasa matn.
-    if let Some(e) = e {
-        if let Some(fid) = preview_file_id(env, a, s, e).await {
-            let r = tg_api(env, "sendAnimation", json!({"chat_id": chat, "animation": fid, "caption": t,
-                "parse_mode": "HTML", "reply_markup": markup})).await;
-            if r.is_ok() {
-                return;
-            }
-        }
-    }
     let photo = bare_name(season["photo_url"].as_str().unwrap_or(""));
     let ch = channel(env);
     let file_id = if photo.is_empty() || ch == 0 { None } else { cover_file_id(env, &photo, ch).await.ok() };

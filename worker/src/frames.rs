@@ -32,8 +32,7 @@ const WINDOW_MS: i64 = 14 * 24 * 60 * 60 * 1000;
 
 /// Navbatdagi (kadrsiz, videosi omborda tayyor) qismlar shartini hosil qiladi; `?` lar: oyna boshi, hozir, hozir (ijara).
 const CANDIDATE_WHERE: &str =
-    "(COALESCE(e.collage_file_id,'')='' OR NOT EXISTS (SELECT 1 FROM ep_preview p WHERE p.anime_id=e.anime_id AND p.season_id=e.season_id AND p.epizod_id=e.epizod_id))
-     AND e.created_at > ?
+    "COALESCE(e.collage_file_id,'')='' AND e.created_at > ?
      AND NOT EXISTS (SELECT 1 FROM encode_jobs j WHERE j.anime_id=e.anime_id AND j.season_id=e.season_id AND j.epizod_id=e.epizod_id)
      AND (COALESCE(e.q1080_vd_ids,'')<>'' OR COALESCE(e.q720_vd_ids,'')<>'' OR COALESCE(e.q480_vd_ids,'')<>'' OR COALESCE(e.q360_vd_ids,'')<>'')
      AND (f.anime_id IS NULL OR (f.attempts < 5 AND f.lease_until <= ?))";
@@ -48,17 +47,6 @@ fn best_quality(r: &Value) -> Option<(String, &'static str)> {
         let n = r[name].as_str().unwrap_or("").trim();
         if !n.is_empty() && !r[ids].as_str().unwrap_or("").trim().is_empty() {
             return Some((n.to_string(), q));
-        }
-    }
-    None
-}
-
-/// Eng KICHIK (eng arzon yuklanadigan) tayyor sifat: lavha (8 soniya, 480p) uchun yetadi — kadrlari bor qism uchun katta fayl qayta yuklanmaydi.
-fn smallest_quality(r: &Value) -> Option<String> {
-    for (ids, name) in [("q360_vd_ids", "url_360p"), ("q480_vd_ids", "url_480p"), ("q720_vd_ids", "url_720p"), ("q1080_vd_ids", "url_1080p")] {
-        let n = r[name].as_str().unwrap_or("").trim();
-        if !n.is_empty() && !r[ids].as_str().unwrap_or("").trim().is_empty() {
-            return Some(n.to_string());
         }
     }
     None
@@ -122,7 +110,7 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
             let res = turso_exec(env,
                 &format!("SELECT e.anime_id, e.season_id, e.epizod_id, e.epizod_number,
                     e.url_1080p, e.url_720p, e.url_480p, e.url_360p,
-                    e.q1080_vd_ids, e.q720_vd_ids, e.q480_vd_ids, e.q360_vd_ids, COALESCE(e.collage_file_id,'') AS cf
+                    e.q1080_vd_ids, e.q720_vd_ids, e.q480_vd_ids, e.q360_vd_ids
                     {JOIN} WHERE {CANDIDATE_WHERE} ORDER BY e.created_at DESC LIMIT 1"),
                 vec![TursoArg::int(now - WINDOW_MS), TursoArg::int(now)]).await?;
             let Some(e) = first_row(&res) else {
@@ -149,9 +137,6 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
             return ok(json!({"job": {
                 "anime_id": a, "season_id": s, "epizod_id": ep, "epizod_number": jint(&e, "epizod_number"),
                 "name": name, "quality": quality, "attempt": jint(&got, "attempts"),
-                // Kadrlari allaqachon bor qism uchun faqat lavha kerak: eng kichik sifat yuklanadi.
-                "need_frames": e["cf"].as_str().unwrap_or("").is_empty(),
-                "small": smallest_quality(&e).unwrap_or_else(|| name.clone()),
             }}));
         }
         return ok(json!({"none": true}));
@@ -187,12 +172,5 @@ mod tests {
         let r = json!({"url_1080p": "a_1080.mp4", "q1080_vd_ids": "X"});
         assert_eq!(best_quality(&r), Some(("a_1080.mp4".to_string(), "1080p")));
         assert_eq!(best_quality(&json!({})), None);
-    }
-
-    #[test]
-    fn eng_kichik_tayyor_sifat_tanlanadi() {
-        let r = json!({"url_1080p": "a_1080.mp4", "q1080_vd_ids": "X", "url_720p": "a_720.mp4", "q720_vd_ids": "Y", "url_360p": "a_360.mp4", "q360_vd_ids": ""});
-        assert_eq!(smallest_quality(&r), Some("a_720.mp4".to_string()));
-        assert_eq!(smallest_quality(&json!({})), None);
     }
 }
