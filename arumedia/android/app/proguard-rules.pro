@@ -1,0 +1,10 @@
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature, Exceptions
+-keep class uz.arumedia.app.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.Structure { <fields>; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+-keep,includedescriptorclasses class uz.arumedia.app.**$$serializer { *; }
+-keepclassmembers class uz.arumedia.app.** { *** Companion; }
+-keepclasseswithmembers class uz.arumedia.app.** { kotlinx.serialization.KSerializer serializer(...); }

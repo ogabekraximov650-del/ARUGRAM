@@ -7933,3 +7933,11 @@ Belgi: Bleach 68-qism 360p "asl video kanalda topilmadi (xabar 10000002716 ... O
 
 ## Anime kartasidagi qisqa lavha (GIF) — SINAB KO'RILDI VA OLIB TASHLANDI (2026-11-30)
 Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida rasm o'rniga animatsiya qilib yuborish (`ep_preview` jadvali, `/api/encode/preview`, `frames.py` da `make_preview`) qo'shilgan edi; hammasi qaytarildi, `ep_preview` jadvali va undagi yozuvlar o'chirildi. Karta avvalgidek (bo'lim muqovasi + matn + "Tomosha qilish" tugmasi).
+
+
+## ARUmedia — video platforma, 1-bosqich (2026-12)
+
+- **Nima:** `arumedia/` papkasida YouTube + Instagram Reels uslubidagi yangi ilova. Kotlin Compose (UI) + Rust yadro (formatlash, katalog, qidiruv), noldan yozilgan.
+- **Dizayn (foydalanuvchi tasdiqlagan):** to'q fon + aurora nurlari, shisha qatlamlar, pastda suzuvchi tabletka panel: FAQAT 3 belgi (bosh sahifa, reels, profil), yozuvsiz.
+- **Fayllar:** `arumedia/rust/src/{fmt,catalog,lib}.rs`, `arumedia/android/app/src/main/java/uz/arumedia/app/*.kt`, `.github/workflows/arumedia-android.yml`.
+- **Holat:** server yo'q — ma'lumot Rust ichidagi namunaviy katalog; muqovalar gradient. Keyingi: backend (Worker), haqiqiy muqova/video, pleyer, yuklash, kirish.
