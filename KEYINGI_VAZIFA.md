@@ -7992,3 +7992,8 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - Fayllar: `android/app/.../core/JankWatch.kt`, `MainActivity.kt`, `ui/home/SeasonCard.kt`, `ui/common/Components.kt`, `android/rust/src/telegram.rs`.
 
 - Qo'shimcha (2026-12): `TgImage` har karta uchun alohida `map`/kuzatuvchi o'rniga bitta umumiy `tgReady` StateFlow ishlatadi (aylantirishda kam ish). Keyingi qadam faqat `arumediatv_qotish_*.txt` hisobotiga qarab.
+
+## ARUmedia: ARUMEDIATV uslubi (2026-12)
+
+- Nima: ARUmedia ranglari/shakllari ARUMEDIATV'ga o'tkazildi: tekis qora fon `#0A0A0C` (aurora nurlari olib tashlandi), kulrang kartalar (`glass()` endi `Card` + ingichka chegara), bitta apelsin urg'u (`#C2410C`/`#E2620F`), tanlangan chip/tab/nav tugmasi — apelsin, quyuq pastki panel. Video ustidagi yarim shaffof qatlamlar (Reels tab, yopish tugmasi) saqlandi.
+- Fayllar: `arumedia/android/app/src/main/java/uz/arumedia/app/{Theme,NavBar,HomeScreen,ProfileScreen,UploadScreen,ReelsScreen}.kt`, `res/values/themes.xml`.

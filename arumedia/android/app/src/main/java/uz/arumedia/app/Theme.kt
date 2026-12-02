@@ -14,41 +14,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
+/** ARUMEDIATV bilan BIR XIL palitra: qora fon, kulrang kartalar, bitta apelsin urg'u. */
 object Palette {
-    val Bg = Color(0xFF0A0910)
-    val Accent = Color(0xFFFF7030)
-    val Accent2 = Color(0xFFFF3C78)
-    val Text = Color(0xFFF6F6FA)
-    val Muted = Color(0xFFBEBECD)
-    val Ink = Color(0xFF14121A)
+    val Bg = Color(0xFF0A0A0C)
+    val Surface = Color(0xFF101012)
+    val Card = Color(0xFF151517)
+    val CardAlt = Color(0xFF1B1B1E)
+    val Accent = Color(0xFFC2410C)
+    val Accent2 = Color(0xFFE2620F)
+    val Text = Color(0xFFF2F2F3)
+    val Muted = Color(0xFF9A9AA0)
+    val Ink = Color(0xFF0A0A0C)
+    val Border = Color(0x0FFFFFFF)
+    val BorderBright = Color(0x1AFFFFFF)
 }
 
-/** "Shisha" qatlam: yarim shaffof oq fon va ingichka yorug' chegara. */
+/** Karta qatlami (ARUMEDIATV uslubi): to'q kulrang fon va ingichka chegara. Video ustida tint/border aniq beriladi. */
 fun Modifier.glass(
     shape: Shape,
-    tint: Color = Color.White.copy(alpha = 0.14f),
-    border: Color = Color.White.copy(alpha = 0.28f),
+    tint: Color = Palette.Card,
+    border: Color = Palette.BorderBright,
 ): Modifier = this.clip(shape).background(tint).border(1.dp, border, shape)
 
-/** Aurora fon: to'q asos ustida to'rtta yumshoq rangli nur. */
+/** Fon: ARUMEDIATV kabi tekis qora (nurlarsiz). */
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier.fillMaxSize()) {
-    Box(
-        modifier.drawBehind {
-            drawRect(Palette.Bg)
-            val w = size.width
-            val h = size.height
-            fun glow(cx: Float, cy: Float, r: Float, c: Color) = drawCircle(
-                brush = Brush.radialGradient(listOf(c.copy(alpha = 0.55f), Color.Transparent), center = Offset(cx, cy), radius = r),
-                radius = r,
-                center = Offset(cx, cy),
-            )
-            glow(w * 0.12f, h * 0.08f, w * 0.9f, Color(0xFFFF5A3C))
-            glow(w * 0.95f, h * 0.28f, w * 0.85f, Color(0xFF783CFF))
-            glow(w * 0.30f, h * 0.60f, w * 0.80f, Color(0xFFFF3282))
-            glow(w * 0.88f, h * 0.90f, w * 0.80f, Color(0xFF2878FF))
-        },
-    )
+    Box(modifier.background(Palette.Bg))
 }
 
 /** Muqova o'rniga: rang (hue) asosidagi gradient va yumshoq shakllar. Rasm manbai ulanganda almashadi. */

@@ -80,11 +80,11 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .let { if (on) it.background(Color.White, RoundedCornerShape(15.dp)) else it }
+                        .let { if (on) it.background(Palette.Accent, RoundedCornerShape(15.dp)) else it }
                         .clickable { tab = i },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(t, color = if (on) Color(0xFF111111) else Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, style = if (on) androidx.compose.ui.text.TextStyle.Default else SHADOW)
+                    Text(t, color = Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, style = if (on) androidx.compose.ui.text.TextStyle.Default else SHADOW)
                 }
             }
         }

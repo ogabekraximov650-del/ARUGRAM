@@ -75,12 +75,12 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, onPlay: (Video) -> Unit
                             Modifier
                                 .height(40.dp)
                                 .clip(shape)
-                                .let { if (on) it.background(Palette.Text, shape) else it.glass(shape, tint = Color.White.copy(alpha = 0.14f)) }
+                                .let { if (on) it.background(Palette.Accent, shape) else it.glass(shape) }
                                 .clickable { chip = i }
                                 .padding(horizontal = 18.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(CHIPS[i], color = if (on) Palette.Ink else Palette.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                            Text(CHIPS[i], color = if (on) Color.White else Palette.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
                 }
@@ -119,14 +119,14 @@ fun VideoCard(v: Video, onClick: (Video) -> Unit, modifier: Modifier = Modifier)
     val shape = RoundedCornerShape(32.dp)
     Box(modifier.padding(horizontal = 18.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(shape).clickable { onClick(v) }) {
         VideoThumb(v, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xCC08060E))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xCC0A0A0C))))
         Pill(v.durationText, Modifier.align(Alignment.TopEnd).padding(16.dp), solid = false)
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(10.dp)
                 .fillMaxWidth()
-                .glass(RoundedCornerShape(26.dp), tint = Color(0x8C140F1E), border = Color.White.copy(alpha = 0.22f))
+                .glass(RoundedCornerShape(26.dp), tint = Color(0xE6151517), border = Color.White.copy(alpha = 0.22f))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -146,7 +146,7 @@ fun ShortCard(v: Video, onClick: (Video) -> Unit, modifier: Modifier = Modifier)
     val shape = RoundedCornerShape(24.dp)
     Box(modifier.width(128.dp).height(210.dp).clip(shape).clickable { onClick(v) }) {
         VideoThumb(v, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC08060E))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC0A0A0C))))
         Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.Play, Palette.Text, 14.dp)
             Text(" ${v.viewsText}", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)

@@ -32,14 +32,14 @@ fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = 
             .width(210.dp)
             .height(64.dp)
             .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .glass(shape, tint = Color(0xB3201C2A), border = Color.White.copy(alpha = 0.24f)),
+            .glass(shape, tint = Palette.Surface, border = Palette.Border),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { i, g ->
             val on = i == selected
-            val bg by animateColorAsState(if (on) Color.White.copy(alpha = 0.94f) else Color.Transparent, label = "navBg")
-            val fg by animateColorAsState(if (on) Palette.Ink else Color(0xFFE1E1EC), label = "navFg")
+            val bg by animateColorAsState(if (on) Palette.Accent else Color.Transparent, label = "navBg")
+            val fg by animateColorAsState(if (on) Color.White else Color.White.copy(alpha = 0.55f), label = "navFg")
             Box(
                 Modifier
                     .padding(vertical = 0.dp)

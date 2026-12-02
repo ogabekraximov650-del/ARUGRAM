@@ -66,7 +66,7 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
                 }
                 if (menuOpen) {
                     Box(
-                        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), tint = Color(0x8C140F1E)).clickable { menuOpen = false; onLogout() }.padding(18.dp),
+                        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), tint = Color(0xE6151517)).clickable { menuOpen = false; onLogout() }.padding(18.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) { Text("Chiqish", color = Color(0xFFFF8A8A), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -119,7 +119,7 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
             items(mine, key = { it.id }) { v ->
                 Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(18.dp)).clickable { onPlay(v) }) {
                     VideoThumb(v, Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xB008060E))))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xB00A0A0C))))
                     Row(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlyphIcon(Glyph.Play, Palette.Text, 12.dp)
                         Text(" ${v.viewsText}", color = Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)

@@ -111,11 +111,11 @@ fun UploadScreen(onClose: () -> Unit) {
                     val shape = RoundedCornerShape(50)
                     Box(
                         Modifier.height(42.dp).clip(shape)
-                            .let { if (on) it.background(Palette.Text, shape) else it.glass(shape) }
+                            .let { if (on) it.background(Palette.Accent, shape) else it.glass(shape) }
                             .clickable(enabled = !running) { kind = i }
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(t, color = if (on) Palette.Ink else Palette.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
+                    ) { Text(t, color = if (on) Color.White else Palette.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
                 }
             }
 
