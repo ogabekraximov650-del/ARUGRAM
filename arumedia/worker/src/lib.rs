@@ -8,7 +8,7 @@
 //! GET  /api/me  (Bearer token)    — joriy foydalanuvchi
 //! POST /api/logout (Bearer token) — sessiyani yopish
 //! POST /api/up/init, PUT /api/up/chunk, POST /api/up/complete (Bearer) — video yuklash (18 MiB bo'laklar -> Telegram Storage kanali)
-//! POST /api/video, /api/seed (X-Admin-Key) — video qo'shish / namunaviy ma'lumot
+//! POST /api/video (X-Admin-Key) — video qo'shish
 pub mod auth;
 pub mod hrana;
 pub mod model;
@@ -140,15 +140,6 @@ async fn add_video(mut req: Request, env: &Env) -> Result<Response> {
         Ok(st) => write_videos(env, vec![st]).await,
         Err(e) => fail(&e, 400),
     }
-}
-
-async fn seed(req: Request, env: &Env) -> Result<Response> {
-    if !is_admin(&req, env) {
-        return fail("ruxsat yo'q", 401);
-    }
-    let now = now_ms();
-    let items: Vec<_> = model::seed_rows(now).iter().filter_map(|v| model::insert_sql(v, now, "").ok()).collect();
-    write_videos(env, items).await
 }
 
 /// UZ: Google ID tokenini Google'ning `tokeninfo` xizmati bilan tekshiradi (imzoni Google o'zi tekshiradi).
@@ -466,7 +457,6 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         (Method::Put, "/api/up/chunk") => up_chunk(req, &env, &url).await,
         (Method::Post, "/api/up/complete") => up_complete(req, &env).await,
         (Method::Post, "/api/video") => add_video(req, &env).await,
-        (Method::Post, "/api/seed") => seed(req, &env).await,
         _ => fail("topilmadi", 404),
     }
 }

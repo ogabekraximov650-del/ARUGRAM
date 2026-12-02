@@ -35,10 +35,10 @@ fun parseFeed(text: String): List<Video> =
 interface CoreLib : Library {
     fun arumedia_version(): Pointer?
     fun arumedia_free(p: Pointer?)
-    fun arumedia_feed(kind: Int, query: String): Pointer?
+    fun arumedia_decorate(raw: String, nowMs: Long): Pointer?
 }
 
-/** Yadroga yagona kirish. Yadro yuklanmasa ilova yiqilmaydi — bo'sh lenta va xato matni qaytadi. */
+/** Yadroga yagona kirish. Yadro yuklanmasa ilova yiqilmaydi — bo'sh lenta qaytadi. */
 object Core {
     const val LONG = 0
     const val SHORT = 1
@@ -74,9 +74,9 @@ object Core {
 
     fun version(): String = lib?.let { take(it.arumedia_version()) } ?: ""
 
-    /** `kind`: [LONG] yoki [SHORT]; `query` bo'sh bo'lmasa — qidiruv. */
-    fun feed(kind: Int, query: String = ""): List<Video> {
+    /** Worker lentasiga (xom raqamlar) Rust yadrosida o'zbekcha matnlar qo'shadi (ko'rishlar soni, davomiylik, vaqt). */
+    fun decorate(raw: String, nowMs: Long): List<Video> {
         val l = lib ?: return emptyList()
-        return parseFeed(take(l.arumedia_feed(kind, query)))
+        return parseFeed(take(l.arumedia_decorate(raw, nowMs)))
     }
 }

@@ -1,4 +1,4 @@
-"""UZ: ARUmedia worker E2E: seed -> lenta -> (sinov foydalanuvchisi) yuklash 18 MiB oqimi -> lentada ko'rinadi -> tozalash.
+"""UZ: ARUmedia worker E2E: himoya -> (sinov foydalanuvchisi) yuklash 18 MiB oqimi -> lentada ko'rinadi -> tozalash.
 EN: ARUmedia worker E2E: seed, feed, upload flow with a throw-away user, then cleanup. Env: WORKER, AMPLE, STORE_KEY, ADMIN_KEY, BOT."""
 import hashlib, json, os, secrets, sys, time, urllib.request, urllib.error
 
@@ -40,13 +40,10 @@ def check(cond, msg):
 st, r = call("GET", f"{W}/"); check(st == 200 and r.get("service") == "arumedia-api", "GET / holat")
 st, r = call("GET", f"{W}/api/me"); check(st == 401, "/api/me tokensiz 401")
 st, r = call("POST", f"{W}/api/auth/google", None, {"id_token": "yaroqsiz"}); check(st == 401, "google tokeni yaroqsiz 401")
-st, r = call("POST", f"{W}/api/seed"); check(st == 401, "seed adminsiz 401")
+st, r = call("POST", f"{W}/api/video", None, {"title": "x", "channel": "y"}); check(st == 401, "video qo'shish adminsiz 401")
 
-# 2) namunaviy ma'lumot va lenta
-st, r = call("POST", f"{W}/api/seed", {"X-Admin-Key": AK}); check(st == 200 and r.get("count") == 14, f"seed 14 ta ({st} {r})")
-st, r = call("GET", f"{W}/api/feed?kind=0"); check(st == 200 and len(r["items"]) >= 8, "oddiy lenta >= 8")
-st, r = call("GET", f"{W}/api/feed?kind=1"); check(st == 200 and len(r["items"]) >= 6, "qisqa lenta >= 6")
-st, r = call("GET", f"{W}/api/feed?kind=0&q=toshkent"); check(st == 200 and len(r["items"]) == 1, "qidiruv 'toshkent' = 1")
+# 2) lenta ishlaydi (bo'sh bo'lishi mumkin — namunaviy ma'lumot YO'Q)
+st, r = call("GET", f"{W}/api/feed?kind=0"); check(st == 200 and isinstance(r["items"], list), "lenta javob beradi")
 
 # 3) sinov foydalanuvchisi va sessiya (Google o'rniga bazaga to'g'ridan-to'g'ri)
 uid = "ue2e" + secrets.token_hex(6)  # 16 belgi

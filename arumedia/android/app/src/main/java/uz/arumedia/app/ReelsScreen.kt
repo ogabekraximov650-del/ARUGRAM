@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,16 +32,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val TAG_SETS = listOf(listOf("#anime", "#sarguzasht", "#kulgi"), listOf("#sayohat", "#vlog"), listOf("#oshxona", "#retsept"))
 
 /** To'liq ekran vertikal lenta: tepada shisha almashtirgich, o'ngda amallar, pastda kanal va tavsif. */
 @Composable
 fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
-    val reels = remember { Core.feed(Core.SHORT) }
-    if (reels.isEmpty()) {
+    val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
+    val loaded by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.SHORT) }
+    val reels = loaded
+    if (reels == null || reels.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Hozircha video yo'q", color = Palette.Muted, fontSize = 16.sp)
+            Text(if (reels == null) "Yuklanmoqda..." else "Hozircha video yo'q", color = Palette.Muted, fontSize = 16.sp)
         }
         return
     }

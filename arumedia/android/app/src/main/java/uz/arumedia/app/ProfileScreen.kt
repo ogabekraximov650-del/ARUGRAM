@@ -15,12 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -41,12 +38,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val PLAYLISTS = listOf("Eng sara" to 20, "Sayohat" to 210, "Kulgi" to 330)
-
 /** Profil: chapda avatar, o'ngda ism va statistika; pleylistlar, belgili tablar va 3 ustunli plitkalar. */
 @Composable
 fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
-    val tiles = remember { Core.feed(Core.SHORT) + Core.feed(Core.SHORT).reversed() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -90,16 +84,6 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
                     ) { Text("Tahrirlash", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                     GlassButton(Glyph.Send, size = 50.dp)
                 }
-                Text("Pleylistlar", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    rowItems(PLAYLISTS) { (name, hue) ->
-                        Box(Modifier.width(150.dp).height(92.dp).clip(RoundedCornerShape(22.dp))) {
-                            Thumb(hue, Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xAA08060E))))
-                            Text(name, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
-                        }
-                    }
-                }
                 // Faqat belgili tablar
                 Row(Modifier.fillMaxWidth()) {
                     listOf(Glyph.Grid, Glyph.Reels, Glyph.Bookmark).forEachIndexed { i, g ->
@@ -115,15 +99,13 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
                 }
             }
         }
-        items(tiles) { v ->
-            Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(18.dp))) {
-                Thumb(v.hue, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xB008060E))))
-                Row(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlyphIcon(Glyph.Play, Palette.Text, 12.dp)
-                    Text(" ${v.viewsText}", color = Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                "Hali video yo'q.\n+ tugmasi bilan birinchi videoni yuklang.",
+                color = Palette.Muted, fontSize = 16.sp,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }

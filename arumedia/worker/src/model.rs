@@ -1,4 +1,4 @@
-//! UZ: ARUmedia ma'lumotlar modeli: jadval, lenta so'rovi, yangi video tekshiruvi, namunaviy ma'lumot. Sof mantiq.
+//! UZ: ARUmedia ma'lumotlar modeli: jadval, lenta so'rovi, yangi video tekshiruvi. Sof mantiq.
 //! EN: ARUmedia data model: schema, feed query, new-video validation, sample data. Pure logic.
 //! RU: Model dannykh ARUmedia: skhema, zapros lenty, proverka novogo video, primernye dannye.
 use crate::hrana::{arg_int, arg_text};
@@ -96,32 +96,6 @@ pub fn insert_sql(body: &Value, now_ms: i64, media: &str) -> Result<(String, Vec
     Ok((sql, args))
 }
 
-const H: i64 = 3_600_000;
-const D: i64 = 86_400_000;
-
-/// UZ: namunaviy videolar (id, sarlavha, kanal, ko'rishlar, soniya, necha ms oldin, hue, kind) — dastlabki to'ldirish uchun.
-pub fn seed_rows(now_ms: i64) -> Vec<Value> {
-    let data: [(&str, &str, &str, i64, i64, i64, i64, i64); 14] = [
-        ("v1", "Kunning eng sara jangi | 4K", "ARUstudio", 1_200_000, 754, 2 * H, 20, 0),
-        ("v2", "Bir kunda butun Toshkent bo'ylab", "Safar_uz", 480_000, 487, D, 210, 0),
-        ("v3", "Yangi qism sharhi: kutilmagan burilish", "KinoTahlil", 96_000, 942, 3 * D, 150, 0),
-        ("v4", "Eng yaxshi 10 ta sarguzasht anime", "AnimeUz", 2_400_000, 1_105, 6 * D, 300, 0),
-        ("v5", "Uyda tez va mazali osh tayyorlash", "OshxonaTV", 740_000, 612, 9 * D, 35, 0),
-        ("v6", "Telefon kamerasi bilan professional suratlar", "FotoDars", 58_000, 1_320, 14 * D, 260, 0),
-        ("v7", "Rust tilida birinchi ilovamiz", "KodAka", 33_000, 2_480, 40 * D, 190, 0),
-        ("v8", "Tog'dagi sokin kecha | Chorvoq", "Safar_uz", 205_000, 366, 70 * D, 120, 0),
-        ("s1", "Eng zo'r lahzalar", "arumedia", 2_400_000, 28, 5 * H, 10, 1),
-        ("s2", "Kulgili daqiqa", "KulguTV", 880_000, 21, 8 * H, 330, 1),
-        ("s3", "Bir zumda tayyor", "OshxonaTV", 1_100_000, 34, D, 45, 1),
-        ("s4", "Sahna ortida", "ARUstudio", 310_000, 40, 2 * D, 230, 1),
-        ("s5", "Bir kunlik sayohat", "Safar_uz", 96_000, 52, 4 * D, 170, 1),
-        ("s6", "Mashhur qahramon", "AnimeUz", 54_000, 19, 6 * D, 280, 1),
-    ];
-    data.iter()
-        .map(|(id, t, c, v, s, ago, hue, kind)| json!({"id": id, "title": t, "channel": c, "views": v, "secs": s, "created_at": now_ms - ago, "hue": hue, "kind": kind}))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,15 +129,6 @@ mod tests {
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "kind": 5}), 1, "").is_err());
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "hue": 400}), 1, "").is_err());
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "id": "a b"}), 1, "").is_err());
-    }
-
-    #[test]
-    fn namunalar_butun() {
-        let r = seed_rows(1_000_000_000_000);
-        assert_eq!(r.len(), 14);
-        let shorts = r.iter().filter(|v| v["kind"] == 1).count();
-        assert_eq!(shorts, 6);
-        assert!(r.iter().all(|v| v["created_at"].as_i64().unwrap_or(0) < 1_000_000_000_000));
     }
 
     #[test]

@@ -5,7 +5,7 @@ Yig'ish va testlar FAQAT GitHub Actions'da (`.github/workflows/arumedia-android.
 
 | Papka | Nima |
 |---|---|
-| `rust/` | `libarumedia_core.so`: son/davomiylik/vaqt formatlash (`fmt.rs`), namunaviy katalog va qidiruv (`catalog.rs`), C ABI (`lib.rs`). Kotlin JNA orqali chaqiradi |
+| `rust/` | `libarumedia_core.so`: son/davomiylik/vaqt formatlash (`fmt.rs`), worker lentasiga matn qo'shish (`feed.rs`), C ABI (`lib.rs`). Kotlin JNA orqali chaqiradi |
 | `worker/` | Cloudflare Worker `arumedia-api` (Rust → WASM): lenta, Google bilan kirish, 18 MiB bo'lakli video yuklash. Baza — Ample'dagi libSQL xizmati (`arumediatv` ilovasi), bo'laklar — Telegram "Storage" kanali. CI: `arumedia-worker.yml` (testlar, deploy, sirlar, E2E) |
 | `android/app/` | Compose ilova (`uz.arumedia.app`): `Theme.kt` (aurora fon, shisha, muqova), `Glyphs.kt` (belgilar), `NavBar.kt` (suzuvchi 3 belgili panel), `HomeScreen.kt`, `ReelsScreen.kt`, `ProfileScreen.kt`, `Core.kt` (yadro ko'prigi) |
 
@@ -25,5 +25,5 @@ Telefonning o'zi faylni 18 MiB bo'laklarga bo'ladi, har bo'lakni bitta kalit bil
 
 ## Holat (v0.1)
 - Ekranlar tayyor, ma'lumot — Rust ichidagi namunaviy katalog (server hali yo'q). Muqovalar rang-gradient (rasm manbai ulanganda almashadi).
-- Ilova hali serverdan lenta olmaydi (namunaviy katalog) va yuklangan videoni ko'rsatmaydi (ko'rish: Telegram -> kesh -> shifrni ochish, keyingi bosqich).
+- Test (namunaviy) ma'lumotlar YO'Q: lenta serverdan olinadi (`Feed.kt`), bo'sh bo'lsa "Hozircha video yo'q" ko'rinadi. Yuklangan video lentada kartochka bo'lib chiqadi, lekin uni ijro etish (Telegram -> kesh -> shifrni ochish) keyingi bosqich.
 - Pleyer, izoh/yoqtirish, obuna — keyingi bosqichlar.

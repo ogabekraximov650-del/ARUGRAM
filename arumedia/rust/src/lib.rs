@@ -1,9 +1,9 @@
-//! UZ: ARUmedia Rust yadrosi (`libarumedia_core.so`). Kotlin JNA orqali chaqiradi.
+//! UZ: ARUmedia Rust yadrosi (`libarumedia_core.so`): matn formatlash. Kotlin JNA orqali chaqiradi.
 //!     Hamma funksiya JSON/matn qaytaradi; qaytgan satr `arumedia_free` bilan bo'shatiladi.
 //! EN: ARUmedia Rust core. Called from Kotlin via JNA; returned strings are freed with `arumedia_free`.
 //! RU: Rust-yadro ARUmedia. Vyzyvaetsya iz Kotlin cherez JNA; stroki osvobozhdayutsya `arumedia_free`.
 
-pub mod catalog;
+pub mod feed;
 pub mod fmt;
 
 use std::ffi::{CStr, CString};
@@ -35,10 +35,10 @@ pub extern "C" fn arumedia_free(p: *mut c_char) {
     }
 }
 
-/// UZ: lenta JSON: `{"items":[...]}`. `kind`: 0 — oddiy, 1 — qisqa. `query` — qidiruv (bo'sh bo'lishi mumkin).
+/// UZ: worker lentasiga (`{"items":[...]}`) o'zbekcha matnlar qo'shadi. `now_ms` — hozirgi vaqt (ms).
 #[no_mangle]
-pub extern "C" fn arumedia_feed(kind: i32, query: *const c_char) -> *mut c_char {
-    out(catalog::feed_json(kind, &cstr(query)))
+pub extern "C" fn arumedia_decorate(raw: *const c_char, now_ms: u64) -> *mut c_char {
+    out(feed::decorate(&cstr(raw), now_ms))
 }
 
 #[no_mangle]
@@ -71,10 +71,10 @@ mod tests {
         assert_eq!(take(arumedia_version()), "0.1.0");
         assert_eq!(take(arumedia_count(1_200_000)), "1,2 mln");
         assert_eq!(take(arumedia_duration(754)), "12:34");
-        let q = CString::new("toshkent").unwrap_or_default();
-        let feed = take(arumedia_feed(0, q.as_ptr()));
-        assert!(feed.contains("\"id\":\"v2\""));
-        // bo'sh (NULL) qidiruv — hammasi
-        assert!(take(arumedia_feed(1, std::ptr::null())).contains("\"s1\""));
+        let raw = CString::new(r#"{"items":[{"id":"a","views":48000,"secs":65,"created_at":0}]}"#).unwrap_or_default();
+        let feed = take(arumedia_decorate(raw.as_ptr(), 2 * 3_600_000));
+        assert!(feed.contains("\"views_text\":\"48 ming\"") && feed.contains("1:05") && feed.contains("2 soat oldin"));
+        // bo'sh (NULL) kirish — bo'sh ro'yxat
+        assert_eq!(take(arumedia_decorate(std::ptr::null(), 0)), r#"{"items":[]}"#);
     }
 }

@@ -7956,3 +7956,4 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Video yuklash (support-chatidagidek):** telefon 18 MiB bo'laklarga bo'ladi, AES-128-CTR bilan shifrlaydi, worker har bo'lakni Telegram Storage kanaliga hujjat qiladi; `Chunks.kt`/`VideoUploader.kt`.
 - **Sirlar:** bot tokeni `arumedia/worker/bot.rsa` (RSA-OAEP, ochiq kalit `tool/secrets/tg-key.pub.pem`); CI `ENCODE_TOKEN` bilan maxfiy kalitni ochib, Cloudflare secret qiladi.
 - **Qilinmagan:** ilova lentani serverdan olmaydi; yuklangan videoni ko'rish (Telegram -> kesh -> shifr ochish), izoh/yoqtirish, obuna.
+- **Test ma'lumotlar olib tashlandi (foydalanuvchi talabi):** Rust `catalog.rs` (14 namunaviy video) va worker `/api/seed` o'chirildi; ilova lentani `GET /api/feed` dan oladi (`Feed.kt`, Rust `feed::decorate` matn qo'shadi), profildagi namunaviy pleylist/plitkalar olib tashlandi, E2E endi seed qilmaydi.

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,13 +35,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val CHIPS = listOf("Barchasi", "Anime", "Musiqa", "O'yin", "Kulgi")
 
 @Composable
 fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val longs = remember { Core.feed(Core.LONG) }
-    val shorts = remember { Core.feed(Core.SHORT) }
+    // Yangi video yuklangach lenta qayta olinadi.
+    val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
+    val longsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.LONG) }
+    val shortsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.SHORT) }
+    val longs = longsState.orEmpty()
+    val shorts = shortsState.orEmpty()
     var chip by rememberSaveable { mutableIntStateOf(0) }
 
     LazyColumn(
@@ -77,6 +83,15 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, modifier: Modifier = Mo
                         }
                     }
                 }
+            }
+        }
+        if (longs.isEmpty() && shorts.isEmpty()) {
+            item {
+                Text(
+                    if (longsState == null || shortsState == null) "Yuklanmoqda..." else "Hozircha video yo'q.\nProfildagi + tugmasi bilan birinchi videoni yuklang.",
+                    color = Palette.Muted, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
         }
         longs.firstOrNull()?.let { item { VideoCard(it) } }
