@@ -635,6 +635,7 @@ def _clean_and_draw_rect(img, grp, uz):
     if near >= 0.85:
         # Tekis fon (oq/bir xil rang): quti fon rangi bilan to'ldiriladi (chekkadagi harf piksellari interpolyatsiyani buzmasin — "xira dog'" bo'lmasin).
         img[mask > 0] = bg.astype(np.uint8)
+        img[max(0, y0 - pad):min(H, y1 + pad), max(0, x0 - pad):min(W, x1 + pad)] = bg.astype(np.uint8)
     elif ring_lap < 4.0:
         # Silliq fon (gradient): har bir quti chekkalaridan silliq to'ldiriladi.
         for (bx0, by0, bx1, by1) in grp["boxes"]:
@@ -651,7 +652,8 @@ def _clean_and_draw_rect(img, grp, uz):
         strokes = np.zeros_like(mask)
         strokes[ey0:ey1, ex0:ex1] = (diff > 24).astype(np.uint8)
         strokes = cv2.bitwise_and(strokes, mask)
-        strokes = cv2.dilate(strokes, np.ones((5, 5), np.uint8), iterations=1)
+        strokes = cv2.dilate(strokes, np.ones((5, 5), np.uint8), iterations=2)   # harf chetidagi "soya" ham niqobga kirsin
+        strokes = cv2.bitwise_and(strokes, cv2.dilate(mask, np.ones((9, 9), np.uint8)))
         inpaint_mask(img, strokes > 0)
     # Yozuv rangi: tiklangan joyning yorqinligiga qarab (och fonda qora, to'qda oq); murakkab fonda qarama-qarshi chiziq bilan.
     after = img[mask > 0]
@@ -1046,6 +1048,76 @@ def inpaint_texture(crop, mask):
     return out, remaining
 
 
+LAMA_URL = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx"
+_LAMA = {}
+
+
+def lama_session():
+    """LaMa (big-lama, ONNX, 512x512) sessiyasi — CPU. Model birinchi marta yuklab olinadi (~208 MB, keshlanadi). Imkonsiz bo'lsa None (Telea'ga qaytadi)."""
+    if "s" in _LAMA:
+        return _LAMA["s"]
+    _LAMA["s"] = None
+    try:
+        import onnxruntime as ort
+        p = Path(os.environ.get("LAMA_ONNX") or (Path.home() / ".cache" / "aru_lama" / "lama_fp32.onnx"))
+        if not p.exists() or p.stat().st_size < 100_000_000:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            last = None
+            for k in range(4):
+                try:
+                    tmp = p.with_suffix(".part")
+                    with urllib.request.urlopen(urllib.request.Request(LAMA_URL, headers={"User-Agent": "arumediatv-translate"}), timeout=120) as r, open(tmp, "wb") as f:
+                        shutil.copyfileobj(r, f, 1 << 20)
+                    tmp.replace(p)
+                    break
+                except Exception as e:  # noqa: BLE001
+                    last = e
+                    time.sleep(3 * (k + 1))
+            else:
+                raise RuntimeError(f"LaMa yuklanmadi: {last}")
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = max(1, os.cpu_count() or 2)
+        sess = ort.InferenceSession(str(p), so, providers=["CPUExecutionProvider"])
+        _LAMA["s"] = sess
+        log("  LaMa tayyor:", [(i.name, i.shape) for i in sess.get_inputs()], [(o.name, o.shape) for o in sess.get_outputs()])
+    except Exception as e:  # noqa: BLE001
+        log(f"  LaMa yo'q ({type(e).__name__}: {e}) — Telea")
+    return _LAMA["s"]
+
+
+def lama_inpaint(img, mask) -> bool:
+    """Niqob (butun rasm o'lchamida bool, True — o'chiriladigan) ostini LaMa bilan tiklaydi (`img` joyida o'zgaradi). Niqob atrofidagi kontekst kesib olinib
+    512x512 ga keltiriladi, natija FAQAT niqob ichiga qaytariladi. Muvaffaqiyatli bo'lsa True."""
+    import cv2
+    import numpy as np
+    sess = lama_session()
+    if sess is None:
+        return False
+    ys, xs = np.where(mask)
+    if ys.size == 0:
+        return True
+    H, W = mask.shape
+    bw, bh = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+    m = max(48, int(0.6 * max(bw, bh)))
+    x0, y0, x1, y1 = max(0, xs.min() - m), max(0, ys.min() - m), min(W, xs.max() + m + 1), min(H, ys.max() + m + 1)
+    if max(x1 - x0, y1 - y0) > 1800:
+        return False
+    crop = np.ascontiguousarray(img[y0:y1, x0:x1])
+    cm = mask[y0:y1, x0:x1].astype(np.uint8)
+    inp = {i.shape[1]: i.name for i in sess.get_inputs() if len(i.shape) == 4}
+    a = cv2.resize(crop, (512, 512), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    b = (cv2.resize(cm, (512, 512), interpolation=cv2.INTER_NEAREST) > 0).astype(np.float32)
+    out = sess.run(None, {inp[3]: a.transpose(2, 0, 1)[None], inp[1]: b[None, None]})[0][0].transpose(1, 2, 0)
+    if float(out.max()) <= 2.0:
+        out = out * 255.0
+    res = cv2.resize(np.clip(out, 0, 255).astype(np.uint8), (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
+    sel = cm > 0
+    crop[sel] = res[sel]
+    img[y0:y1, x0:x1] = crop
+    return True
+
+
+
 def inpaint_mask(img, mask):
     """Niqob (butun rasm o'lchamida bool) ostidagi pikselni tiklaydi: avval davriy fon usuli, qolganini OpenCV Telea bilan. `img` joyida o'zgaradi."""
     import cv2
@@ -1053,6 +1125,11 @@ def inpaint_mask(img, mask):
     ys, xs = np.where(mask)
     if ys.size == 0:
         return
+    try:
+        if lama_inpaint(img, mask):
+            return
+    except Exception as e:  # noqa: BLE001
+        log(f"  LaMa xatosi ({type(e).__name__}: {e}) — Telea")
     H, W = mask.shape
     m = 36
     y0, y1, x0, x1 = max(0, ys.min() - m), min(H, ys.max() + m + 1), max(0, xs.min() - m), min(W, xs.max() + m + 1)
@@ -1259,6 +1336,23 @@ def mit_clean(paths, work: Path) -> dict:
         return {}
 
 
+def _flat_around(img, box) -> bool:
+    """Quti atrofi (halqa) bir tekis fonmi (oq sahifa, bir xil rang)? Shunda MIT/LaMa natijasi KERAK EMAS (u oq fonda kulrang dog' qoldiradi) — oddiy bo'yash toza."""
+    import numpy as np
+    H, W = img.shape[:2]
+    x0, y0, x1, y1 = box
+    pad = 12
+    rx0, ry0, rx1, ry1 = max(0, x0 - pad * 2), max(0, y0 - pad * 2), min(W, x1 + pad * 2), min(H, y1 + pad * 2)
+    region = img[ry0:ry1, rx0:rx1]
+    ring = np.ones(region.shape[:2], bool)
+    ring[max(0, y0 - ry0 - 1):y1 - ry0 + 1, max(0, x0 - rx0 - 1):x1 - rx0 + 1] = False
+    if not ring.any():
+        return False
+    rp = region[ring]
+    bg = np.median(rp, axis=0)
+    return float((np.abs(rp.astype(np.int16) - bg.astype(np.int16)).max(axis=1) <= 14).mean()) >= 0.85
+
+
 def render_all(paths, per_page_groups, uz_by_page, out_dir: Path, cleaned=None):
     """Har rasmga tarjimani chizib, JPEG qilib saqlaydi. `cleaned` — `mit_clean` natijasi: tarjima qilinadigan pufakchalar atrofi shu tozalangan
     rasmdan olinadi (qolgan joylar o'zgarmaydi), keyin yangi matn chiziladi. -> yangi yo'llar."""
@@ -1282,7 +1376,7 @@ def render_all(paths, per_page_groups, uz_by_page, out_dir: Path, cleaned=None):
         for grp, uz in zip(groups_i, uz_i):
             if uz and uz.strip() and _norm(uz) != _norm(grp.get("text")):   # tarjima asl bilan bir xil (ovoz effekti, nom) — tegilmaydi
                 try:
-                    if cl is not None:
+                    if cl is not None and not _flat_around(img, grp["box"]):
                         H, W = img.shape[:2]
                         m = 10
                         x0, y0, x1, y1 = grp["box"]

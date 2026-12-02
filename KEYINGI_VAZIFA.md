@@ -7997,3 +7997,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 
 - Nima: ARUmedia ranglari/shakllari ARUMEDIATV'ga o'tkazildi: tekis qora fon `#0A0A0C` (aurora nurlari olib tashlandi), kulrang kartalar (`glass()` endi `Card` + ingichka chegara), bitta apelsin urg'u (`#C2410C`/`#E2620F`), tanlangan chip/tab/nav tugmasi — apelsin, quyuq pastki panel. Video ustidagi yarim shaffof qatlamlar (Reels tab, yopish tugmasi) saqlandi.
 - Fayllar: `arumedia/android/app/src/main/java/uz/arumedia/app/{Theme,NavBar,HomeScreen,ProfileScreen,UploadScreen,ReelsScreen}.kt`, `res/values/themes.xml`.
+
+## Manga tarjima: tozalash sifati (2026-12)
+
+- Topilgan (foydalanuvchi PDF/skrinshoti): (1) pufaksiz yozuvlarda (oq sahifa foni) kulrang dog'lar — `mit_clean` (LaMa) natijasi oq fonda dog' qoldirardi; (2) rasm ustidagi qora qutidagi yozuvda eski qizil "DUNGEON" izi — murakkab fon niqobi kichik, tiklash Telea (dog' qoldiradi).
+- Tuzatish (`tool/translate/translate.py`): `_flat_around` — atrofi bir tekis fon bo'lsa MIT natijasi ko'chirilmaydi, butun guruh qutisi fon rangiga bo'yaladi; `lama_session`/`lama_inpaint` — LaMa (`Carve/LaMa-ONNX`, onnxruntime, CPU) jarayon ichida, `inpaint_mask` avval LaMa'ni urinadi (xato bo'lsa Telea); murakkab fon niqobi kengaytirildi. `translate.workflow.yml` ga LaMa keshi, `requirements.txt` ga `onnxruntime`.
+- Sinov: `translate-test.yml` (30-workflow) — `test_whitebg.py`, `test_lama.py`, `test_render.py`, `test_manual.py`.

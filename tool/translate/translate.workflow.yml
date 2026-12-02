@@ -74,6 +74,13 @@ jobs:
           path: ~/.EasyOCR
           key: easyocr-models-v2
 
+      # LaMa (ONNX, ~208 MB) murakkab fondagi yozuvni o'chiradi (`translate.py::lama_inpaint`); har run'da qayta yuklanmasin.
+      - name: LaMa modeli keshi
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/aru_lama
+          key: aru-lama-v1
+
       - name: Telegram sessiyasi
         env:
           ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
