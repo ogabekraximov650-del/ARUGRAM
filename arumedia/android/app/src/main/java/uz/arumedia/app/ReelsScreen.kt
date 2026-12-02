@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,12 +54,14 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
         }
         return
     }
+    // UZ: ekran pastidan hisoblanadi, shuning uchun tizim navigatsiya paneli (telefon tugmalari) balandligi ham qo'shiladi: chiziq panelning TEPASIDA bo'lsin.
+    val lineOffset = bottomInset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pager = rememberPagerState(pageCount = { reels.size })
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Box(modifier.fillMaxSize()) {
         VerticalPager(pager, Modifier.fillMaxSize(), key = { reels[it].id }) { page ->
-            ReelPage(reels[page], page, reels.size, bottomInset, active = pager.settledPage == page)
+            ReelPage(reels[page], page, reels.size, lineOffset, active = pager.settledPage == page)
         }
         // Tepada: "Siz uchun | Kuzatilgan" shisha almashtirgich
         Row(
