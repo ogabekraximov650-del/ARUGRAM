@@ -7941,3 +7941,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Dizayn (foydalanuvchi tasdiqlagan):** to'q fon + aurora nurlari, shisha qatlamlar, pastda suzuvchi tabletka panel: FAQAT 3 belgi (bosh sahifa, reels, profil), yozuvsiz.
 - **Fayllar:** `arumedia/rust/src/{fmt,catalog,lib}.rs`, `arumedia/android/app/src/main/java/uz/arumedia/app/*.kt`, `.github/workflows/arumedia-android.yml`.
 - **Holat:** server yo'q — ma'lumot Rust ichidagi namunaviy katalog; muqovalar gradient. Keyingi: backend (Worker), haqiqiy muqova/video, pleyer, yuklash, kirish.
+
+## DrKLO/Telegram nusxasi olib tashlandi (2026-12)
+
+- Foydalanuvchi talabi: `ARUmultiplatform/Telegram` (DrKLO/Telegram 13.x manba kodi, 19 ta submodul gitlink'i bilan), `ARUmultiplatform/tgfork` (hisobot), `.gitmodules`, `.github/workflows/telegram-android.yml`, `ci/tg-drklo-session.run`, `tool/secrets/drklo_session.tar.enc`, `tool/tgsession/to_drklo.py` o'chirildi.
+- Kod git tarixida saqlanib qoladi (`git log -- ARUmultiplatform/Telegram`). Yuqoridagi eski bo'limlardagi DrKLO eslatmalari tarixiy.
+- Qolganlari tegilmadi: `ARUmultiplatform/ARUGRAM` (o'z Kotlin ilovamiz), `ARUGRAMRUST`, `tool/secrets` dagi boshqa fayllar.
