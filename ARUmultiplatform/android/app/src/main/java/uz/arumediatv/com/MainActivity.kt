@@ -182,6 +182,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Ilova fonga ketdi: navbatdagi yozuvlar (sozlamalar, sevimlilar...) darhol bitta paket bo'lib yuboriladi.
         if (AppServices.ready) { AppServices.sync.flushAsync(force = true); AppServices.library.flushNow() }
+        // Qotish tashxisi hisoboti (Yuklashlar papkasiga): sezilarli qotish bo'lgan bo'lsagina.
+        Thread { uz.arumediatv.com.core.JankWatch.dump(applicationContext) }.start()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -191,6 +193,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         uz.arumediatv.com.data.DeepLink.offer(intent)
+        uz.arumediatv.com.core.JankWatch.start()
         setContent { AruTheme { AuthGate() } }
     }
 

@@ -116,7 +116,7 @@ fun SeasonGrid(
         if (items.isEmpty()) {
             emptyContent?.invoke(this)
         } else {
-            items(items, key = { it.key }) { s ->
+            items(items, key = { it.key }, contentType = { "season" }) { s ->
                 if (card != null) card(s) { onOpen(s) }
                 else SeasonCard(season = s, onClick = { onOpen(s) }, modifier = Modifier.fillMaxWidth().aspectRatio(0.65f))
             }

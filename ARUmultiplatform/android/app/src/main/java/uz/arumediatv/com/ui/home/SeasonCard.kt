@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.shape.CircleShape
 import uz.arumediatv.com.data.TranslatorLogos
@@ -63,7 +65,7 @@ fun SeasonCard(season: Season, onClick: () -> Unit, modifier: Modifier = Modifie
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(coverBrush(season.name)),
+                        .background(androidx.compose.runtime.remember(season.name) { coverBrush(season.name) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -76,9 +78,12 @@ fun SeasonCard(season: Season, onClick: () -> Unit, modifier: Modifier = Modifie
             },
         )
 
-        val logos by TranslatorLogos.map.collectAsState()
-        androidx.compose.runtime.LaunchedEffect(Unit) { TranslatorLogos.ensure() }
-        val trLogo = if (season.trId > 0) logos[season.trId].orEmpty() else ""
+        // UZ: faqat shu kartaning tarjimon logotipi kuzatiladi (butun xarita o'zgarsa HAMMA kartalar qayta chizilmasin); `ensure` bir marta, kompozitsiya ichida.
+        androidx.compose.runtime.remember { TranslatorLogos.ensure() }
+        val trLogoFlow = androidx.compose.runtime.remember(season.trId) {
+            TranslatorLogos.map.map { m -> if (season.trId > 0) m[season.trId].orEmpty() else "" }.distinctUntilChanged()
+        }
+        val trLogo by trLogoFlow.collectAsState(initial = if (season.trId > 0) TranslatorLogos.map.value[season.trId].orEmpty() else "")
         // Tepa belgilar: chap ustun — tarjimon logotipi, yosh; o'ng ustun — baho, uning ostida ko'rishlar, keyin "Pullik".
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -102,13 +107,13 @@ fun SeasonCard(season: Season, onClick: () -> Unit, modifier: Modifier = Modifie
                 if (season.ratingCount > 0) {
                     Badge {
                         Icon(Icons.Filled.Star, contentDescription = null, tint = AruColors.Gold, modifier = Modifier.padding(end = 3.dp).size(12.dp))
-                        Text(String.format(Locale.US, "%.1f", season.ratingAvg), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text(androidx.compose.runtime.remember(season.ratingAvg) { String.format(Locale.US, "%.1f", season.ratingAvg) }, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (season.views > 0) {
                     Badge {
                         Icon(AruIcons.Visibility, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(end = 3.dp).size(12.dp))
-                        Text(formatCompact(season.views), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text(androidx.compose.runtime.remember(season.views) { formatCompact(season.views) }, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (season.free == false) PaidBadge()
@@ -129,10 +134,12 @@ fun SeasonCard(season: Season, onClick: () -> Unit, modifier: Modifier = Modifie
                 )
                 .padding(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 10.dp),
         ) {
-            val tag = buildList {
-                if (season.sectionNo > 0) add("${season.sectionNo}-bo'lim")
-                if (season.episodes > 0) add("${season.episodes} ta qism")
-            }.joinToString(" · ")
+            val tag = androidx.compose.runtime.remember(season.sectionNo, season.episodes) {
+                buildList {
+                    if (season.sectionNo > 0) add("${season.sectionNo}-bo'lim")
+                    if (season.episodes > 0) add("${season.episodes} ta qism")
+                }.joinToString(" · ")
+            }
             if (tag.isNotEmpty()) {
                 Text(tag, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

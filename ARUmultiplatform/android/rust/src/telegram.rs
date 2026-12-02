@@ -1351,6 +1351,15 @@ fn init(dir: &str, api_id: i32, api_hash: &str) -> Result<&'static Tg, String> {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("tg")
+            // UZ: fon oqimlar (Telegram/shifrlash) ekran chizishni (UI) sekinlatmasin: ustuvorlik past (nice 10).
+            // EN: background threads must not starve the UI thread: lower priority (nice 10).
+            // RU: fonovye potoki ne dolzhny meshat UI: nizkiy prioritet (nice 10).
+            .on_thread_start(|| unsafe {
+                extern "C" {
+                    fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+                }
+                let _ = setpriority(0, 0, 10);
+            })
             .enable_all()
             .build()
             .map_err(|e| e.to_string())?;
