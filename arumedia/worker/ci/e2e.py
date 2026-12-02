@@ -62,7 +62,7 @@ try:
     check(st == 200 and r["chunk"] == 18 * 1024 * 1024 and r["done"] == 0, f"up/init ({st} {r})")
     name = r["name"]
     st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=1", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(1000))
-    check(st == 409, f"tartibsiz bo'lak 409 ({st})")
+    check(st == 400, f"mavjud bo'lmagan bo'lak raqami 400 ({st})")
     st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(999))
     check(st == 422, f"noto'g'ri hajm 422 ({st})")
     st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(1000), 120)
