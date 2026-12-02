@@ -1,0 +1,96 @@
+name: ARUmedia worker (Rust WASM) — testlar, deploy, E2E
+
+# UZ: `arumedia/worker/**` o'zgarganda: testlar -> WASM yig'ish -> `arumedia-api` deploy -> sirlar -> E2E (lenta, Google himoyasi, 18 MiB yuklash oqimi).
+#     Baza — Ample'dagi libSQL xizmati (`arumediatv` ilovasi). Bot tokeni `arumedia/worker/bot.rsa` da (tg-key ochiq kaliti bilan RSA-OAEP shifrlangan).
+# EN: tests -> WASM build -> deploy -> secrets -> E2E (feed, Google guard, upload flow). DB = libSQL service on Ample.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'arumedia/worker/**'
+      - '.github/workflows/arumedia-worker.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arumedia-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: secret
+    defaults:
+      run:
+        working-directory: arumedia/worker
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "arumedia/worker -> target"
+
+      - name: Testlar (xost) va wasm tekshiruvi
+        run: |
+          cargo test --lib
+          cargo check --target wasm32-unknown-unknown
+
+      - name: worker-build
+        run: cargo install worker-build --locked
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: wrangler
+        run: npm install -g wrangler
+
+      - name: Build (WASM)
+        run: worker-build --release
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy
+
+      - name: Sirlar (baza kaliti, admin kaliti, bot tokeni)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+        run: |
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          SK=$(printf '%s' "$K:arumedia" | sha256sum | cut -c1-32)
+          AK=$(printf '%s' "$K:arumedia-admin" | sha256sum | cut -c1-32)
+          echo "::add-mask::$SK"; echo "::add-mask::$AK"
+          # UZ: Ample bazasi kaliti hali o'rnatilmagan bo'lsa birinchi chaqiruv o'rnatadi (keyin 403 — normal).
+          curl -sS -m 30 -X POST https://jw72976uefzf.ample.run/setkey -d "{\"key\":\"$SK\"}" || true; echo
+          printf '%s' "$SK" | wrangler secret put STORE_KEY
+          printf '%s' "$AK" | wrangler secret put ADMIN_KEY
+          # UZ: bot tokeni: RSA maxfiy kalit ENCODE_TOKEN bilan ochiladi, token shu kalit bilan ochiladi. Ochiq matn log'ga chiqmaydi.
+          PRIV="$RUNNER_TEMP/priv.pem"
+          K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../../tool/secrets/tg-key.enc -out "$PRIV"
+          BOT=$(openssl pkeyutl -decrypt -inkey "$PRIV" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in bot.rsa | tr -d '[:space:]')
+          rm -f "$PRIV"
+          echo "::add-mask::$BOT"
+          printf '%s' "$BOT" | wrangler secret put TELEGRAM_BOT_TOKEN
+          echo "SK=$SK" >> "$GITHUB_ENV"; echo "AK=$AK" >> "$GITHUB_ENV"; echo "BOT=$BOT" >> "$GITHUB_ENV"
+
+      - name: E2E (lenta, Google himoyasi, 18 MiB yuklash oqimi)
+        env:
+          WORKER: https://arumedia-api.uzcom.workers.dev
+          AMPLE: https://jw72976uefzf.ample.run
+          STORAGE_CHANNEL_ID: '-1005920546878'
+        run: |
+          for n in $(seq 1 24); do
+            C=$(curl -s -o /dev/null -w '%{http_code}' -A arumedia-ci "$WORKER/" || true)
+            echo "kutish $n: $C"; [ "$C" = "200" ] && break; sleep 5
+          done
+          STORE_KEY="$SK" ADMIN_KEY="$AK" python3 ci/e2e.py

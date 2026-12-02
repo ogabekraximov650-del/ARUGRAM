@@ -1,0 +1,18 @@
+[package]
+name = "arumedia-worker"
+version = "0.1.0"
+edition = "2021"
+description = "UZ: ARUmedia API (Cloudflare Worker, Rust->WASM); baza — Ample libSQL | EN: ARUmedia API worker; database on Ample libSQL | RU: API-worker ARUmedia; baza na Ample libSQL"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+worker = "0.9.0"
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

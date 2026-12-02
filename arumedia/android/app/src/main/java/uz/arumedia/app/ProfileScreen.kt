@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,9 +45,10 @@ private val PLAYLISTS = listOf("Eng sara" to 20, "Sayohat" to 210, "Kulgi" to 33
 
 /** Profil: chapda avatar, o'ngda ism va statistika; pleylistlar, belgili tablar va 3 ustunli plitkalar. */
 @Composable
-fun ProfileScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
+fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     val tiles = remember { Core.feed(Core.SHORT) + Core.feed(Core.SHORT).reversed() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -58,23 +60,28 @@ fun ProfileScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("@arumedia_user", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { GlassButton(Glyph.Plus); GlassButton(Glyph.Menu) }
+                    Text("@" + user.email.substringBefore('@').ifEmpty { "arumedia" }, color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { GlassButton(Glyph.Plus, onClick = onUpload); GlassButton(Glyph.Menu, onClick = { menuOpen = !menuOpen }) }
+                }
+                if (menuOpen) {
+                    Box(
+                        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), tint = Color(0x8C140F1E)).clickable { menuOpen = false; onLogout() }.padding(18.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) { Text("Chiqish", color = Color(0xFFFF8A8A), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(128.dp).background(Brush.linearGradient(listOf(Palette.Accent, Palette.Accent2)), CircleShape).padding(4.dp)) {
-                        Avatar("Aziz", 25, 120.dp)
+                        Avatar(user.name.ifEmpty { user.email }, 25, 120.dp)
                     }
                     Column(Modifier.padding(start = 22.dp)) {
-                        Text("Aziz Karimov", color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        Text(user.name.ifEmpty { "ARUmedia" }, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Stat("86", "video"); Stat("12,4 ming", "obunachi"); Stat("302", "obuna")
+                            Stat("0", "video"); Stat("0", "obunachi"); Stat("0", "obuna")
                         }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Kontent yaratuvchi  ·  Toshkent", color = Palette.Muted, fontSize = 16.sp)
-                    Text("Anime, sayohat va kulgi. Har hafta yangi video.", color = Palette.Text, fontSize = 16.sp)
+                    Text(user.email, color = Palette.Muted, fontSize = 16.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(

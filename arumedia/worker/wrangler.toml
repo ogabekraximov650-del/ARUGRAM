@@ -1,0 +1,15 @@
+name = "arumedia-api"
+main = "build/worker/shim.mjs"
+compatibility_date = "2024-01-01"
+workers_dev = true
+
+# UZ: `[placement]` HECH QACHON qo'shilmaydi (loyiha qoidasi). EN: never add [placement].
+
+[vars]
+# UZ: Ample'dagi baza xizmati (libSQL). Kalit (STORE_KEY) va ADMIN_KEY — Cloudflare secret'lari (CI qo'yadi).
+AMPLE_URL = "https://jw72976uefzf.ample.run"
+# UZ: video bo'laklari saqlanadigan Telegram kanali (Storage). Bot tokeni — Cloudflare secret `TELEGRAM_BOT_TOKEN`.
+STORAGE_CHANNEL_ID = "-1005920546878"
+
+[build]
+command = "cargo install -q worker-build && worker-build --release"

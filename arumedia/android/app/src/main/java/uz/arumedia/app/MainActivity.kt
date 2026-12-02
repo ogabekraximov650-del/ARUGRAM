@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,11 +32,20 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         val ok = Core.load()
+        Auth.init(applicationContext)
+        lifecycleScope.launch { Auth.refresh() }
         setContent {
+            val user by Auth.user.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableIntStateOf(0) }
+            var uploading by rememberSaveable { mutableStateOf(false) }
             // Suzuvchi panel balandligi + pastki xavfsiz joy: ro'yxatlar panel ostida qolmasin.
             val navSpace = 92.dp + 34.dp
-            Box(Modifier.fillMaxSize()) {
+            val u = user
+            if (u == null) {
+                LoginScreen()
+            } else if (uploading) {
+                UploadScreen(onClose = { uploading = false })
+            } else Box(Modifier.fillMaxSize()) {
                 AuroraBackground()
                 if (!ok) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -41,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 } else when (tab) {
                     0 -> HomeScreen(navSpace)
                     1 -> ReelsScreen(navSpace)
-                    else -> ProfileScreen(navSpace)
+                    else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() })
                 }
                 FloatingNavBar(
                     selected = tab,
