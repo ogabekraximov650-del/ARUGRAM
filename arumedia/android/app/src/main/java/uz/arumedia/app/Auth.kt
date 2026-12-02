@@ -22,7 +22,7 @@ data class User(val id: String, val name: String, val email: String, val picture
  * Faqat Web Client ID kerak (worker tokenni shu `aud` bilan tekshiradi); Android Client ID (paket nomi + SHA-1) Google Cloud'da bo'lishi shart.
  */
 object Auth {
-    const val WEB_CLIENT_ID = "818006812529-99ospcjp0u3jqhak0ka5m5mogl3lcl38.apps.googleusercontent.com"
+    const val WEB_CLIENT_ID = "818006812529-2qjrc76nc1u2aads52gkoaar5k47lt63.apps.googleusercontent.com"
 
     private val _user = MutableStateFlow<User?>(null)
     val user: StateFlow<User?> = _user

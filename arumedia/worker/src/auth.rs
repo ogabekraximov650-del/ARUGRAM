@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 /// UZ: Google Cloud'dagi Web Client ID (loyihadagi barcha ilovalar bilan umumiy). Token `aud` shu bo'lishi shart.
-pub const WEB_CLIENT_ID: &str = "818006812529-99ospcjp0u3jqhak0ka5m5mogl3lcl38.apps.googleusercontent.com";
+pub const WEB_CLIENT_ID: &str = "818006812529-2qjrc76nc1u2aads52gkoaar5k47lt63.apps.googleusercontent.com";
 
 /// UZ: sessiya 90 kun yashaydi.
 pub const SESSION_TTL_MS: i64 = 90 * 24 * 3600 * 1000;

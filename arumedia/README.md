@@ -18,7 +18,7 @@ To'q fon + aurora nurlari, "suyuq shisha" qatlamlar, juda yumaloq kartalar. Past
 - **Sirlar:** bot tokeni `worker/bot.rsa` da (`tool/secrets/tg-key.pub.pem` bilan RSA-OAEP shifrlangan; CI `ENCODE_TOKEN` orqali ochadi). `STORE_KEY`/`ADMIN_KEY` = `sha256(ENCODE_TOKEN:arumedia[-admin])`.
 
 ## Kirish
-Faqat Google (Credential Manager). Telegram hozircha ulanmaydi. Google Cloud'da (loyiha `818006812529`) **Android OAuth client** yaratilishi shart: paket `uz.arumedia.app`, SHA-1 `6D:A9:B7:46:D2:4A:BD:FA:55:58:A2:38:34:2C:3F:88:3F:67:DF:E0` (`ci/release.keystore`). Worker tokenni Google `tokeninfo` bilan tekshiradi (`aud` = Web Client ID).
+Faqat Google (Credential Manager). Telegram hozircha ulanmaydi. Google Cloud'da (loyiha `818006812529`) **Android OAuth client** yaratilishi shart: paket `uz.arumedia.app`, SHA-1 `6D:A9:B7:46:D2:4A:BD:FA:55:58:A2:38:34:2C:3F:88:3F:67:DF:E0` (`ci/release.keystore`). Worker tokenni Google `tokeninfo` bilan tekshiradi (`aud` = ARUmedia'ning O'Z Web Client ID'si: `818006812529-2qjrc76nc1u2aads52gkoaar5k47lt63…`, ARUMEDIATV'nikidan alohida). Client secret ishlatilmaydi va saqlanmaydi.
 
 ## Video yuklash (ARUMEDIATV support-chatidagidek)
 Telefonning o'zi faylni 18 MiB bo'laklarga bo'ladi, har bo'lakni bitta kalit bilan AES-128-CTR shifrlaydi (hisoblagich fayl bo'ylab davom etadi), `PUT /api/up/chunk` bilan ketma-ket yuboradi; uzilsa shu joydan davom etadi. `POST /api/up/complete` videoni lentaga qo'shadi.
