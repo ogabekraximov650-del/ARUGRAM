@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
 
+    // Birinchi ishga tushish tezligi: `src/main/baseline-prof.txt` (Baseline Profile) shu kutubxona orqali o'rnatiladi.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Pleyer (ExoPlayer): o'z DataSource'imiz shifrlangan bo'laklarni o'qib, shifrini ochib beradi.
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")

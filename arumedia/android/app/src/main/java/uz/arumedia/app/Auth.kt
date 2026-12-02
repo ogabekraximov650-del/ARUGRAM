@@ -1,7 +1,6 @@
 package uz.arumedia.app
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -13,13 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-
-data class User(val id: String, val name: String, val email: String, val picture: String)
 
 /**
- * Google bilan kirish (Credential Manager) va sessiya. Telegram hozircha ulanmaydi.
- * Faqat Web Client ID kerak (worker tokenni shu `aud` bilan tekshiradi); Android Client ID (paket nomi + SHA-1) Google Cloud'da bo'lishi shart.
+ * Google bilan kirish. Kotlin FAQAT Google'dan ID token oladi (Credential Manager faqat shu yerda ishlaydi); sessiya va tarmoq — Rust yadrosida.
+ * Web Client ID worker tokenni tekshiradigan `aud` bilan bir xil bo'lishi shart; Android Client (paket + SHA-1) Google Cloud'da bo'ladi.
  */
 object Auth {
     const val WEB_CLIENT_ID = "818006812529-2qjrc76nc1u2aads52gkoaar5k47lt63.apps.googleusercontent.com"
@@ -27,40 +23,13 @@ object Auth {
     private val _user = MutableStateFlow<User?>(null)
     val user: StateFlow<User?> = _user
 
-    @Volatile var token: String? = null
-        private set
-    private var prefs: SharedPreferences? = null
-
     fun init(ctx: Context) {
-        val p = ctx.applicationContext.getSharedPreferences("arumedia_auth", Context.MODE_PRIVATE)
-        prefs = p
-        token = p.getString("token", null)
-        p.getString("user", null)?.let { s -> parseUser(s)?.let { if (token != null) _user.value = it } }
-    }
-
-    private fun parseUser(s: String): User? = runCatching {
-        val j = JSONObject(s)
-        User(j.optString("id"), j.optString("name"), j.optString("email"), j.optString("picture"))
-    }.getOrNull()?.takeIf { it.id.isNotEmpty() }
-
-    private fun save(t: String, u: JSONObject) {
-        token = t
-        prefs?.edit()?.putString("token", t)?.putString("user", u.toString())?.apply()
-        _user.value = parseUser(u.toString())
-    }
-
-    private fun clear() {
-        token = null
-        prefs?.edit()?.remove("token")?.remove("user")?.apply()
-        _user.value = null
+        _user.value = Core.init(ctx)
     }
 
     /** Saqlangan sessiyani serverda tekshiradi; muddati tugagan bo'lsa chiqariladi (tarmoq xatosida tegilmaydi). */
     suspend fun refresh() = withContext(Dispatchers.IO) {
-        val t = token ?: return@withContext
-        val r = runCatching { Api.call("GET", "/api/me", t) }.getOrNull() ?: return@withContext
-        if (r.code == 401) clear()
-        else if (r.ok) r.json?.optJSONObject("user")?.let { save(t, it) }
+        if (_user.value != null) _user.value = Core.refresh()
     }
 
     /** `null` — kirildi; `""` — foydalanuvchi bekor qildi (xabar ko'rsatilmaydi); boshqa — xato matni. */
@@ -68,18 +37,15 @@ object Auth {
         val idToken = googleIdToken(activityCtx) ?: return ""
         if (idToken.startsWith("!")) return idToken.drop(1)
         return withContext(Dispatchers.IO) {
-            val r = runCatching { Api.postJson("/api/auth/google", JSONObject().put("id_token", idToken)) }.getOrNull()
-                ?: return@withContext "Server bilan bog'lanib bo'lmadi"
-            val t = r.json?.optString("token").orEmpty()
-            val u = r.json?.optJSONObject("user")
-            if (!r.ok || t.isEmpty() || u == null) r.error else { save(t, u); null }
+            val err = Core.loginGoogle(idToken)
+            if (err == null) _user.value = Core.session()
+            err
         }
     }
 
     fun logout() {
-        val t = token
-        clear()
-        if (t != null) Thread { runCatching { Api.call("POST", "/api/logout", t, ByteArray(0)) } }.start()
+        Core.logout()
+        _user.value = null
     }
 
     /** ID token; bekor qilinsa `null`; xato bo'lsa `"!xabar"`. */

@@ -5,12 +5,17 @@ Yig'ish va testlar FAQAT GitHub Actions'da (`.github/workflows/arumedia-android.
 
 | Papka | Nima |
 |---|---|
-| `rust/` | `libarumedia_core.so`: son/davomiylik/vaqt formatlash (`fmt.rs`), worker lentasiga matn qo'shish (`feed.rs`), C ABI (`lib.rs`). Kotlin JNA orqali chaqiradi |
+| `rust/` | `libarumedia_core.so` — BARCHA og'ir ish: tarmoq (`net.rs`), sessiya (`state.rs`), yuklash mexanizmi (`upload.rs`), bo'laklar keshi + shifr ochish + muqova (`media.rs`, `crypto.rs`, `chunks.rs`), lenta matnlari (`feed.rs`, `fmt.rs`), C ABI (`lib.rs`). Kotlin JNA orqali chaqiradi |
 | `worker/` | Cloudflare Worker `arumedia-api` (Rust → WASM): lenta, Google bilan kirish, 18 MiB bo'lakli video yuklash. Baza — Ample'dagi libSQL xizmati (`arumediatv` ilovasi), bo'laklar — Telegram "Storage" kanali. CI: `arumedia-worker.yml` (testlar, deploy, sirlar, E2E) |
 | `android/app/` | Compose ilova (`uz.arumedia.app`): `Theme.kt` (aurora fon, shisha, muqova), `Glyphs.kt` (belgilar), `NavBar.kt` (suzuvchi 3 belgili panel), `HomeScreen.kt`, `ReelsScreen.kt`, `ProfileScreen.kt`, `Core.kt` (yadro ko'prigi) |
 
 ## Dizayn
 To'q fon + aurora nurlari, "suyuq shisha" qatlamlar, juda yumaloq kartalar. Pastda faqat 3 ta belgi (yozuvsiz): bosh sahifa, reels, profil.
+
+## Ish taqsimoti (Kotlin faqat ko'rsatadi)
+- **Rust:** serverga so'rovlar, Google tokenini almashish va sessiya, videoni 18 MiB bo'laklarga bo'lib shifrlab yuklash (alohida oqimda, uzilsa davom etadi), shifrlangan bo'laklarni diskka keshlash (2 GiB) va oldindan yuklash, istalgan joydan AES-CTR ochish, muqova, lenta.
+- **Kotlin:** Compose ekranlari; ExoPlayer (dekodlash tizimda, manba — Rust'dan `RustMediaDataSource`); Google'dan ID token olish (Credential Manager faqat Kotlin'da); fayl tanlash va muqova kadrini olish (Android API).
+- Birinchi ishga tushish tezligi: `baseline-prof.txt` (Baseline Profile).
 
 ## Baza va saqlash
 - **Baza:** Ample'dagi `arumediatv` ilovasi (`tgstore-jr`, libSQL) — mavjud tayyor tizim; kod o'zgartirilmagan. Eski ma'lumot tozalandi, xizmat YANGI bot/kanal va yangi kalit bilan ishlaydi (zaxira Telegram "Database" kanaliga).

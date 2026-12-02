@@ -55,7 +55,7 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Box(modifier.fillMaxSize()) {
-        VerticalPager(pager, Modifier.fillMaxSize()) { page ->
+        VerticalPager(pager, Modifier.fillMaxSize(), key = { reels[it].id }) { page ->
             ReelPage(reels[page], page, reels.size, bottomInset, active = pager.settledPage == page)
         }
         // Tepada: "Siz uchun | Kuzatilgan" shisha almashtirgich

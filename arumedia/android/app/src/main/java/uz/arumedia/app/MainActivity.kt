@@ -33,9 +33,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         val ok = Core.load()
-        Auth.init(applicationContext)
-        ChunkStore.init(applicationContext)
-        ThumbLoader.init(applicationContext)
+        if (ok) Auth.init(applicationContext)
         lifecycleScope.launch { Auth.refresh() }
         setContent {
             val user by Auth.user.collectAsStateWithLifecycle()
@@ -45,7 +43,11 @@ class MainActivity : ComponentActivity() {
             // Suzuvchi panel balandligi + pastki xavfsiz joy: ro'yxatlar panel ostida qolmasin.
             val navSpace = 64.dp + 22.dp
             val u = user
-            if (u == null) {
+            if (!ok) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Yadro yuklanmadi: ${Core.loadError ?: ""}", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(24.dp))
+                }
+            } else if (u == null) {
                 LoginScreen()
             } else if (playing != null) {
                 PlayerScreen(playing!!, onClose = { playing = null })
@@ -53,11 +55,7 @@ class MainActivity : ComponentActivity() {
                 UploadScreen(onClose = { uploading = false })
             } else Box(Modifier.fillMaxSize()) {
                 AuroraBackground()
-                if (!ok) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Yadro yuklanmadi: ${Core.loadError ?: ""}", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(24.dp))
-                    }
-                } else when (tab) {
+                when (tab) {
                     0 -> HomeScreen(navSpace, onPlay = { playing = it })
                     1 -> ReelsScreen(navSpace)
                     else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() }, onPlay = { playing = it })

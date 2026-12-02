@@ -47,6 +47,7 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, onPlay: (Video) -> Unit
     val shortsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.SHORT) }
     val longs = longsState.orEmpty()
     val shorts = shortsState.orEmpty()
+    val rest = remember(longs) { longs.drop(1) }
     var chip by rememberSaveable { mutableIntStateOf(0) }
 
     LazyColumn(
@@ -103,12 +104,12 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, onPlay: (Video) -> Unit
                         Text("Hammasi  ›", color = Palette.Muted, fontSize = 15.sp)
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(shorts) { ShortCard(it, onClick = { v -> onPlay(v) }) }
+                        items(shorts, key = { it.id }) { ShortCard(it, onClick = { v -> onPlay(v) }) }
                     }
                 }
             }
         }
-        items(longs.drop(1)) { VideoCard(it, onClick = { v -> onPlay(v) }) }
+        items(rest, key = { it.id }, contentType = { "video" }) { VideoCard(it, onClick = { v -> onPlay(v) }) }
     }
 }
 

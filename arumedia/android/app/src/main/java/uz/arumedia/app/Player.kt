@@ -45,7 +45,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 /** Muqova: serverdan olinadi (kelguncha rang-gradient). */
 @Composable
@@ -66,7 +65,7 @@ fun VideoSurface(v: Video, controller: Boolean, repeat: Boolean, modifier: Modif
     val player = remember(v.id) {
         MediaRegistry.put(v)
         ExoPlayer.Builder(ctx)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { ChunkCtrDataSource() }))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { RustMediaDataSource() }))
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse("arumedia:///${v.media}")))
@@ -95,7 +94,7 @@ fun VideoSurface(v: Video, controller: Boolean, repeat: Boolean, modifier: Modif
     }
     // Ko'rishlar soni: pleyer ochilganda bir marta.
     LaunchedEffect(v.id) {
-        withContext(Dispatchers.IO) { runCatching { Api.postJson("/api/view", JSONObject().put("id", v.id), Auth.token) } }
+        withContext(Dispatchers.IO) { Core.view(v.id) }
     }
     Box(modifier) {
         AndroidView(
