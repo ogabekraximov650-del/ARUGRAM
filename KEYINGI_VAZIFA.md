@@ -7990,3 +7990,5 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - Nima: bosh sahifa/swayp qotishi uchun `core/JankWatch.kt` (asosiy oqim >120 ms band bo'lsa stek namunalari; ilova fonga ketganda `Download/arumediatv_qotish_*.txt`), `SeasonCard` (har karta uchun alohida logotip oqimi, `remember` bilan qatorlar/gradient), grid `contentType`, Rust `tg` oqimlari `nice 10`.
 - Nega: sababi o'lchanmagan edi; hisobot aniq aybdorni ko'rsatadi.
 - Fayllar: `android/app/.../core/JankWatch.kt`, `MainActivity.kt`, `ui/home/SeasonCard.kt`, `ui/common/Components.kt`, `android/rust/src/telegram.rs`.
+
+- Qo'shimcha (2026-12): `TgImage` har karta uchun alohida `map`/kuzatuvchi o'rniga bitta umumiy `tgReady` StateFlow ishlatadi (aylantirishda kam ish). Keyingi qadam faqat `arumediatv_qotish_*.txt` hisobotiga qarab.
