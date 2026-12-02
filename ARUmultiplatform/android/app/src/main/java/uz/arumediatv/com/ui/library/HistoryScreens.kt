@@ -82,12 +82,14 @@ fun groupByAnime(items: List<HistoryItem>): List<HistoryItem> {
 
 @Composable
 fun HistoryAnimeList(items: List<HistoryItem>, pad: Dp, onOpenAnime: (HistoryItem) -> Unit) {
+    // UZ: tartiblash faqat ro'yxat o'zgarganda (har qayta chizishda emas).
+    val grouped = remember(items) { groupByAnime(items) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = pad),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(groupByAnime(items), key = { "${it.animeId}:${it.seasonId}" }) { h -> AnimeRow(h) { onOpenAnime(h) } }
+        items(grouped, key = { "${it.animeId}:${it.seasonId}" }) { h -> AnimeRow(h) { onOpenAnime(h) } }
     }
 }
 
@@ -169,7 +171,7 @@ fun EpisodeRow(item: HistoryItem, onOpen: () -> Unit, onLongPress: (() -> Unit)?
 fun AnimeHistoryScreen(animeId: Long, seasonId: Long, title: String, onBack: () -> Unit, onOpenEpisode: (HistoryItem) -> Unit) {
     BackHandler(onBack = onBack)
     val state by AppServices.library.state.collectAsStateWithLifecycle()
-    val rows = state.history.filter { it.animeId == animeId && it.seasonId == seasonId }.sortedByDescending { it.updatedAt }
+    val rows = remember(state.history, animeId, seasonId) { state.history.filter { it.animeId == animeId && it.seasonId == seasonId }.sortedByDescending { it.updatedAt } }
     var removing by remember { mutableStateOf<HistoryItem?>(null) }
     Column(Modifier.fillMaxSize().background(AruColors.Bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

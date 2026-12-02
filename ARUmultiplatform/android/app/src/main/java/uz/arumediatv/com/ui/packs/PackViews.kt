@@ -90,7 +90,7 @@ fun PackItemImage(pack: Long, item: Long, modifier: Modifier = Modifier, thumb: 
                     LoopingVideo(b, "${pack}_$item", Modifier.fillMaxSize(), sound)
                 } else {
                     val pb = poster
-                    val pbmp = remember(pb) { pb?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+                    val pbmp = uz.arumediatv.com.ui.common.rememberDecoded(pb)
                     if (pbmp != null) Image(pbmp, null, Modifier.fillMaxSize(), contentScale = scale)
                 }
                 if (soundToggle) {
@@ -106,7 +106,7 @@ fun PackItemImage(pack: Long, item: Long, modifier: Modifier = Modifier, thumb: 
             } else if (!thumb && r.item.animated && Build.VERSION.SDK_INT >= 28 && fully) {
                 AnimatedBytes(b, Modifier.fillMaxSize())
             } else {
-                val bmp = remember(b) { BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }
+                val bmp = uz.arumediatv.com.ui.common.rememberDecoded(b)
                 if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = scale)
             }
         }

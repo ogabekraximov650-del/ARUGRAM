@@ -28,12 +28,14 @@ class ImageStore(context: Context, private val tg: TelegramService) {
     private val inflight = ConcurrentHashMap<String, CompletableDeferred<Bitmap?>>()
 
     init {
-        // Eski joydan (cacheDir) ko'chirish: qayta yuklanmasin.
-        try {
-            val old = File(context.cacheDir, "aru_img")
-            old.listFiles()?.forEach { if (!File(dir, it.name).exists()) it.renameTo(File(dir, it.name)) else it.delete() }
-            old.delete()
-        } catch (_: Exception) {
+        // Eski joydan (cacheDir) ko'chirish: qayta yuklanmasin. UZ: katalogni skanerlash ilova ochilishini (asosiy oqim) to'smasin — fonda.
+        scope.launch {
+            try {
+                val old = File(context.cacheDir, "aru_img")
+                old.listFiles()?.forEach { if (!File(dir, it.name).exists()) it.renameTo(File(dir, it.name)) else it.delete() }
+                old.delete()
+            } catch (_: Exception) {
+            }
         }
     }
 

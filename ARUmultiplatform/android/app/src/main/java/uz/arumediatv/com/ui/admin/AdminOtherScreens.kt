@@ -174,7 +174,8 @@ fun AdminChannelAddScreen(onBack: () -> Unit, onDone: () -> Unit) {
     var checking by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val photo = remember(info) { info?.optString("photo")?.takeIf { it.isNotEmpty() && it != "null" }?.let { runCatching { BitmapFactory.decodeByteArray(Base64.decode(it, Base64.DEFAULT), 0, Base64.decode(it, Base64.DEFAULT).size)?.asImageBitmap() }.getOrNull() } }
+    val photoBytes = remember(info) { info?.optString("photo")?.takeIf { it.isNotEmpty() && it != "null" }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() } }
+    val photo = uz.arumediatv.com.ui.common.rememberDecoded(photoBytes)
 
     OverlayScaffold("Kanal qo'shish", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -267,7 +268,7 @@ fun AdminPacksScreen(onBack: () -> Unit) {
                     LaunchedEffect(o) { bytes = store.stagingBytes(o.optString("file")) }
                     Row(Modifier.fillMaxWidth().clip(card).background(AruColors.Card).border(1.dp, AruColors.Border, card).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)).background(AruColors.CardAlt)) {
-                            bytes?.let { b -> val bmp = remember(b) { BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }; if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                            bytes?.let { b -> val bmp = uz.arumediatv.com.ui.common.rememberDecoded(b); if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {

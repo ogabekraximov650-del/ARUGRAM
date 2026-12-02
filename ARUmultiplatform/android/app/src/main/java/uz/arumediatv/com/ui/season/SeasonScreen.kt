@@ -459,7 +459,8 @@ fun SeasonScreen(
 
     val idx = sorted.indexOfFirst { it.id == current?.id }
     val ep = current
-    val introActive = ep?.intro?.any { player.positionMs in it } == true
+    // UZ: `positionMs` har 500 ms yangilanadi; to'g'ridan-to'g'ri o'qilsa butun ekran (tablar, izohlar...) soniyada 2 marta qayta chizilardi. Endi faqat qiymat o'zgarganda.
+    val introActive by remember(ep) { androidx.compose.runtime.derivedStateOf { ep?.intro?.any { player.positionMs in it } == true } }
 
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab) { 4 }
     val pagerScope = androidx.compose.runtime.rememberCoroutineScope()

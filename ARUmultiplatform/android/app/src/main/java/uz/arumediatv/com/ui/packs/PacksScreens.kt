@@ -332,7 +332,7 @@ private fun OpRow(o: PackOp, onCancel: () -> Unit, onClear: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(AruColors.CardAlt)) {
             local?.let { f ->
-                val bmp = remember(f) { android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() }
+                val bmp = uz.arumediatv.com.ui.common.rememberDecodedFile(f, 160)
                 if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             }
         }

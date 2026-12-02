@@ -166,8 +166,10 @@ fun DownloadsAnimeScreen(
     BackHandler(onBack = onBack)
     val (items, live) = rememberDownloads(3_000)
     val seasonsState by AppServices.seasons.state.collectAsStateWithLifecycle()
-    val rows = items?.filter { it.animeId == animeId && (seasonId == 0L || it.seasonId == seasonId) }.orEmpty()
-        .groupBy { it.episodeId }.values.sortedWith(compareBy({ it.first().sectionNo }, { it.first().episodeNo }))
+    val rows = remember(items, animeId, seasonId) {
+        items?.filter { it.animeId == animeId && (seasonId == 0L || it.seasonId == seasonId) }.orEmpty()
+            .groupBy { it.episodeId }.values.sortedWith(compareBy({ it.first().sectionNo }, { it.first().episodeNo }))
+    }
     var askFull by remember { mutableStateOf<DownloadItem?>(null) }
     var qualitiesFor by remember { mutableStateOf<DownloadItem?>(null) }
     var clearFor by remember { mutableStateOf<List<DownloadItem>?>(null) }

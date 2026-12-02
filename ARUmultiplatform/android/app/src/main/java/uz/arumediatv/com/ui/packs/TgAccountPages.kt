@@ -158,7 +158,7 @@ fun TgItem(d: TgDoc, modifier: Modifier = Modifier, full: Boolean = false, scale
             LoopingVideo(fb, "tg_${d.id}", Modifier.fillMaxSize(), zoom = scale == ContentScale.Crop, onFirstFrame = { rendered = true })
             if (pbmp != null && !rendered) Image(pbmp, null, Modifier.fillMaxSize(), contentScale = scale)
         } else if (fb != null && d.kind == "webp") {
-            val bmp = remember(fb) { BitmapFactory.decodeByteArray(fb, 0, fb.size)?.asImageBitmap() }
+            val bmp = uz.arumediatv.com.ui.common.rememberDecoded(fb)
             if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = scale)
         } else if (pbmp != null) Image(pbmp, null, Modifier.fillMaxSize(), contentScale = scale)
         else if (d.emoji.isNotEmpty() && (d.thumb.isEmpty() && d.kind != "webp")) {
@@ -206,7 +206,7 @@ fun centerRowIds(vis: List<androidx.compose.foundation.lazy.grid.LazyGridItemInf
 @Composable
 internal fun TgAnimatedWebp(bytes: ByteArray, play: Boolean, crop: Boolean, modifier: Modifier) {
     if (Build.VERSION.SDK_INT < 28) return
-    val drawable = remember(bytes) { runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) }.getOrNull() }
+    val drawable = uz.arumediatv.com.ui.common.rememberAnimatedDrawable(bytes)
     AndroidView(
         factory = { ctx -> ImageView(ctx) },
         update = { iv ->
