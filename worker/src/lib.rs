@@ -12145,6 +12145,10 @@ async fn encode_cancel_stale(env: &Env, repo: &str, wf: &str, max_age_ms: i64) -
             if let Some(id) = r["id"].as_i64() {
                 if let Ok((202, _)) = gh_api(env, Method::Post, &format!("/repos/{repo}/actions/runs/{id}/cancel"), None).await {
                     n += 1;
+                } else if let Ok((202, _)) = gh_api(env, Method::Post, &format!("/repos/{repo}/actions/runs/{id}/force-cancel"), None).await {
+                    // UZ: oddiy bekor qilish ish bermasa (run javob bermay qotgan) — majburiy bekor qilinadi, aks holda qotgan run yangi run'ga abadiy yo'l bermaydi.
+                    // EN: plain cancel failed (hung run) — force-cancel, otherwise a hung run blocks new dispatches forever.
+                    n += 1;
                 }
             }
         }
@@ -15375,7 +15379,7 @@ async fn encode_kick_full(env: &Env, full: bool) -> String {
             }
             Ok(false) => {}
             Err(e) => {
-                if e.contains("404") { missing += 1; } else { notes.push(e); }
+                if e.contains("404") { missing += 1; notes.push(format!("{q}: {wf} topilmadi (404)")); } else { notes.push(e); }
                 continue;
             }
         }
@@ -15394,7 +15398,7 @@ async fn encode_kick_full(env: &Env, full: bool) -> String {
         match gh_api(env, Method::Post, &format!("/repos/{repo}/actions/workflows/{wf}/dispatches"),
             Some(json!({"ref": "main"}))).await {
             Ok((204, _)) => started.push(*q),
-            Ok((404, _)) => missing += 1,
+            Ok((404, _)) => { missing += 1; notes.push(format!("{q}: {wf} topilmadi yoki o'chirilgan (404)")); }
             Ok((code, v)) => notes.push(format!("{q}: GitHub {code} {}", html_escape(v["message"].as_str().unwrap_or("")))),
             Err(e) => notes.push(format!("{q}: {}", html_escape(&e.to_string()))),
         }
