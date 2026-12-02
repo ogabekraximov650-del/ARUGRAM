@@ -28,3 +28,21 @@ assert not kg({"text": "Yz", "conf": 0.9}), "1-2 harfli shovqin"
 assert kg({"text": "No", "conf": 0.9}) and kg({"text": "I NEVER EXPECTED THIS", "conf": 0.9}) and kg({"text": "E-RANK HUNTER;", "conf": 0.8}) and kg({"text": "", "conf": 0.0})
 assert ns["tidy_uz"]("e\u2011rank \u201cJin\u2011Woo\u201d o\u2018zi") == 'E-rank "Jin-Woo" o\'zi', ns["tidy_uz"]("e\u2011rank")
 print("test_manual: OK")
+
+# group_dets: oq pufakcha matni va boshqa fondagi matn alohida guruh (taxta matniga "WHAT'S THIS?" qo'shilib ketmasin)
+src2 = Path(__file__).with_name("translate.py").read_text()
+tree2 = ast.parse(src2)
+want2 = {"group_dets", "_rot_quad"}
+body2 = [n for n in tree2.body if isinstance(n, ast.FunctionDef) and n.name in want2]
+import os
+ns2 = {"re": re, "json": json, "os": os}
+exec(compile(ast.Module(body2, []), "translate.py", "exec"), ns2)
+dets = [{"box": (100, 100, 300, 130), "text": "DAILY QUEST", "conf": 0.9, "white": False},
+        {"box": (110, 140, 310, 170), "text": "PUSH UP", "conf": 0.9, "white": False},
+        {"box": (120, 180, 320, 210), "text": "WHAT'S THIS", "conf": 0.9, "white": True}]
+gg = ns2["group_dets"](dets, "english")
+assert len(gg) == 2, gg
+assert sorted(g["text"] for g in gg) == ["DAILY QUEST PUSH UP", "WHAT'S THIS"], gg
+dets2 = [{"box": (100, 100, 300, 130), "text": "HELLO THERE", "conf": 0.9}, {"box": (110, 140, 310, 170), "text": "MY FRIEND", "conf": 0.9}]
+assert len(ns2["group_dets"](dets2, "english")) == 1   # eski xatti-harakat (white yo'q) saqlanadi
+print("test_manual (group_dets white): OK")

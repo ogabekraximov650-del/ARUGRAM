@@ -355,8 +355,22 @@ def ocr_image(reader, img):
             box = (int(min(xs)), int(min(ys)) + y0, int(max(xs)), int(max(ys)) + y0)
             cy = (box[1] + box[3]) / 2
             if conf >= MIN_CONF and text.strip() and lo <= cy < hi + (1 if ti == len(tiles) - 1 else 0):
-                dets.append({"box": box, "text": text.strip(), "conf": float(conf), "poly": [[int(p[0]), int(p[1]) + y0] for p in poly]})
+                dets.append({"box": box, "text": text.strip(), "conf": float(conf), "poly": [[int(p[0]), int(p[1]) + y0] for p in poly],
+                             "white": _ring_white(img, box)})
     return dets
+
+
+def _ring_white(img, box) -> bool:
+    """Quti atrofidagi (6 px halqa) piksellarning mediani juda oq (>=238)mi — pufakcha/oq sahifa. Bej taxta, to'q quti, rasm — emas."""
+    import numpy as np
+    H, W = img.shape[:2]
+    x0, y0, x1, y1 = box
+    p = 6
+    rx0, ry0, rx1, ry1 = max(0, x0 - p), max(0, y0 - p), min(W, x1 + p), min(H, y1 + p)
+    reg = img[ry0:ry1, rx0:rx1].mean(axis=2)
+    ring = np.ones(reg.shape, bool)
+    ring[max(0, y0 - ry0):y1 - ry0, max(0, x0 - rx0):x1 - rx0] = False
+    return bool(ring.any() and float(np.median(reg[ring])) >= 238)
 
 
 def group_dets(dets, source):
@@ -378,6 +392,8 @@ def group_dets(dets, source):
         for j in range(i + 1, n):
             b = dets[j]["box"]
             m = 0.9 * (size(a) + size(b)) / 2
+            if dets[i].get("white") is not None and dets[j].get("white") is not None and dets[i]["white"] != dets[j]["white"]:
+                continue   # pufakcha ichidagi matn va taxta/quti matni alohida guruh (6.1 "WHAT'S THIS?" taxta matniga qo'shilib ketmasin)
             if a[0] - m < b[2] and b[0] - m < a[2] and a[1] - m < b[3] and b[1] - m < a[3]:
                 parent[find(i)] = find(j)
     groups = {}
@@ -410,7 +426,6 @@ def group_dets(dets, source):
 def _rot_quad(polys):
     """Matn qiyshiq (burilgan taxta/oyna ichida) bo'lsa: butun guruhning eng kichik buralgan to'rtburchagi [[x,y]*4] (TL,TR,BR,BL, matn yo'nalishida), aks holda None.
     Burchak: har OCR qutisining yuqori chekkasi (median). 4 darajadan kichik burilish oddiy (to'g'ri) matn hisoblanadi."""
-    import cv2
     import numpy as np
     if not polys or os.environ.get("ARU_QUAD") != "1":   # sinalmagan yo'l: hozircha faqat ARU_QUAD=1 bilan yoqiladi
         return None
@@ -642,6 +657,35 @@ def smooth_fill(img, x0, y0, x1, y1, t=4):
     return True
 
 
+def _dark_extent(img, box, thr=80, maxgrow=40):
+    """Matn qutisi turgan TO'Q to'rtburchakning (matn uchun yarim shaffof fon) chegarasi: har tomonga ustun/qator mediani to'q bo'lguncha kengayadi."""
+    import numpy as np
+    H, W = img.shape[:2]
+    g = img.mean(axis=2)
+    x0, y0, x1, y1 = box
+    for _ in range(maxgrow):
+        if x0 > 0 and np.median(g[y0:y1, x0 - 1]) < thr:
+            x0 -= 1
+        else:
+            break
+    for _ in range(maxgrow):
+        if x1 < W - 1 and np.median(g[y0:y1, x1 + 1]) < thr:
+            x1 += 1
+        else:
+            break
+    for _ in range(maxgrow):
+        if y0 > 0 and np.median(g[y0 - 1, x0:x1]) < thr:
+            y0 -= 1
+        else:
+            break
+    for _ in range(maxgrow):
+        if y1 < H - 1 and np.median(g[y1 + 1, x0:x1]) < thr:
+            y1 += 1
+        else:
+            break
+    return x0, y0, x1, y1
+
+
 def _clean_and_draw_rect(img, grp, uz):
     """(Zaxira) pufakcha topilmasa: OCR qutisi atrofini tozalab, o'zbekcha matnni yozadi."""
     import cv2
@@ -700,6 +744,9 @@ def _clean_and_draw_rect(img, grp, uz):
     bw, bh = x1 - x0, y1 - y0
     ex, ey = int(bw * 0.12) + pad, int(bh * 0.08) + pad
     tx0, ty0, tx1, ty1 = max(0, x0 - ex), max(0, y0 - ey), min(W, x1 + ex), min(H, y1 + ey)
+    if lum < 100:   # to'q quti ustidagi matn: yozuv to'q to'rtburchakdan CHIQMASIN (aks holda yorqin rasmga tushib, o'qilmay qoladi)
+        dx0, dy0, dx1, dy1 = _dark_extent(img, (x0, y0, x1, y1))
+        tx0, ty0, tx1, ty1 = max(tx0, dx0 + 4), max(ty0, dy0 + 2), min(tx1, dx1 - 4), min(ty1, dy1 - 2)
     font, lines, lh = fit_text(uz, tx1 - tx0, ty1 - ty0, max_size=int(fs * 1.5) + 4)
     pil = Image.fromarray(img)
     d = ImageDraw.Draw(pil)
