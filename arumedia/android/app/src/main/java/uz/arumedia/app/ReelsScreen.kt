@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+/** Videoning yorqin joyida ham yozuv ko'rinishi uchun soya. */
+private val SHADOW = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.75f), androidx.compose.ui.geometry.Offset(0f, 1f), 6f))
+
 private val TAG_SETS = listOf(listOf("#anime", "#sarguzasht", "#kulgi"), listOf("#sayohat", "#vlog"), listOf("#oshxona", "#retsept"))
 
 /** To'liq ekran vertikal lenta: tepada shisha almashtirgich, o'ngda amallar, pastda kanal va tavsif. */
@@ -61,10 +64,10 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
                 .statusBarsPadding()
                 .padding(top = 12.dp)
                 .align(Alignment.TopCenter)
-                .width(260.dp)
-                .height(50.dp)
-                .glass(RoundedCornerShape(25.dp), tint = Color.White.copy(alpha = 0.16f))
-                .padding(4.dp),
+                .width(200.dp)
+                .height(36.dp)
+                .glass(RoundedCornerShape(18.dp), tint = Color.Black.copy(alpha = 0.40f), border = Color.White.copy(alpha = 0.30f))
+                .padding(3.dp),
         ) {
             listOf("Siz uchun", "Kuzatilgan").forEachIndexed { i, t ->
                 val on = i == tab
@@ -72,11 +75,11 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .let { if (on) it.background(Palette.Text, RoundedCornerShape(21.dp)) else it }
+                        .let { if (on) it.background(Color.White, RoundedCornerShape(15.dp)) else it }
                         .clickable { tab = i },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(t, color = if (on) Palette.Ink else Palette.Text, fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    Text(t, color = if (on) Color(0xFF111111) else Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, style = if (on) androidx.compose.ui.text.TextStyle.Default else SHADOW)
                 }
             }
         }
@@ -96,36 +99,36 @@ private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: B
 
         // O'ng tomonda amallar
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = bottomInset + 190.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomInset + 120.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Action(Glyph.Heart, v.viewsText)
             Action(Glyph.Chat, "1,2 ming")
             Action(Glyph.Send, "9 ming")
             Action(Glyph.Bookmark, "")
-            GlyphIcon(Glyph.Dots, Palette.Text, 28.dp)
+            GlyphIcon(Glyph.Dots, Color.White, 20.dp)
         }
 
         // Pastda: kanal, "Kuzatish", tavsif, teglar, jarayon chizig'i
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 90.dp, bottom = bottomInset + 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 64.dp, bottom = bottomInset + 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(v.channel, v.hue, 46.dp)
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(v.channel, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("${v.viewsText} ko'rish", color = Palette.Muted, fontSize = 13.sp)
+                Avatar(v.channel, v.hue, 30.dp)
+                Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                    Text(v.channel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = SHADOW)
+                    Text("${v.viewsText} ko'rish", color = Color(0xFFE6E6EE), fontSize = 10.sp, style = SHADOW)
                 }
-                Pill("Kuzatish", solid = true, fontSize = 15)
+                Pill("Kuzatish", solid = true, fontSize = 11)
             }
-            Text(v.title, color = Palette.Text, fontSize = 18.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TAG_SETS[page % TAG_SETS.size].forEach { Pill(it, fontSize = 14) }
+            Text(v.title, color = Color.White, fontSize = 13.sp, maxLines = 2, style = SHADOW)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TAG_SETS[page % TAG_SETS.size].forEach { Pill(it, fontSize = 10) }
             }
-            Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.28f), RoundedCornerShape(2.dp))) {
-                Box(Modifier.fillMaxWidth((page + 1f) / total).height(4.dp).background(Palette.Text, RoundedCornerShape(2.dp)))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.28f), RoundedCornerShape(1.dp))) {
+                Box(Modifier.fillMaxWidth((page + 1f) / total).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
             }
         }
     }
@@ -134,7 +137,7 @@ private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: B
 @Composable
 private fun Action(glyph: Glyph, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        GlyphIcon(glyph, Palette.Text, 32.dp, filled = glyph == Glyph.Heart)
-        if (label.isNotEmpty()) Text(label, color = Palette.Text, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        GlyphIcon(glyph, Color.White, 24.dp, filled = glyph == Glyph.Heart)
+        if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 10.sp, style = SHADOW, modifier = Modifier.padding(top = 2.dp))
     }
 }

@@ -1,6 +1,7 @@
 package uz.arumedia.app
 
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -99,7 +100,9 @@ fun VideoSurface(v: Video, controller: Boolean, repeat: Boolean, modifier: Modif
     Box(modifier) {
         AndroidView(
             factory = { c ->
-                PlayerView(c).apply {
+                // Reels (boshqaruvsiz): TextureView — ustidagi elementlar to'g'ri aralashadi. To'liq ekran pleyer: oddiy PlayerView.
+                val pv = if (controller) PlayerView(c) else LayoutInflater.from(c).inflate(R.layout.player_reels, null) as PlayerView
+                pv.apply {
                     this.player = player
                     useController = controller
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // video o'z o'lchamida (kesilmaydi)

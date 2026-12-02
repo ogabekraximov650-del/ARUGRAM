@@ -36,11 +36,11 @@ fun Pill(text: String, modifier: Modifier = Modifier, fontSize: Int = 13, solid:
     val shape = RoundedCornerShape(50)
     Box(
         modifier
-            .let { if (solid) it.background(Palette.Text, shape) else it.glass(shape, tint = Color.White.copy(alpha = 0.18f)) }
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .let { if (solid) it.background(Color.White, shape) else it.glass(shape, tint = Color.Black.copy(alpha = 0.35f), border = Color.White.copy(alpha = 0.30f)) }
+            .padding(horizontal = 9.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (solid) Palette.Ink else Palette.Text, fontSize = fontSize.sp, fontWeight = if (solid) FontWeight.Bold else FontWeight.Medium)
+        Text(text, color = if (solid) Color(0xFF111111) else Color.White, fontSize = fontSize.sp, maxLines = 1, softWrap = false, fontWeight = if (solid) FontWeight.Bold else FontWeight.Medium)
     }
 }
 

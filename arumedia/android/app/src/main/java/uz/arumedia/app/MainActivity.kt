@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
             var uploading by rememberSaveable { mutableStateOf(false) }
             var playing by remember { mutableStateOf<Video?>(null) }
             // Suzuvchi panel balandligi + pastki xavfsiz joy: ro'yxatlar panel ostida qolmasin.
-            val navSpace = 92.dp + 34.dp
+            val navSpace = 64.dp + 22.dp
             val u = user
             if (u == null) {
                 LoginScreen()
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 FloatingNavBar(
                     selected = tab,
                     onSelect = { tab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
                 )
             }
         }

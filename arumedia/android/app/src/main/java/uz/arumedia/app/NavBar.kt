@@ -26,12 +26,12 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val items = listOf(Glyph.Home, Glyph.Reels, Glyph.User)
-    val shape = RoundedCornerShape(46.dp)
+    val shape = RoundedCornerShape(32.dp)
     Row(
         modifier
-            .width(300.dp)
-            .height(92.dp)
-            .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .width(210.dp)
+            .height(64.dp)
+            .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .glass(shape, tint = Color(0xB3201C2A), border = Color.White.copy(alpha = 0.24f)),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -43,12 +43,12 @@ fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = 
             Box(
                 Modifier
                     .padding(vertical = 0.dp)
-                    .size(74.dp)
+                    .size(50.dp)
                     .background(bg, CircleShape)
                     .clickable(remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
                 contentAlignment = Alignment.Center,
             ) {
-                GlyphIcon(g, fg, size = 30.dp)
+                GlyphIcon(g, fg, size = 22.dp)
             }
         }
     }
