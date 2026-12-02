@@ -355,7 +355,7 @@ def ocr_image(reader, img):
             box = (int(min(xs)), int(min(ys)) + y0, int(max(xs)), int(max(ys)) + y0)
             cy = (box[1] + box[3]) / 2
             if conf >= MIN_CONF and text.strip() and lo <= cy < hi + (1 if ti == len(tiles) - 1 else 0):
-                dets.append({"box": box, "text": text.strip(), "conf": float(conf)})
+                dets.append({"box": box, "text": text.strip(), "conf": float(conf), "poly": [[int(p[0]), int(p[1]) + y0] for p in poly]})
     return dets
 
 
@@ -398,9 +398,44 @@ def group_dets(dets, source):
         letters = sum(1 for c in text if c.isalpha())
         if letters < 2 and len(text) < 4:  # "!", "..", yolg'iz belgilar — tarjima qilinmaydi
             continue
-        out.append({"box": union, "boxes": boxes, "text": text, "conf": sum(d["conf"] for d in g) / len(g)})
+        grp = {"box": union, "boxes": boxes, "text": text, "conf": sum(d["conf"] for d in g) / len(g)}
+        rot = _rot_quad([d.get("poly") for d in g if d.get("poly")])
+        if rot:
+            grp["rot"] = rot
+        out.append(grp)
     out.sort(key=lambda g: (g["box"][1], g["box"][0]))
     return out
+
+
+def _rot_quad(polys):
+    """Matn qiyshiq (burilgan taxta/oyna ichida) bo'lsa: butun guruhning eng kichik buralgan to'rtburchagi [[x,y]*4] (TL,TR,BR,BL, matn yo'nalishida), aks holda None.
+    Burchak: har OCR qutisining yuqori chekkasi (median). 4 darajadan kichik burilish oddiy (to'g'ri) matn hisoblanadi."""
+    import cv2
+    import numpy as np
+    if not polys or os.environ.get("ARU_QUAD") != "1":   # sinalmagan yo'l: hozircha faqat ARU_QUAD=1 bilan yoqiladi
+        return None
+    angs = []
+    for p in polys:
+        if len(p) == 4:
+            dx, dy = p[1][0] - p[0][0], p[1][1] - p[0][1]
+            if dx * dx + dy * dy > 100:
+                angs.append(float(np.degrees(np.arctan2(dy, dx))))
+    if not angs:
+        return None
+    ang = float(np.median(angs))
+    if abs(ang) < 4 or abs(ang) > 80:
+        return None
+    pts = np.array([q for p in polys for q in p], np.float32)
+    # Burchak bo'yicha to'g'rilab, o'qlarga parallel quti olamiz, keyin qaytaramiz (minAreaRect burchagi noaniq bo'lgani uchun).
+    th = np.radians(ang)
+    c, sn = np.cos(th), np.sin(th)
+    R = np.array([[c, sn], [-sn, c]], np.float32)           # rasm -> matn koordinatasi
+    q = pts @ R.T
+    x0, y0 = q.min(axis=0)
+    x1, y1 = q.max(axis=0)
+    box = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], np.float32)
+    quad = box @ R                                           # matn -> rasm koordinatasi
+    return [[int(round(float(a))), int(round(float(b)))] for a, b in quad]
 
 
 def reread_box(img, box, reader) -> str:
@@ -1149,12 +1184,67 @@ def inpaint_mask(img, mask):
     img[y0:y1, x0:x1][cm] = base[cm]
 
 
+def _clean_and_draw_quad(img, grp, uz):
+    """QIYSHIQ matn (burilgan taxta, o'yin oynasi, perspektiva): eski matn LaMa bilan (yo'q bo'lsa Telea) o'chiriladi, o'zbekcha matn tekis chizilib, xuddi shu
+    to'rtburchakka PERSPEKTIVA bilan buriladi; yozuv rangi — eski yozuvning o'z rangi. `grp["rot"]` — [[x,y]*4] (TL,TR,BR,BL, matn yo'nalishida)."""
+    import cv2
+    import numpy as np
+    from PIL import Image, ImageDraw
+    H, W = img.shape[:2]
+    quad = np.array(grp["rot"], np.float32)
+    w = float((np.linalg.norm(quad[1] - quad[0]) + np.linalg.norm(quad[2] - quad[3])) / 2)
+    h = float((np.linalg.norm(quad[3] - quad[0]) + np.linalg.norm(quad[2] - quad[1])) / 2)
+    if w < 12 or h < 8:
+        raise ValueError("quad juda kichik")
+    poly = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(poly, [quad.astype(np.int32)], 255)
+    # Eski yozuv rangi: poligon ichidagi eng to'q (yoki eng yorqin) piksellar mediani.
+    gray = cv2.cvtColor(np.ascontiguousarray(img), cv2.COLOR_RGB2GRAY)
+    inside = poly > 0
+    gv = gray[inside]
+    dark_text = float(np.median(gv)) > 110
+    order = np.argsort(gv if dark_text else -gv)
+    pick = img[inside][order[: max(8, len(order) // 12)]]
+    ink = tuple(int(v) for v in np.median(pick, axis=0))
+    # Niqob: poligon ichida fon (mediana) dan farq qiluvchi piksellar (harflar), kengaytirilgan.
+    fs = max(8, int(min(w, h) / max(1, len(grp["boxes"])) * 0.8))
+    k = max(15, min(71, (fs * 2) // 2 * 2 + 1))
+    med = cv2.medianBlur(np.ascontiguousarray(img), k)
+    diff = np.abs(img.astype(np.int16) - med.astype(np.int16)).max(axis=2)
+    strokes = ((diff > 22) & inside).astype(np.uint8)
+    strokes = cv2.dilate(strokes, np.ones((5, 5), np.uint8), iterations=2) & cv2.dilate(poly, np.ones((9, 9), np.uint8))
+    inpaint_mask(img, strokes > 0)
+    # Matn: tekis kanvasda (2x), ko'p qatorli — chapga tekislangan, yoki bir-ikki qatorli — markazda.
+    S = 2
+    cw, ch = int(w * S), int(h * S)
+    left = len(grp["boxes"]) >= 3
+    font, lines, lh = fit_text(uz, int(cw * 0.98), int(ch * 0.98), max_size=int(max(10, min(w, h)) * S * 0.9))
+    lay = Image.new("L", (cw, ch), 0)
+    d = ImageDraw.Draw(lay)
+    total = len(lines) * lh
+    y = max(0, (ch - total) // 2)
+    for ln in lines:
+        x = 0 if left else max(0, (cw - font.getlength(ln)) / 2)
+        d.text((x, y), ln, font=font, fill=255)
+        y += lh
+    src = np.array([[0, 0], [cw, 0], [cw, ch], [0, ch]], np.float32)
+    M = cv2.getPerspectiveTransform(src, quad)
+    a = cv2.warpPerspective(np.asarray(lay), M, (W, H), flags=cv2.INTER_AREA if S > 1 else cv2.INTER_LINEAR).astype(np.float32) / 255.0
+    a3 = a[:, :, None]
+    img[:] = np.clip(img.astype(np.float32) * (1 - a3) + np.array(ink, np.float32)[None, None, :] * a3, 0, 255).astype(np.uint8)
+
+
 def clean_and_draw(img, grp, uz):
     """RGB (numpy) rasmda bitta pufakchaning eski matnini o'chirib, o'zbekcha matnni PUFAKCHA ICHIGA yozadi (qora, markazda).
     Pufakcha topilmasa (shovqin/rasm ustidagi yozuv) — eski usul."""
     import cv2
     import numpy as np
     from PIL import Image, ImageDraw
+    if grp.get("rot"):
+        try:
+            return _clean_and_draw_quad(img, grp, uz)
+        except Exception as e:  # noqa: BLE001
+            log(f"  qiyshiq matnni chizib bo'lmadi ({type(e).__name__}: {e}) — oddiy usul")
     x0, y0, x1, y1 = grp["box"]
     fs = sorted(max(6, min(b[2] - b[0], b[3] - b[1])) for b in grp["boxes"])[len(grp["boxes"]) // 2]
     found = None
@@ -1411,12 +1501,12 @@ def parse_manual(text: str) -> dict:
 
 def serialize_groups(groups):
     """OCR guruhlari -> JSON (faqat koordinatalar): [[[box, [boxes...]], ...] har sahifa uchun]."""
-    return [[[list(map(int, g["box"])), [list(map(int, b)) for b in g["boxes"]]] for g in page] for page in groups]
+    return [[[list(map(int, g["box"])), [list(map(int, b)) for b in g["boxes"]]] + ([g["rot"]] if g.get("rot") else []) for g in page] for page in groups]
 
 
 def load_groups(js: str):
     pages = json.loads(js)
-    return [[{"box": tuple(b), "boxes": [tuple(x) for x in bs], "text": ""} for b, bs in page] for page in pages]
+    return [[{"box": tuple(it[0]), "boxes": [tuple(x) for x in it[1]], "text": "", **({"rot": it[2]} if len(it) > 2 else {})} for it in page] for page in pages]
 
 
 def annotate_pages(paths, groups, out_dir: Path):
