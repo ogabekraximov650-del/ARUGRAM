@@ -1,0 +1,40 @@
+name: Manga tarjima — testlar
+
+# `tool/translate/**` o'zgarganda: tozalash/chizish sinovlari (OCR va Telegram'siz, sintetik sahifalarda).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tool/translate/**'
+      - '.github/workflows/translate-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translate-test
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra fonts-comic-neue
+      - run: pip install --no-cache-dir opencv-python-headless pillow numpy pyspellchecker
+      - name: Pufaksiz oq fon (dog' qolmasligi)
+        run: python3 tool/translate/test_whitebg.py
+      - name: Pufakcha sinovlari
+        run: python3 tool/translate/test_render.py
+      - name: Qo'lda tarjima sinovi
+        run: python3 tool/translate/test_manual.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whitebg
+          path: /tmp/whitebg_*.png
+          if-no-files-found: ignore
