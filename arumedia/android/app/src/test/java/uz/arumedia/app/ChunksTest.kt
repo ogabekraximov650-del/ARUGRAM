@@ -28,6 +28,13 @@ class ChunksTest {
         assertEquals(0.toByte(), iv[15])
     }
 
+    @Test
+    fun muqovaHisoblagichiVideoniktidanUzoq() {
+        // Eng katta fayl ham COVER_OFFSET gacha yetmaydi: bir kalit bilan hisoblagich ikki marta ishlatilmaydi.
+        assertEquals(true, Chunks.COVER_OFFSET > Chunks.MAX_FILE * 2)
+        assertEquals(0L, Chunks.COVER_OFFSET % 16)
+    }
+
     /** Bo'laklab (har biri o'z IV si bilan) shifrlash BUTUN faylni bir martada shifrlashga teng bo'lishi shart. */
     @Test
     fun bolaklabShifrButunFayligaTeng() {

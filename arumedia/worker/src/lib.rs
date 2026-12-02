@@ -3,7 +3,9 @@
 //! RU: API ARUmedia (Cloudflare Worker). Baza — libSQL-servis na Ample.
 //!
 //! GET  /                          — holat
-//! GET  /api/feed?kind=0|1&q=&limit=&offset=   — video lentasi
+//! GET  /api/feed?kind=0|1&q=&limit=&offset=   (Bearer) — video lentasi (fayl hajmi, kalit, muqova bormi)
+//! GET  /api/thumb?name=, /api/chunk?name=&i= (Bearer) — muqova / shifrlangan bo'lak (Telegram'dan oqim bilan)
+//! POST /api/view {id} (Bearer) — ko'rishlar soni
 //! POST /api/auth/google {id_token} — Google bilan kirish -> {token, user}
 //! GET  /api/me  (Bearer token)    — joriy foydalanuvchi
 //! POST /api/logout (Bearer token) — sessiyani yopish
@@ -105,7 +107,32 @@ fn token_of(req: &Request) -> Option<String> {
     auth::bearer(&h).map(str::to_string)
 }
 
-async fn feed(env: &Env, url: &Url) -> Result<Response> {
+/// UZ: Bearer token bo'yicha joriy foydalanuvchi: `(id, ism)`.
+async fn session_user(req: &Request, env: &Env) -> std::result::Result<Option<(String, String)>, String> {
+    let Some(token) = token_of(req) else { return Ok(None) };
+    let stmts: Stmts = vec![(
+        "SELECT u.id, u.name FROM am_sessions s JOIN am_users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?".into(),
+        vec![hrana::arg_text(&auth::sha256_hex(&token)), hrana::arg_int(now_ms())],
+    )];
+    match db(env, &stmts).await.and_then(|r| rows(&r, 0)) {
+        Ok(r) => Ok(r.first().map(|x| (x[0].as_str().unwrap_or("").to_string(), x[1].as_str().unwrap_or("").to_string()))),
+        Err(e) if missing_table(&e) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+macro_rules! user_or_401 {
+    ($req:expr, $env:expr) => {
+        match session_user(&$req, &$env).await {
+            Ok(Some(u)) => u,
+            Ok(None) => return fail("kirish kerak", 401),
+            Err(e) => return fail(&e, 502),
+        }
+    };
+}
+
+async fn feed(req: &Request, env: &Env, url: &Url) -> Result<Response> {
+    let _user = user_or_401!(req, env);
     let q = |k: &str| url.query_pairs().find(|(a, _)| a == k).map(|(_, v)| v.to_string()).unwrap_or_default();
     let (sql, args) = model::feed_sql(q("kind").parse().unwrap_or(0), &q("q"), q("limit").parse().unwrap_or(24), q("offset").parse().unwrap_or(0));
     match db(env, &vec![(sql, args)]).await {
@@ -220,30 +247,6 @@ async fn logout(req: Request, env: &Env) -> Result<Response> {
         Err(e) if missing_table(&e) => reply(&json!({"ok": true}), 200),
         Err(e) => fail(&e, 502),
     }
-}
-
-/// UZ: Bearer token bo'yicha joriy foydalanuvchi: `(id, ism)`.
-async fn session_user(req: &Request, env: &Env) -> std::result::Result<Option<(String, String)>, String> {
-    let Some(token) = token_of(req) else { return Ok(None) };
-    let stmts: Stmts = vec![(
-        "SELECT u.id, u.name FROM am_sessions s JOIN am_users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?".into(),
-        vec![hrana::arg_text(&auth::sha256_hex(&token)), hrana::arg_int(now_ms())],
-    )];
-    match db(env, &stmts).await.and_then(|r| rows(&r, 0)) {
-        Ok(r) => Ok(r.first().map(|x| (x[0].as_str().unwrap_or("").to_string(), x[1].as_str().unwrap_or("").to_string()))),
-        Err(e) if missing_table(&e) => Ok(None),
-        Err(e) => Err(e),
-    }
-}
-
-macro_rules! user_or_401 {
-    ($req:expr, $env:expr) => {
-        match session_user(&$req, &$env).await {
-            Ok(Some(u)) => u,
-            Ok(None) => return fail("kirish kerak", 401),
-            Err(e) => return fail(&e, 502),
-        }
-    };
 }
 
 fn storage_channel(env: &Env) -> i64 {
@@ -441,6 +444,126 @@ async fn up_complete(mut req: Request, env: &Env) -> Result<Response> {
     }
 }
 
+/// UZ: Telegram faylini oqim bilan qaytaradi (baytlar worker xotirasiga to'liq yuklanmaydi). Bot tokeni — secret.
+async fn tg_file(env: &Env, file_id: &str, expect: Option<i64>) -> Result<Response> {
+    let token = env.secret("TELEGRAM_BOT_TOKEN").map(|s| s.to_string()).unwrap_or_default();
+    if token.is_empty() {
+        return fail("bot tokeni sozlanmagan", 500);
+    }
+    let h = Headers::new();
+    h.set("Content-Type", "application/json")?;
+    let body = json!({"file_id": file_id}).to_string();
+    let greq = Request::new_with_init(
+        &format!("https://api.telegram.org/bot{token}/getFile"),
+        RequestInit::new().with_method(Method::Post).with_headers(h).with_body(Some(JsValue::from_str(&body))),
+    )?;
+    let mut g = Fetch::Request(greq).send().await?;
+    let d: Value = g.json().await?;
+    let path = d["result"]["file_path"].as_str().unwrap_or("").to_string();
+    if path.is_empty() {
+        return fail("Telegram fayl yo'lini bermadi", 502);
+    }
+    let fr = Fetch::Request(Request::new(&format!("https://api.telegram.org/file/bot{token}/{path}"), Method::Get)?).send().await?;
+    if fr.status_code() != 200 {
+        return fail(&format!("Telegram yuklash {}", fr.status_code()), 502);
+    }
+    let len = fr.headers().get("Content-Length").ok().flatten().and_then(|v| v.parse::<i64>().ok());
+    if let (Some(e), Some(l)) = (expect, len) {
+        if e != l {
+            return fail("bo'lak hajmi mos emas", 502);
+        }
+    }
+    let ResponseBody::Stream(rs) = fr.body() else { return fail("Telegram oqimi yo'q", 502) };
+    let mut resp = Response::from_body(ResponseBody::Stream(rs.clone()))?;
+    let hd = resp.headers_mut();
+    hd.set("Content-Type", "application/octet-stream")?;
+    hd.set("Cache-Control", "private, max-age=31536000, immutable")?;
+    if let Some(l) = len {
+        hd.set("Content-Length", &l.to_string())?;
+    }
+    cors(resp)
+}
+
+/// `PUT /api/up/cover?name=` (tana = shifrlangan JPEG, <= 256 KB): muqova Telegram Storage kanaliga saqlanadi (`complete` dan OLDIN).
+async fn up_cover(mut req: Request, env: &Env, url: &Url) -> Result<Response> {
+    let (uid, _) = user_or_401!(req, env);
+    let name = qp(url, "name");
+    if !upload::name_ok(&name, &uid) {
+        return fail("so'rov noto'g'ri", 400);
+    }
+    let bytes = req.bytes().await?;
+    if bytes.is_empty() || bytes.len() > upload::COVER_MAX {
+        return fail("muqova hajmi 1 B..256 KB bo'lsin", 422);
+    }
+    let chk: Stmts = vec![("SELECT 1 FROM am_files WHERE name = ? AND owner = ? AND state = 'cup'".into(), vec![hrana::arg_text(&name), hrana::arg_text(&uid)])];
+    match dbs(env, &chk).await.and_then(|r| rows(&r, 0)) {
+        Ok(r) if !r.is_empty() => {}
+        Ok(_) => return fail("yuklash topilmadi yoki yopilgan", 409),
+        Err(e) => return fail(&e, 502),
+    }
+    let (fid, mid) = match tg_send_document(env, &upload::cover_doc_name(&name), &bytes).await {
+        Ok(v) => v,
+        Err(e) => return fail(&e, 502),
+    };
+    let upd: Stmts = vec![(
+        "UPDATE am_files SET cover_id = ?, cover_msg = ? WHERE name = ? AND owner = ? AND state = 'cup' RETURNING name".into(),
+        vec![hrana::arg_text(&fid), hrana::arg_text(&mid.to_string()), hrana::arg_text(&name), hrana::arg_text(&uid)],
+    )];
+    match db(env, &upd).await.and_then(|r| rows(&r, 0)) {
+        Ok(r) if !r.is_empty() => reply(&json!({"ok": true}), 200),
+        Ok(_) => {
+            tg_delete(env, mid).await;
+            fail("yuklash yopilgan", 409)
+        }
+        Err(e) => fail(&e, 502),
+    }
+}
+
+/// `GET /api/thumb?name=` va `GET /api/chunk?name=&i=` (Bearer): tayyor video muqovasi / shifrlangan bo'lagi. Kalit ilovada (lentada), worker shifrni ochmaydi.
+async fn media_get(req: &Request, env: &Env, url: &Url, chunk: bool) -> Result<Response> {
+    let _user = user_or_401!(req, env);
+    let name = qp(url, "name");
+    if name.is_empty() || name.len() > 40 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return fail("so'rov noto'g'ri", 400);
+    }
+    let st: Stmts = vec![("SELECT size, chunks, chunk_ids, cover_id FROM am_files WHERE name = ? AND state = 'ready'".into(), vec![hrana::arg_text(&name)])];
+    let row = match db(env, &st).await.and_then(|r| rows(&r, 0)) {
+        Ok(r) => match r.into_iter().next() {
+            Some(x) => x,
+            None => return fail("topilmadi", 404),
+        },
+        Err(e) if missing_table(&e) => return fail("topilmadi", 404),
+        Err(e) => return fail(&e, 502),
+    };
+    if !chunk {
+        let cid = row[3].as_str().unwrap_or("");
+        return if cid.is_empty() { fail("muqova yo'q", 404) } else { tg_file(env, cid, None).await };
+    }
+    let i: i64 = qp(url, "i").parse().unwrap_or(-1);
+    let (size, total) = (row[0].as_i64().unwrap_or(0), row[1].as_i64().unwrap_or(0));
+    let ids = upload::ids(row[2].as_str().unwrap_or(""));
+    if i < 0 || i >= total || ids.len() as i64 != total {
+        return fail("bo'lak raqami noto'g'ri", 400);
+    }
+    tg_file(env, ids[i as usize], Some(upload::chunk_len(size, i))).await
+}
+
+/// `POST /api/view {id}`: ko'rishlar soni +1 (pleyer boshlanganda).
+async fn view(mut req: Request, env: &Env) -> Result<Response> {
+    let _user = user_or_401!(req, env);
+    let body: Value = req.json().await.unwrap_or(json!({}));
+    let id = body["id"].as_str().unwrap_or("");
+    if id.is_empty() || id.len() > 40 {
+        return fail("so'rov noto'g'ri", 400);
+    }
+    let st: Stmts = vec![("UPDATE am_videos SET views = views + 1 WHERE id = ?".into(), vec![hrana::arg_text(id)])];
+    match db(env, &st).await.and_then(|r| rows(&r, 0)) {
+        Ok(_) => reply(&json!({"ok": true}), 200),
+        Err(e) if missing_table(&e) => reply(&json!({"ok": true}), 200),
+        Err(e) => fail(&e, 502),
+    }
+}
+
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     if req.method() == Method::Options {
@@ -449,13 +572,17 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let url = req.url()?;
     match (req.method(), url.path()) {
         (Method::Get, "/") => reply(&json!({"ok": true, "service": "arumedia-api"}), 200),
-        (Method::Get, "/api/feed") => feed(&env, &url).await,
+        (Method::Get, "/api/feed") => feed(&req, &env, &url).await,
         (Method::Post, "/api/auth/google") => login_google(req, &env).await,
         (Method::Get, "/api/me") => me(req, &env).await,
         (Method::Post, "/api/logout") => logout(req, &env).await,
         (Method::Post, "/api/up/init") => up_init(req, &env).await,
         (Method::Put, "/api/up/chunk") => up_chunk(req, &env, &url).await,
         (Method::Post, "/api/up/complete") => up_complete(req, &env).await,
+        (Method::Put, "/api/up/cover") => up_cover(req, &env, &url).await,
+        (Method::Get, "/api/thumb") => media_get(&req, &env, &url, false).await,
+        (Method::Get, "/api/chunk") => media_get(&req, &env, &url, true).await,
+        (Method::Post, "/api/view") => view(req, &env).await,
         (Method::Post, "/api/video") => add_video(req, &env).await,
         _ => fail("topilmadi", 404),
     }

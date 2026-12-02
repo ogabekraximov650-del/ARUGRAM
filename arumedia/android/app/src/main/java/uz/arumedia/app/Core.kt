@@ -19,6 +19,11 @@ data class Video(
     @SerialName("age_text") val ageText: String = "",
     val hue: Int = 0,
     val kind: Int = 0,
+    /** Yuklangan fayl nomi, hajmi, shifr kaliti (32 hex) va muqova bormi (0/1) — pleyer va muqova shundan foydalanadi. */
+    val media: String = "",
+    val size: Long = 0,
+    val key: String = "",
+    val cover: Int = 0,
 )
 
 @Serializable

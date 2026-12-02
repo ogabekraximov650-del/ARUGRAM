@@ -40,7 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private val CHIPS = listOf("Barchasi", "Anime", "Musiqa", "O'yin", "Kulgi")
 
 @Composable
-fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, onPlay: (Video) -> Unit, modifier: Modifier = Modifier) {
     // Yangi video yuklangach lenta qayta olinadi.
     val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
     val longsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.LONG) }
@@ -94,7 +94,7 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, modifier: Modifier = Mo
                 )
             }
         }
-        longs.firstOrNull()?.let { item { VideoCard(it) } }
+        longs.firstOrNull()?.let { item { VideoCard(it, onClick = { v -> onPlay(v) }) } }
         if (shorts.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -103,21 +103,21 @@ fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, modifier: Modifier = Mo
                         Text("Hammasi  ›", color = Palette.Muted, fontSize = 15.sp)
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(shorts) { ShortCard(it) }
+                        items(shorts) { ShortCard(it, onClick = { v -> onPlay(v) }) }
                     }
                 }
             }
         }
-        items(longs.drop(1)) { VideoCard(it) }
+        items(longs.drop(1)) { VideoCard(it, onClick = { v -> onPlay(v) }) }
     }
 }
 
 /** To'liq kenglikdagi 16:9 karta: ma'lumotlar rasm ichidagi shisha panelda. */
 @Composable
-fun VideoCard(v: Video, modifier: Modifier = Modifier) {
+fun VideoCard(v: Video, onClick: (Video) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(32.dp)
-    Box(modifier.padding(horizontal = 18.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(shape)) {
-        Thumb(v.hue, Modifier.fillMaxSize())
+    Box(modifier.padding(horizontal = 18.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(shape).clickable { onClick(v) }) {
+        VideoThumb(v, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xCC08060E))))
         Pill(v.durationText, Modifier.align(Alignment.TopEnd).padding(16.dp), solid = false)
         Row(
@@ -141,10 +141,10 @@ fun VideoCard(v: Video, modifier: Modifier = Modifier) {
 
 /** Vertikal qisqa video kartasi (gorizontal qatorda). */
 @Composable
-fun ShortCard(v: Video, modifier: Modifier = Modifier) {
+fun ShortCard(v: Video, onClick: (Video) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.width(128.dp).height(210.dp).clip(shape)) {
-        Thumb(v.hue, Modifier.fillMaxSize())
+    Box(modifier.width(128.dp).height(210.dp).clip(shape).clickable { onClick(v) }) {
+        VideoThumb(v, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC08060E))))
         Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.Play, Palette.Text, 14.dp)

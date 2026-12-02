@@ -6,6 +6,10 @@ object Chunks {
     const val SIZE: Long = 18L * 1024 * 1024
     const val MAX_FILE: Long = 2L * 1024 * 1024 * 1024
 
+    /** Muqova shifri hisoblagichi videoniki bilan to'qnashmasligi uchun juda uzoq joydan boshlanadi (bir kalit, bir hisoblagich ikki marta ishlatilmaydi). */
+    const val COVER_OFFSET: Long = 1L shl 40
+    const val COVER_MAX = 256 * 1024
+
     fun count(size: Long, chunk: Long = SIZE): Long = (size + chunk - 1) / chunk
 
     fun length(size: Long, i: Long, chunk: Long = SIZE): Long = minOf(chunk, size - i * chunk)

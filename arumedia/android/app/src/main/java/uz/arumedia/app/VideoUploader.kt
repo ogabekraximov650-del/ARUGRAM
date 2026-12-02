@@ -1,9 +1,11 @@
 package uz.arumedia.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -62,6 +64,31 @@ object UploadManager {
         }
     }.getOrDefault(0)
 
+    /** Videoning birinchi kadridan <= 256 KB JPEG muqova (eng uzun tomoni 640 px) va uni shifrlaydi (hisoblagich videoniki bilan to'qnashmaydi). */
+    private fun makeCover(ctx: Context, uri: Uri, keySpec: SecretKeySpec): ByteArray? = runCatching {
+        val r = MediaMetadataRetriever()
+        val frame = try {
+            r.setDataSource(ctx, uri)
+            r.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.getFrameAtTime(0)
+        } finally {
+            r.release()
+        } ?: return@runCatching null
+        val k = 640f / maxOf(frame.width, frame.height)
+        val bmp = if (k < 1f) Bitmap.createScaledBitmap(frame, (frame.width * k).toInt().coerceAtLeast(1), (frame.height * k).toInt().coerceAtLeast(1), true) else frame
+        var q = 82
+        var jpg: ByteArray
+        do {
+            val o = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, q, o)
+            jpg = o.toByteArray()
+            q -= 12
+        } while (jpg.size > Chunks.COVER_MAX && q > 10)
+        if (jpg.size > Chunks.COVER_MAX) return@runCatching null
+        val c = Cipher.getInstance("AES/CTR/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, keySpec, IvParameterSpec(Chunks.ctrIv(Chunks.COVER_OFFSET)))
+        c.doFinal(jpg)
+    }.getOrNull()
+
     private fun skipFully(s: InputStream, n: Long) {
         var left = n
         while (left > 0) {
@@ -102,6 +129,12 @@ object UploadManager {
 
         val total = Chunks.count(size)
         val keySpec = SecretKeySpec(ByteArray(16) { i -> key.substring(i * 2, i * 2 + 2).toInt(16).toByte() }, "AES")
+        // Muqova (bo'laklardan oldin, faqat yangi yuklashda); xato bo'lsa video muqovasiz yuklanaveradi.
+        if (done == 0L) {
+            makeCover(ctx, uri, keySpec)?.let { cover ->
+                runCatching { Api.call("PUT", "/api/up/cover?name=$name", token, cover, "application/octet-stream", 60_000) }
+            }
+        }
         ctx.contentResolver.openInputStream(uri)?.use { input ->
             skipFully(input, done * Chunks.SIZE)
             while (done < total) {

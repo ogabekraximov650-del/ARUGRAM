@@ -24,11 +24,14 @@ pub const SCHEMA: [&str; 6] = [
     "CREATE TABLE IF NOT EXISTS am_files (
         name TEXT PRIMARY KEY, owner TEXT NOT NULL, size INTEGER NOT NULL, chunks INTEGER NOT NULL,
         vkey TEXT NOT NULL, chunk_ids TEXT NOT NULL DEFAULT '', msg_ids TEXT NOT NULL DEFAULT '',
+        cover_id TEXT NOT NULL DEFAULT '', cover_msg TEXT NOT NULL DEFAULT '',
         state TEXT NOT NULL DEFAULT 'cup', created_at INTEGER NOT NULL DEFAULT 0
     )",
 ];
 
-pub const COLS: &str = "id, title, channel, views, secs, created_at, hue, kind";
+/// UZ: lenta ustunlari (videoga fayl ma'lumoti `am_files` dan qo'shiladi: hajm, kalit, muqova bormi).
+pub const COLS: &str = "v.id, v.title, v.channel, v.views, v.secs, v.created_at, v.hue, v.kind, v.media, \
+    COALESCE(f.size, 0), COALESCE(f.vkey, ''), CASE WHEN COALESCE(f.cover_id, '') <> '' THEN 1 ELSE 0 END";
 
 /// UZ: LIKE belgilarini (`%`, `_`, `\`) oddiy harfga aylantiradi.
 fn like_escape(q: &str) -> String {
@@ -41,15 +44,15 @@ pub fn feed_sql(kind: i64, q: &str, limit: i64, offset: i64) -> (String, Vec<Val
     let limit = limit.clamp(1, 50);
     let offset = offset.clamp(0, 10_000);
     let q = q.trim().to_lowercase();
-    let mut sql = format!("SELECT {COLS} FROM am_videos WHERE kind = ?");
+    let mut sql = format!("SELECT {COLS} FROM am_videos v LEFT JOIN am_files f ON f.name = v.media AND f.state = 'ready' WHERE v.kind = ?");
     let mut args = vec![arg_int(kind)];
     if !q.is_empty() {
         let pat = format!("%{}%", like_escape(&q));
-        sql.push_str(" AND (lower(title) LIKE ? ESCAPE '\\' OR lower(channel) LIKE ? ESCAPE '\\')");
+        sql.push_str(" AND (lower(v.title) LIKE ? ESCAPE '\\' OR lower(v.channel) LIKE ? ESCAPE '\\')");
         args.push(arg_text(&pat));
         args.push(arg_text(&pat));
     }
-    sql.push_str(" ORDER BY created_at DESC LIMIT ? OFFSET ?");
+    sql.push_str(" ORDER BY v.created_at DESC LIMIT ? OFFSET ?");
     args.push(arg_int(limit));
     args.push(arg_int(offset));
     (sql, args)
@@ -58,7 +61,8 @@ pub fn feed_sql(kind: i64, q: &str, limit: i64, offset: i64) -> (String, Vec<Val
 /// UZ: bazadagi qator -> ilovaga JSON (xom raqamlar: ko'rishlar, soniyalar, yaratilgan vaqt ms; matnlashtirishni ilova qiladi).
 pub fn video_json(row: &[Value]) -> Value {
     let g = |i: usize| row.get(i).cloned().unwrap_or(Value::Null);
-    json!({"id": g(0), "title": g(1), "channel": g(2), "views": g(3), "secs": g(4), "created_at": g(5), "hue": g(6), "kind": g(7)})
+    json!({"id": g(0), "title": g(1), "channel": g(2), "views": g(3), "secs": g(4), "created_at": g(5), "hue": g(6), "kind": g(7),
+           "media": g(8), "size": g(9), "key": g(10), "cover": g(11)})
 }
 
 /// UZ: yangi video: `INSERT` va argumentlar yoki xato matni.
@@ -103,7 +107,7 @@ mod tests {
     #[test]
     fn lenta_sorovi_chegaralanadi() {
         let (sql, args) = feed_sql(7, "", 999, -5);
-        assert!(sql.contains("kind = ?") && !sql.contains("LIKE"));
+        assert!(sql.contains("v.kind = ?") && !sql.contains("LIKE"));
         assert_eq!(args[0]["value"], "0");
         assert_eq!(args[1]["value"], "50");
         assert_eq!(args[2]["value"], "0");
@@ -133,9 +137,11 @@ mod tests {
 
     #[test]
     fn qator_jsonga() {
-        let row = vec![json!("v1"), json!("T"), json!("K"), json!(5), json!(60), json!(99), json!(10), json!(0)];
+        let row = vec![json!("v1"), json!("T"), json!("K"), json!(5), json!(60), json!(99), json!(10), json!(0), json!("m"), json!(1000), json!("k"), json!(1)];
         let j = video_json(&row);
         assert_eq!(j["views"], 5);
         assert_eq!(j["kind"], 0);
+        assert_eq!(j["size"], 1000);
+        assert_eq!(j["cover"], 1);
     }
 }

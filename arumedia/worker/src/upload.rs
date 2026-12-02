@@ -7,6 +7,8 @@ use crate::auth::sha256_hex;
 
 /// UZ: bo'lak o'lchami: 18 MiB = 16 ga karrali, shu sabab shifrni faylning istalgan joyidan ochish mumkin.
 pub const CHUNK: i64 = 18 * 1024 * 1024;
+/// UZ: muqova (JPEG) eng ko'pi 256 KB. Shifrlash hisoblagichi videoniki bilan TO'QNASHMASLIGI uchun juda uzoq joydan boshlanadi (`COVER_OFFSET`).
+pub const COVER_MAX: usize = 256 * 1024;
 /// UZ: eng katta fayl: 2 GiB.
 pub const MAX_SIZE: i64 = 2 * 1024 * 1024 * 1024;
 
@@ -41,6 +43,11 @@ pub fn name_ok(name: &str, uid: &str) -> bool {
 /// UZ: Telegram'dagi hujjat nomi.
 pub fn doc_name(name: &str, i: i64) -> String {
     format!("{name}_{:03}.bin", i + 1)
+}
+
+/// UZ: muqovaning Telegram'dagi hujjat nomi.
+pub fn cover_doc_name(name: &str) -> String {
+    format!("{name}_cover.bin")
 }
 
 /// UZ: muqova rangi (0..359) fayl nomidan.

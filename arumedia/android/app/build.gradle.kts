@@ -66,6 +66,9 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
 
+    // Pleyer (ExoPlayer): o'z DataSource'imiz shifrlangan bo'laklarni o'qib, shifrini ochib beradi.
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
     // Google bilan kirish (Credential Manager + Google ID); Telegram hozircha ulanmaydi.
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")

@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,16 +34,21 @@ class MainActivity : ComponentActivity() {
         )
         val ok = Core.load()
         Auth.init(applicationContext)
+        ChunkStore.init(applicationContext)
+        ThumbLoader.init(applicationContext)
         lifecycleScope.launch { Auth.refresh() }
         setContent {
             val user by Auth.user.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableIntStateOf(0) }
             var uploading by rememberSaveable { mutableStateOf(false) }
+            var playing by remember { mutableStateOf<Video?>(null) }
             // Suzuvchi panel balandligi + pastki xavfsiz joy: ro'yxatlar panel ostida qolmasin.
             val navSpace = 92.dp + 34.dp
             val u = user
             if (u == null) {
                 LoginScreen()
+            } else if (playing != null) {
+                PlayerScreen(playing!!, onClose = { playing = null })
             } else if (uploading) {
                 UploadScreen(onClose = { uploading = false })
             } else Box(Modifier.fillMaxSize()) {
@@ -52,7 +58,7 @@ class MainActivity : ComponentActivity() {
                         Text("Yadro yuklanmadi: ${Core.loadError ?: ""}", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(24.dp))
                     }
                 } else when (tab) {
-                    0 -> HomeScreen(navSpace)
+                    0 -> HomeScreen(navSpace, onPlay = { playing = it })
                     1 -> ReelsScreen(navSpace)
                     else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() })
                 }

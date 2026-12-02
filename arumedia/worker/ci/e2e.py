@@ -13,9 +13,9 @@ def call(method, url, headers=None, data=None, timeout=60):
     req = urllib.request.Request(url, data=data, method=method, headers=h)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read(); return r.status, (json.loads(body) if body[:1] in (b"{", b"[") else body)
+            body = r.read(); js = "json" in (r.headers.get("Content-Type") or ""); return r.status, (json.loads(body) if js else body)
     except urllib.error.HTTPError as e:
-        body = e.read(); return e.code, (json.loads(body) if body[:1] in (b"{", b"[") else body)
+        body = e.read(); js = "json" in (e.headers.get("Content-Type") or ""); return e.code, (json.loads(body) if js else body)
 
 
 def sql(stmts):
@@ -42,8 +42,8 @@ st, r = call("GET", f"{W}/api/me"); check(st == 401, "/api/me tokensiz 401")
 st, r = call("POST", f"{W}/api/auth/google", None, {"id_token": "yaroqsiz"}); check(st == 401, "google tokeni yaroqsiz 401")
 st, r = call("POST", f"{W}/api/video", None, {"title": "x", "channel": "y"}); check(st == 401, "video qo'shish adminsiz 401")
 
-# 2) lenta ishlaydi (bo'sh bo'lishi mumkin — namunaviy ma'lumot YO'Q)
-st, r = call("GET", f"{W}/api/feed?kind=0"); check(st == 200 and isinstance(r["items"], list), "lenta javob beradi")
+st, r = call("GET", f"{W}/api/feed?kind=0"); check(st == 401, "lenta tokensiz 401")
+st, r = call("GET", f"{W}/api/chunk?name=x&i=0"); check(st == 401, "bo'lak tokensiz 401")
 
 # 3) sinov foydalanuvchisi va sessiya (Google o'rniga bazaga to'g'ridan-to'g'ri)
 uid = "ue2e" + secrets.token_hex(6)  # 16 belgi
@@ -55,28 +55,50 @@ sql([{"sql": "insert into am_users (id, google_sub, email, name, picture, create
 H = {"Authorization": f"Bearer {token}"}
 st, r = call("GET", f"{W}/api/me", H); check(st == 200 and r["user"]["id"] == uid, "/api/me sessiya bilan")
 
+st, r = call("GET", f"{W}/api/feed?kind=0", H); check(st == 200 and r["items"] == [], "lenta bo'sh (namunaviy ma'lumot yo'q)")
+
 name = None
 try:
-    # 4) yuklash: 1000 bayt = 1 bo'lak
-    st, r = call("POST", f"{W}/api/up/init", H, {"size": 1000, "key": secrets.token_hex(16)})
+    # 4) yuklash: 1000 bayt = 1 bo'lak + muqova
+    key = secrets.token_hex(16)
+    st, r = call("POST", f"{W}/api/up/init", H, {"size": 1000, "key": key})
     check(st == 200 and r["chunk"] == 18 * 1024 * 1024 and r["done"] == 0, f"up/init ({st} {r})")
     name = r["name"]
-    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=1", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(1000))
+    OCT = {**H, "Content-Type": "application/octet-stream"}
+    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=1", OCT, secrets.token_bytes(1000))
     check(st == 400, f"mavjud bo'lmagan bo'lak raqami 400 ({st})")
-    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(999))
+    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", OCT, secrets.token_bytes(999))
     check(st == 422, f"noto'g'ri hajm 422 ({st})")
-    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", {**H, "Content-Type": "application/octet-stream"}, secrets.token_bytes(1000), 120)
+    chunk = secrets.token_bytes(1000)
+    st, r = call("PUT", f"{W}/api/up/chunk?name={name}&i=0", OCT, chunk, 120)
     check(st == 200 and r["done"] == 1, f"up/chunk Telegram'ga ({st} {r})")
+    cover = secrets.token_bytes(300)
+    st, r = call("PUT", f"{W}/api/up/cover?name={name}", OCT, secrets.token_bytes(262145))
+    check(st == 422, f"katta muqova 422 ({st})")
+    st, r = call("PUT", f"{W}/api/up/cover?name={name}", OCT, cover, 120)
+    check(st == 200 and r.get("ok"), f"up/cover ({st} {r})")
     st, r = call("POST", f"{W}/api/up/complete", H, {"name": name, "title": "E2E sinov video", "kind": 0, "secs": 5})
     check(st == 200 and r.get("ok"), f"up/complete ({st} {r})")
-    st, r = call("GET", f"{W}/api/feed?kind=0&q=e2e%20sinov")
-    check(st == 200 and any(v["id"] == name for v in r["items"]), "yuklangan video lentada")
+
+    # 5) ko'rish: lenta, muqova, bo'lak (Telegram'dan oqim), ko'rishlar soni
+    st, r = call("GET", f"{W}/api/feed?kind=0&q=e2e%20sinov", H)
+    item = next((v for v in (r.get("items", []) if st == 200 else []) if v["id"] == name), None)
+    check(item is not None, "yuklangan video lentada")
+    check(item["size"] == 1000 and item["key"] == key and item["cover"] == 1 and item["media"] == name, f"lenta maydonlari (hajm, kalit, muqova) {item}")
+    st, r = call("GET", f"{W}/api/thumb?name={name}", H, None, 120)
+    check(st == 200 and r == cover, f"muqova Telegram'dan aynan qaytdi ({st})")
+    st, r = call("GET", f"{W}/api/chunk?name={name}&i=0", H, None, 120)
+    check(st == 200 and r == chunk, f"bo'lak Telegram'dan aynan qaytdi ({st})")
+    st, r = call("GET", f"{W}/api/chunk?name={name}&i=5", H); check(st == 400, f"mavjud bo'lmagan bo'lak 400 ({st})")
+    st, r = call("POST", f"{W}/api/view", H, {"id": name}); check(st == 200, "view +1")
+    st, r = call("GET", f"{W}/api/feed?kind=0&q=e2e%20sinov", H)
+    check(st == 200 and next(v for v in r["items"] if v["id"] == name)["views"] == 1, "ko'rishlar soni 1")
 finally:
     # 5) tozalash: Telegram xabarlari, video, fayl, sessiya, foydalanuvchi
     try:
         mids = []
         if name:
-            res = sql([{"sql": "select msg_ids from am_files where name = ?", "args": [t(name)]}])
+            res = sql([{"sql": "select msg_ids || ',' || cover_msg from am_files where name = ?", "args": [t(name)]}])
             rows = res[0]["result"]["rows"]
             mids = [x for x in (rows[0][0]["value"].split(",") if rows else []) if x]
         for m in mids:

@@ -53,7 +53,7 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
 
     Box(modifier.fillMaxSize()) {
         VerticalPager(pager, Modifier.fillMaxSize()) { page ->
-            ReelPage(reels[page], page, reels.size, bottomInset)
+            ReelPage(reels[page], page, reels.size, bottomInset, active = pager.settledPage == page)
         }
         // Tepada: "Siz uchun | Kuzatilgan" shisha almashtirgich
         Row(
@@ -84,9 +84,10 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp) {
+private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: Boolean) {
     Box(Modifier.fillMaxSize()) {
-        Thumb(v.hue, Modifier.fillMaxSize())
+        VideoThumb(v, Modifier.fillMaxSize())
+        if (active && v.key.length == 32 && v.media.isNotEmpty()) VideoSurface(v, controller = false, repeat = true, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xEB08060E))))
 
         // O'ng tomonda amallar

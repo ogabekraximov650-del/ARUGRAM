@@ -8,3 +8,5 @@
 -keep,includedescriptorclasses class uz.arumedia.app.**$$serializer { *; }
 -keepclassmembers class uz.arumedia.app.** { *** Companion; }
 -keepclasseswithmembers class uz.arumedia.app.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class androidx.media3.** { *; }
+-dontwarn androidx.media3.**

@@ -25,5 +25,5 @@ Telefonning o'zi faylni 18 MiB bo'laklarga bo'ladi, har bo'lakni bitta kalit bil
 
 ## Holat (v0.1)
 - Ekranlar tayyor, ma'lumot — Rust ichidagi namunaviy katalog (server hali yo'q). Muqovalar rang-gradient (rasm manbai ulanganda almashadi).
-- Test (namunaviy) ma'lumotlar YO'Q: lenta serverdan olinadi (`Feed.kt`), bo'sh bo'lsa "Hozircha video yo'q" ko'rinadi. Yuklangan video lentada kartochka bo'lib chiqadi, lekin uni ijro etish (Telegram -> kesh -> shifrni ochish) keyingi bosqich.
+- Test (namunaviy) ma'lumotlar YO'Q: lenta serverdan olinadi (`Feed.kt`), bo'sh bo'lsa "Hozircha video yo'q" ko'rinadi. Yuklangan video muqovasi bilan lentada chiqadi va ijro etiladi (ExoPlayer + o'z shifr ochuvchi manbamiz).
 - Pleyer, izoh/yoqtirish, obuna — keyingi bosqichlar.
