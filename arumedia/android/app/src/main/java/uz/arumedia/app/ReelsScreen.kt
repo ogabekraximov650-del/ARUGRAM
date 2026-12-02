@@ -99,36 +99,40 @@ private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: B
 
         // O'ng tomonda amallar
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomInset + 120.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = bottomInset + 30.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Action(Glyph.Heart, v.viewsText)
             Action(Glyph.Chat, "1,2 ming")
             Action(Glyph.Send, "9 ming")
             Action(Glyph.Bookmark, "")
-            GlyphIcon(Glyph.Dots, Color.White, 20.dp)
+            GlyphIcon(Glyph.Dots, Color.White, 26.dp)
         }
 
-        // Pastda: kanal, "Kuzatish", tavsif, teglar, jarayon chizig'i
+        // Jarayon chizig'i: butun kenglikda, pastki panelning aynan tepasida
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottomInset).height(3.dp).background(Color.White.copy(alpha = 0.28f))) {
+            Box(Modifier.fillMaxWidth((page + 1f) / total).height(3.dp).background(Color.White))
+        }
+
+        // Pastda: kanal nomi + "Kuzatish", ko'rishlar, tavsif, teglar (chiziq tepasida)
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 64.dp, bottom = bottomInset + 10.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 76.dp, bottom = bottomInset + 11.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(v.channel, v.hue, 30.dp)
-                Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                    Text(v.channel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = SHADOW)
+                Column(Modifier.padding(start = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(v.channel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = SHADOW)
+                        Pill("Kuzatish", solid = true, fontSize = 11)
+                    }
                     Text("${v.viewsText} ko'rish", color = Color(0xFFE6E6EE), fontSize = 10.sp, style = SHADOW)
                 }
-                Pill("Kuzatish", solid = true, fontSize = 11)
             }
             Text(v.title, color = Color.White, fontSize = 13.sp, maxLines = 2, style = SHADOW)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TAG_SETS[page % TAG_SETS.size].forEach { Pill(it, fontSize = 10) }
-            }
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.28f), RoundedCornerShape(1.dp))) {
-                Box(Modifier.fillMaxWidth((page + 1f) / total).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
             }
         }
     }
@@ -137,7 +141,7 @@ private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: B
 @Composable
 private fun Action(glyph: Glyph, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        GlyphIcon(glyph, Color.White, 24.dp, filled = glyph == Glyph.Heart)
-        if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 10.sp, style = SHADOW, modifier = Modifier.padding(top = 2.dp))
+        GlyphIcon(glyph, Color.White, 30.dp, filled = glyph == Glyph.Heart)
+        if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 12.sp, style = SHADOW, modifier = Modifier.padding(top = 2.dp))
     }
 }

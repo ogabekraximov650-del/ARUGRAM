@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // MIUI/Android "majburiy tungi rejim" ilova ranglarini o'zgartirib yozuvlarni yo'qotmasin.
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -42,6 +44,8 @@ class MainActivity : ComponentActivity() {
             var playing by remember { mutableStateOf<Video?>(null) }
             // Suzuvchi panel balandligi + pastki xavfsiz joy: ro'yxatlar panel ostida qolmasin.
             val navSpace = 64.dp + 22.dp
+            // Reels: oq chiziq panelning aynan tepasida (panel 64 dp + pastki 2 dp + 3 dp oraliq).
+            val reelsLineOffset = 69.dp
             val u = user
             if (!ok) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -57,13 +61,13 @@ class MainActivity : ComponentActivity() {
                 AuroraBackground()
                 when (tab) {
                     0 -> HomeScreen(navSpace, onPlay = { playing = it })
-                    1 -> ReelsScreen(navSpace)
+                    1 -> ReelsScreen(reelsLineOffset)
                     else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() }, onPlay = { playing = it })
                 }
                 FloatingNavBar(
                     selected = tab,
                     onSelect = { tab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 2.dp),
                 )
             }
         }

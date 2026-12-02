@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ARUmedia" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/am_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- UZ: majburiy tungi rejim o'chiq (MIUI yozuvlarni xiralashtirmasin). EN: opt out of forced dark. -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>
