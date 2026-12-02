@@ -50,6 +50,12 @@ private val json = Json { ignoreUnknownKeys = true }
 /** Yadro javobi (`{"items":[...]}`) ni ro'yxatga aylantiradi. Xato (`{"error":..}`) yoki buzuq matn — `null`. */
 fun parseFeed(text: String): List<Video>? = runCatching { json.decodeFromString<FeedDto>(text) }.getOrNull()?.takeIf { it.error == null }?.items
 
+/** Yadroning kirish javobi: `null` — kirildi; aks holda xato matni (tushunarsiz javob — "Server javobi tushunarsiz"). */
+fun loginError(text: String): String? {
+    val dto = runCatching { json.decodeFromString<SessionDto>(text) }.getOrNull() ?: return "Server javobi tushunarsiz"
+    return if (dto.user != null) null else dto.error ?: "Kirib bo'lmadi"
+}
+
 /** Rust yadrosi (`rust/src/lib.rs`) C funksiyalari; imzolar AYNAN bir xil. */
 @Suppress("FunctionName")
 interface CoreLib : Library {
@@ -131,8 +137,7 @@ object Core {
     /** Google ID token bilan kirish: `null` — kirildi, aks holda xato matni. */
     fun loginGoogle(idToken: String): String? {
         val l = lib ?: return "Yadro yuklanmadi"
-        val r = take(l.arumedia_login_google(idToken))
-        return runCatching { json.decodeFromString<SessionDto>(r) }.getOrNull()?.let { if (it.user != null) null else it.error ?: "Kirib bo'lmadi" } ?: "Server javobi tushunarsiz"
+        return loginError(take(l.arumedia_login_google(idToken)))
     }
 
     fun logout() {

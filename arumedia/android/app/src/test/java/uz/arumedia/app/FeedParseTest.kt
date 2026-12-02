@@ -24,4 +24,14 @@ class FeedParseTest {
         assertNull(parseFeed("""{"error":"x","code":401}"""))
         assertTrue(parseFeed("""{"items":[]}""")?.isEmpty() == true)
     }
+
+    @Test
+    fun kirishJavobi() {
+        // muvaffaqiyat — xato yo'q (null); oldin shu holat "Server javobi tushunarsiz" deb chiqib qolgan edi
+        assertNull(loginError("""{"ok":true,"user":{"id":"u1","name":"Ali","email":"a@b.c","picture":""}}"""))
+        assertEquals("Token noto'g'ri", loginError("""{"error":"Token noto'g'ri"}"""))
+        assertEquals("Kirib bo'lmadi", loginError("""{"user":null}"""))
+        assertEquals("Server javobi tushunarsiz", loginError(""))
+        assertEquals("Server javobi tushunarsiz", loginError("{xato"))
+    }
 }
