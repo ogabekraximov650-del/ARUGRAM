@@ -55,7 +55,9 @@ sql([{"sql": "insert into am_users (id, google_sub, email, name, picture, create
 H = {"Authorization": f"Bearer {token}"}
 st, r = call("GET", f"{W}/api/me", H); check(st == 200 and r["user"]["id"] == uid, "/api/me sessiya bilan")
 
-st, r = call("GET", f"{W}/api/feed?kind=0", H); check(st == 200 and r["items"] == [], "lenta bo'sh (namunaviy ma'lumot yo'q)")
+st, r = call("GET", f"{W}/api/feed?kind=0", H)
+check(st == 200 and isinstance(r["items"], list) and not any(v["id"] in ("v1", "s1") for v in r["items"]), "lenta javob beradi, namunaviy ma'lumot yo'q")
+st, r = call("GET", f"{W}/api/my", H); check(st == 200 and r["items"] == [], "yangi foydalanuvchining videolari yo'q")
 
 name = None
 try:
@@ -90,6 +92,8 @@ try:
     st, r = call("GET", f"{W}/api/chunk?name={name}&i=0", H, None, 120)
     check(st == 200 and r == chunk, f"bo'lak Telegram'dan aynan qaytdi ({st})")
     st, r = call("GET", f"{W}/api/chunk?name={name}&i=5", H); check(st == 400, f"mavjud bo'lmagan bo'lak 400 ({st})")
+    st, r = call("GET", f"{W}/api/my", H)
+    check(st == 200 and [v["id"] for v in r["items"]] == [name], "/api/my: faqat o'zining videosi")
     st, r = call("POST", f"{W}/api/view", H, {"id": name}); check(st == 200, "view +1")
     st, r = call("GET", f"{W}/api/feed?kind=0&q=e2e%20sinov", H)
     check(st == 200 and next(v for v in r["items"] if v["id"] == name)["views"] == 1, "ko'rishlar soni 1")

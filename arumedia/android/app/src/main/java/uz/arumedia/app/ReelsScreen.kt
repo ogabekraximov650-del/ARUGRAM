@@ -87,7 +87,11 @@ fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
 private fun ReelPage(v: Video, page: Int, total: Int, bottomInset: Dp, active: Boolean) {
     Box(Modifier.fillMaxSize()) {
         VideoThumb(v, Modifier.fillMaxSize())
-        if (active && v.key.length == 32 && v.media.isNotEmpty()) VideoSurface(v, controller = false, repeat = true, Modifier.fillMaxSize())
+        if (active && v.key.length == 32 && v.media.isNotEmpty()) {
+            // Qora fon: video o'z nisbatida, bo'sh joy qora.
+            Box(Modifier.fillMaxSize().background(Color.Black))
+            VideoSurface(v, controller = false, repeat = true, Modifier.fillMaxSize())
+        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xEB08060E))))
 
         // O'ng tomonda amallar

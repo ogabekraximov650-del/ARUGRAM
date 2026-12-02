@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,10 +39,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Profil: chapda avatar, o'ngda ism va statistika; pleylistlar, belgili tablar va 3 ustunli plitkalar. */
 @Composable
-fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
+fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: () -> Unit, onPlay: (Video) -> Unit, modifier: Modifier = Modifier) {
+    // Yangi video yuklangach ro'yxat qayta olinadi.
+    val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
+    val mineState by produceState<List<Video>?>(null, upDone) { value = Feed.mine() }
+    val mine = mineState.orEmpty()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -70,7 +77,7 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
                     Column(Modifier.padding(start = 22.dp)) {
                         Text(user.name.ifEmpty { "ARUmedia" }, color = Palette.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Stat("0", "video"); Stat("0", "obunachi"); Stat("0", "obuna")
+                            Stat(mine.size.toString(), "video"); Stat("0", "obunachi"); Stat("0", "obuna")
                         }
                     }
                 }
@@ -99,13 +106,26 @@ fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: (
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                "Hali video yo'q.\n+ tugmasi bilan birinchi videoni yuklang.",
-                color = Palette.Muted, fontSize = 16.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+        if (mine.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    if (mineState == null) "Yuklanmoqda..." else "Hali video yo'q.\n+ tugmasi bilan birinchi videoni yuklang.",
+                    color = Palette.Muted, fontSize = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        } else {
+            items(mine, key = { it.id }) { v ->
+                Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(18.dp)).clickable { onPlay(v) }) {
+                    VideoThumb(v, Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xB008060E))))
+                    Row(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlyphIcon(Glyph.Play, Palette.Text, 12.dp)
+                        Text(" ${v.viewsText}", color = Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

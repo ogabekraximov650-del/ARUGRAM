@@ -58,6 +58,14 @@ pub fn feed_sql(kind: i64, q: &str, limit: i64, offset: i64) -> (String, Vec<Val
     (sql, args)
 }
 
+/// UZ: foydalanuvchining O'Z videolari (egasi `am_files.owner` da), yangisi birinchi.
+pub fn my_sql(uid: &str) -> (String, Vec<Value>) {
+    (
+        format!("SELECT {COLS} FROM am_videos v JOIN am_files f ON f.name = v.media AND f.state = 'ready' WHERE f.owner = ? ORDER BY v.created_at DESC LIMIT 60"),
+        vec![arg_text(uid)],
+    )
+}
+
 /// UZ: bazadagi qator -> ilovaga JSON (xom raqamlar: ko'rishlar, soniyalar, yaratilgan vaqt ms; matnlashtirishni ilova qiladi).
 pub fn video_json(row: &[Value]) -> Value {
     let g = |i: usize| row.get(i).cloned().unwrap_or(Value::Null);
@@ -133,6 +141,13 @@ mod tests {
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "kind": 5}), 1, "").is_err());
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "hue": 400}), 1, "").is_err());
         assert!(insert_sql(&json!({"title": "t", "channel": "k", "id": "a b"}), 1, "").is_err());
+    }
+
+    #[test]
+    fn mening_videolarim_sorovi() {
+        let (sql, args) = my_sql("u1");
+        assert!(sql.contains("f.owner = ?") && sql.contains("LIMIT 60"));
+        assert_eq!(args[0]["value"], "u1");
     }
 
     #[test]

@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 } else when (tab) {
                     0 -> HomeScreen(navSpace, onPlay = { playing = it })
                     1 -> ReelsScreen(navSpace)
-                    else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() })
+                    else -> ProfileScreen(navSpace, u, onUpload = { uploading = true }, onLogout = { Auth.logout() }, onPlay = { playing = it })
                 }
                 FloatingNavBar(
                     selected = tab,

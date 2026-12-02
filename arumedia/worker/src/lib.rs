@@ -4,6 +4,7 @@
 //!
 //! GET  /                          — holat
 //! GET  /api/feed?kind=0|1&q=&limit=&offset=   (Bearer) — video lentasi (fayl hajmi, kalit, muqova bormi)
+//! GET  /api/my (Bearer) — foydalanuvchining o'z videolari
 //! GET  /api/thumb?name=, /api/chunk?name=&i= (Bearer) — muqova / shifrlangan bo'lak (Telegram'dan oqim bilan)
 //! POST /api/view {id} (Bearer) — ko'rishlar soni
 //! POST /api/auth/google {id_token} — Google bilan kirish -> {token, user}
@@ -141,6 +142,16 @@ async fn feed(req: &Request, env: &Env, url: &Url) -> Result<Response> {
             Err(e) if missing_table(&e) => reply(&json!({"items": []}), 200),
             Err(e) => fail(&e, 502),
         },
+        Err(e) => fail(&e, 502),
+    }
+}
+
+async fn my_videos(req: &Request, env: &Env) -> Result<Response> {
+    let (uid, _) = user_or_401!(req, env);
+    let (sql, args) = model::my_sql(&uid);
+    match db(env, &vec![(sql, args)]).await.and_then(|r| rows(&r, 0)) {
+        Ok(r) => reply(&json!({"items": r.iter().map(|x| model::video_json(x)).collect::<Vec<_>>()}), 200),
+        Err(e) if missing_table(&e) => reply(&json!({"items": []}), 200),
         Err(e) => fail(&e, 502),
     }
 }
@@ -573,6 +584,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     match (req.method(), url.path()) {
         (Method::Get, "/") => reply(&json!({"ok": true, "service": "arumedia-api"}), 200),
         (Method::Get, "/api/feed") => feed(&req, &env, &url).await,
+        (Method::Get, "/api/my") => my_videos(&req, &env).await,
         (Method::Post, "/api/auth/google") => login_google(req, &env).await,
         (Method::Get, "/api/me") => me(req, &env).await,
         (Method::Post, "/api/logout") => logout(req, &env).await,

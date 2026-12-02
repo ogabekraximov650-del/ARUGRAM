@@ -206,6 +206,18 @@ async fn handle_inner(State(app): State<Arc<App>>, method: Method, uri: Uri, hea
     }
 }
 
+/// UZ: baza hajmi limitga (`DB_LIMIT_MB`) yetdimi.
+pub(crate) fn limit_reached(live_bytes: u64, limit_mb: u64) -> bool { limit_mb > 0 && live_bytes >= limit_mb * 1024 * 1024 }
+
+/// UZ: limitga bir marta yetilgach `jr_armed` belgisi qo'yiladi va hech qachon qaytmaydi (baza keyin arxivlanib kichraysa ham Telegram'ga yuklash to'xtamaydi).
+async fn armed(st: &Shared, dir: &std::path::Path) -> bool {
+    let marker = dir.join("jr_armed");
+    if marker.exists() { return true; }
+    let s = st.lock().await;
+    if limit_reached(s.live_bytes().await, s.cfg.limit_mb) { let _ = std::fs::write(&marker, b"1"); log("baza limitga yetdi: Telegram'ga yuklash yoqildi"); return true; }
+    false
+}
+
 #[tokio::main]
 async fn main() {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
@@ -253,10 +265,15 @@ async fn main() {
         tokio::spawn(async move { loop { tokio::time::sleep(std::time::Duration::from_secs(300)).await; match a.run(false, false, 5).await { Ok(r) if r["active"] == json!(true) => log(&format!("doira: {}", r.to_string().chars().take(300).collect::<String>())), Err(e) => log(&format!("doira xato: {}", e)), _ => {} } } });
     }
 
+    // UZ: `JR_TG_AFTER_LIMIT=1` — baza `DB_LIMIT_MB` ga yetmaguncha Telegram'ga HECH NARSA yuklanmaydi (zaxira ham, snapshot ham). Yetgach (bir marta, `jr_armed`
+    //     belgisi bilan qotadi) eng eski 1 MiB jurnal bo'laklaridan boshlab yuklanadi. Belgilanmasa — avvalgidek (doimiy zaxira).
+    // EN: with `JR_TG_AFTER_LIMIT=1` nothing is sent to Telegram until the DB reaches `DB_LIMIT_MB`; then (latched via `jr_armed`) the oldest 1 MiB journal chunks go first.
+    let after_limit = env("JR_TG_AFTER_LIMIT").as_deref() == Some("1");
+    let dir = cfg.dir.clone();
     if let (Some(tg), Some(key)) = (tg, key) {
-        let (st2, tg2) = (st.clone(), tg.clone());
-        tokio::spawn(async move { loop { tokio::time::sleep(std::time::Duration::from_secs(15)).await; if let Err(e) = store::replicate(&st2, &tg2, &key, false).await { log(&format!("replicate xato: {}", e)); } } });
-        tokio::spawn(async move { loop { tokio::time::sleep(std::time::Duration::from_secs(300)).await; let need = st.lock().await.need_snapshot(); if need { if let Err(e) = store::snapshot(&st, &tg, &key).await { log(&format!("snapshot xato: {}", e)); } } } });
+        let (st2, tg2, dir2) = (st.clone(), tg.clone(), dir.clone());
+        tokio::spawn(async move { loop { tokio::time::sleep(std::time::Duration::from_secs(15)).await; if after_limit && !armed(&st2, &dir2).await { continue; } if let Err(e) = store::replicate(&st2, &tg2, &key, false).await { log(&format!("replicate xato: {}", e)); } } });
+        tokio::spawn(async move { loop { tokio::time::sleep(std::time::Duration::from_secs(300)).await; if after_limit && !armed(&st, &dir).await { continue; } let need = st.lock().await.need_snapshot(); if need { if let Err(e) = store::snapshot(&st, &tg, &key).await { log(&format!("snapshot xato: {}", e)); } } } });
     }
 
     let port: u16 = env("PORT").and_then(|p| p.parse().ok()).unwrap_or(8090);
@@ -352,5 +369,18 @@ mod compress_tests {
         assert!(compress_body("identity", &b).is_none());
         assert!(compress_body("br;q=0, gzip;q=0", &b).is_none());
         assert_eq!(compress_body("br;q=0, gzip", &b).unwrap().0, "gzip");
+    }
+}
+
+#[cfg(test)]
+mod after_limit_tests {
+    use super::limit_reached;
+
+    #[test]
+    fn limit_chegarasi() {
+        assert!(!limit_reached(0, 500));
+        assert!(!limit_reached(500 * 1024 * 1024 - 1, 500));
+        assert!(limit_reached(500 * 1024 * 1024, 500));
+        assert!(!limit_reached(u64::MAX, 0), "limit 0 — o'chirilgan");
     }
 }

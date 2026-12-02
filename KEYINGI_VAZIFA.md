@@ -7965,3 +7965,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Pleyer (noldan):** ExoPlayer + o'zimizning `ChunkCtrDataSource` (`Media.kt`): `GET /api/chunk?name=&i=` shifrlangan 18 MiB bo'lakni Telegram'dan oqim bilan beradi (worker shifr ochmaydi); ilova bo'lakni diskka saqlaydi (`ChunkStore`, 2 GiB gacha), keyingi bo'lakni oldindan yuklaydi, AES-128-CTR ni istalgan joydan ochadi (seek). Oddiy video — `PlayerScreen` (boshqaruv bilan), Reels — faol sahifada avtomatik ijro (`VideoSurface`). `POST /api/view` ko'rishlar sonini oshiradi.
 - **Kesh:** Cloudflare keshi hali YO'Q (har qurilma bo'lakni worker orqali Telegram'dan bir marta oladi); keyingi bosqich.
 - **Tuzatish:** Ample'dagi `am_files` jadvali cho'ktirilib qayta yaratildi (yangi ustunlar uchun); foydalanuvchining yuklagan videosi (`vid_uc9471…`) jurnaldan (`journal.jsonl`) tiklandi.
+
+## ARUmedia: profilda o'z videolari, Reels'da o'z o'lchami; ample-rs: limitgacha Telegram'ga yuklamaslik (2026-12)
+
+- **Profil:** worker `GET /api/my` (egasi `am_files.owner` bo'yicha), ilova Profilda 3 ustunli to'r va haqiqiy "video" soni; yuklash tugagach ro'yxat yangilanadi; karta bosilsa pleyer.
+- **Reels/pleyer:** `RESIZE_MODE_FIT` — video o'z nisbatida, bo'sh joy qora (avval ZOOM gorizontal videoni vertikal ekranga kattalashtirib sifatni tushirardi).
+- **ample-rs (foydalanuvchi buyrug'i):** `JR_TG_AFTER_LIMIT=1` bo'lsa baza `DB_LIMIT_MB` (500) ga yetmaguncha Telegram'ga HECH NARSA yuklanmaydi (jurnal zaxirasi ham, snapshot ham); yetgach `jr_armed` belgisi qo'yiladi (qaytmaydi) va eng eski 1 MiB jurnal bo'laklaridan boshlab yuklanadi; arxiv (`JR_ARCH_START_PCT=100`) avvalgidek. Belgilanmasa avvalgi xatti-harakat. XAVF: limitgacha zaxira yo'q — server diski yo'qolsa ma'lumot (kalitlar ham) yo'qoladi. Eslatma: arxiv (`archive.rs` SPECS) faqat ARUMEDIATV jadvallari uchun; ARUmedia jadvallari (`am_*`) arxivlanmaydi.

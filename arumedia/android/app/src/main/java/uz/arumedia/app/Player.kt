@@ -102,7 +102,7 @@ fun VideoSurface(v: Video, controller: Boolean, repeat: Boolean, modifier: Modif
                 PlayerView(c).apply {
                     this.player = player
                     useController = controller
-                    resizeMode = if (controller) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // video o'z o'lchamida (kesilmaydi)
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     if (!controller) setOnClickListener { if (player.isPlaying) player.pause() else player.play() }
                 }
