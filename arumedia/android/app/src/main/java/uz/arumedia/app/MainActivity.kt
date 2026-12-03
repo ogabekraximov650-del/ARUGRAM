@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 
 private val Accent = Color(0xFFC2410C)
@@ -126,7 +127,7 @@ private fun HomeGlyph(modifier: Modifier) {
         val m = androidx.compose.ui.graphics.Matrix().apply { scale(k, k) }
         val p = Path().apply { addPath(path); transform(m) }
         val dy = 2.dp.toPx()
-        androidx.compose.ui.graphics.drawscope.translate(0f, dy) { drawPath(p, Color.Black.copy(alpha = 0.40f)) }
+        translate(0f, dy) { drawPath(p, Color.Black.copy(alpha = 0.40f)) }
         drawPath(p, Color.White)
     }
 }
