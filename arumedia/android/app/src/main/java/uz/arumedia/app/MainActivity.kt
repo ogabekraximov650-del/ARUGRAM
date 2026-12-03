@@ -58,12 +58,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Qop qora ekran; pastda ARUMEDIATV'dagidek suzuvchi panel, ichida bitta tugma: "Bosh sahifa". */
+/** Qop qora ekran; pastda suzuvchi panel, ichida bitta bo'rtib turgan (hajmli) tugma: bosh sahifa. */
 @androidx.compose.runtime.Composable
 private fun Root() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val shape = RoundedCornerShape(28.dp)
-        BoxWithConstraints(
+        Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -72,28 +72,52 @@ private fun Root() {
                 .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .background(Surface, shape)
                 .border(1.dp, Border, shape)
-                .padding(horizontal = 6.dp, vertical = 10.dp),
-        ) {
-            val pillShape = RoundedCornerShape(20.dp)
-            // Tugma kengligi: kelajakda 5 tugma sig'adigan joy (panel kengligining 1/5 qismi).
-            Column(
-                Modifier
-                    .width(maxWidth / 5 - 8.dp)
-                    .height(52.dp)
-                    .padding(start = 4.dp)
-                    .shadow(8.dp, pillShape, ambientColor = Accent, spotColor = Accent)
-                    .background(Brush.linearGradient(listOf(Accent, Accent2)), pillShape),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                HomeGlyph(Modifier.size(22.dp).graphicsLayer { scaleX = 1.22f; scaleY = 1.22f })
-                Text("Bosh sahifa", maxLines = 1, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(top = 3.dp))
-            }
-        }
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) { RaisedTile() }
     }
 }
 
-/** To'ldirilgan "uy" belgisi (Material Home, 24x24). */
+/** Ekrandan bo'rtib chiqqan tugma: gradient, yuqorida yaltiroq qatlam, yorug'/qorong'i chekka, tashqi soya, belgi soyasi bilan. */
+@androidx.compose.runtime.Composable
+private fun RaisedTile() {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .size(60.dp)
+            .shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFFE2620F), Color(0xFFB8420A))))
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.35f))),
+                shape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Yuqoridagi yaltiroq qatlam
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 3.dp, vertical = 2.dp)
+                .fillMaxWidth()
+                .height(27.dp)
+                .clip(RoundedCornerShape(15.dp, 15.dp, 12.dp, 12.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.04f)))),
+        )
+        // Pastki qorong'i qirra
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(14.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)))),
+        )
+        HomeGlyph(Modifier.size(34.dp))
+    }
+}
+
+/** To'ldirilgan "uy" belgisi (Material Home, 24x24), tagida yumshoq soya. */
 @androidx.compose.runtime.Composable
 private fun HomeGlyph(modifier: Modifier) {
     val path = androidx.compose.runtime.remember { PathParser().parsePathString("M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z").toPath() }
@@ -101,6 +125,8 @@ private fun HomeGlyph(modifier: Modifier) {
         val k = size.width / 24f
         val m = androidx.compose.ui.graphics.Matrix().apply { scale(k, k) }
         val p = Path().apply { addPath(path); transform(m) }
+        val dy = 2.dp.toPx()
+        androidx.compose.ui.graphics.drawscope.translate(0f, dy) { drawPath(p, Color.Black.copy(alpha = 0.40f)) }
         drawPath(p, Color.White)
     }
 }
