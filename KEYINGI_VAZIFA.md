@@ -8010,3 +8010,10 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Worker:** `worker/src/lib.rs` — `neon_cfg` / `pipeline_post`. GitHub Secret `NEON_URL` (ulanish qatori) berilsa, so'rovlar Neon'ning `https://<host>/sql` (SQL-over-HTTP) orqali `select public.aru_pipeline($1,$2::json)` ga ketadi; kalit — avvalgi `SUPABASE_DBK` (sha256 `aru_auth` da ko'chirildi). `NEON_URL` yo'q bo'lsa — avvalgidek Supabase. `deploy-worker.yml` `NEON_URL` ni sir sifatida qo'yadi.
 - **Qaytarish:** GitHub'dan `NEON_URL` ni o'chirish + `wrangler secret delete NEON_URL`.
 - **Kesish (cutover) tartibi:** `ci/ENCODE_PAUSE` = 1 → ishlayotgan kodlash tugashini kutish → ma'lumotlarni oxirgi marta qayta ko'chirish (jadvallarni tozalab qayta yozish) → `NEON_URL` ni qo'yish → deploy → tekshirish → `ENCODE_PAUSE` = 0.
+
+### Neon'ga kesish bajarildi (2026-12-03)
+
+- Baza Neon'ga o'tdi: `tool/migrate/neon.enc` (ENCODE_TOKEN bilan shifrlangan `{"url"}`) deploy paytida `NEON_URL` sirini qo'yadi. Worker `aru_pipeline` ni Neon SQL-over-HTTP orqali chaqiradi; kalit — avvalgi `SUPABASE_DBK`.
+- Ko'chirish: kodlash `ENCODE_PAUSE=1` bilan to'xtatildi, jadvallar qayta yozildi (xato jurnali `aru_errlog` ko'chirilmadi), identity ketma-ketliklari `setval` qilindi, so'ng `neon.enc` push qilindi va `ENCODE_PAUSE=0`.
+- Supabase `ARUMEDIATV` loyihasi o'chirilmagan (zaxira/qaytarish uchun). Qaytarish: `tool/migrate/neon.enc` ni o'chirib, `wrangler secret delete NEON_URL`.
+- Supabase'dagi `neon-copy` edge funksiyasi bo'sh qobiqqa (410) almashtirilgan; Neon parolini Neon konsolida almashtirish tavsiya etiladi (eski parol ko'chirish funksiyasi kodida bo'lgan, endi yo'q, lekin `neon.enc` yangi parolga yangilanishi kerak).
