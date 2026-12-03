@@ -1,0 +1,97 @@
+name: ARUmedia Android (Kotlin + Compose) — build va testlar
+
+# `arumedia/android/**` o'zgarganda: Kotlin testlari -> imzolangan APK.
+# Yig'ish va testlar FAQAT shu yerda (mahalliy muhitga hech narsa o'rnatilmaydi).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'arumedia/android/**'
+      - '.github/workflows/arumedia-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arumedia-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: secret
+    defaults:
+      run:
+        working-directory: arumedia/android
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK litsenziyalari
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Kotlin birlik testlari
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Imzolangan APK (release)
+        id: apk
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KS_FILE="$RUNNER_TEMP/release.keystore"
+          fi
+          N=${{ github.run_number }}
+          OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          gradle --no-daemon :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$OUT/arumedia-$N.apk"
+          for f in "$OUT"/*.apk; do
+            echo "== $f"; ls -la "$f"
+            "$APKSIGNER" verify --print-certs "$f" | head -3
+          done
+          echo "dir=$OUT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arumedia-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.dir }}
+          retention-days: 30
+
+      # pyrogram 2.0.106 Python 3.14 da ishlamaydi ("no current event loop") — runner'ning standart Python'i 3.14, shuning uchun 3.12.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # APK ni Telegram "Saqlangan xabarlar"ga yuborish (android-native.yml'dagidek). Xato bo'lsa build buzilmaydi.
+      - name: APK ni Telegram "Saqlangan xabarlar"ga yuborish
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          pip install --no-cache-dir -q pyrogram==2.0.106 tgcrypto==1.2.5
+          for APK in "${{ steps.apk.outputs.dir }}"/*.apk; do
+            S="$RUNNER_TEMP/notify_session"
+            K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+              -in tool/encode/session.enc -out "$S.session"
+            head -c 16 "$S.session" | grep -q "SQLite format 3"
+            python tool/notify/send_apk.py "$S" "$APK" "ARUmedia Android build ${{ github.run_number }}: $(basename "$APK")"
+            rm -f "$S.session"
+          done

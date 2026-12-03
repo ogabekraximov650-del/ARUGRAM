@@ -8023,3 +8023,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Nima:** `arumedia/android/` (Kotlin Compose), `arumedia/rust/` (yadro) va `.github/workflows/arumedia-android.yml` o'chirildi (foydalanuvchi talabi: ilova noldan, uning g'oyasi bo'yicha yasaladi). Kod git tarixida saqlanadi (`git log -- arumedia/android`, oxirgi holat commit `563d7827c`).
 - **Qoldi:** `arumedia/worker/` (Worker `arumedia-api`, `arumedia-worker.yml`), Ample bazasi (`am_*` jadvallari), Telegram bot va kanallar, `arumedia/README.md`.
 - **Eslatma:** yuqoridagi "ARUmedia" bo'limlaridagi ilova tafsilotlari tarixiy. Workflow'lar soni bittaga kamaydi.
+
+## ARUmedia: yangi ilova, 0.0.1 (2026-12)
+
+- **Nima:** `arumedia/android/` noldan: qop qora (#000000) ekran, pastda faqat bitta bosh sahifa tugmali panel (foydalanuvchi talabi). Bog'liqliklar minimal (Compose ui/foundation), Rust yo'q, tarmoq yo'q.
+- **CI:** `arumedia-android.yml` qayta yaratildi (Rust qadamlarisiz): testlar -> imzolangan APK -> Telegram "Saqlangan xabarlar".
+- **Fayllar:** `arumedia/android/**`, `.github/workflows/arumedia-android.yml`.

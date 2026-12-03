@@ -1,0 +1,2 @@
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature, Exceptions
+-keep class uz.arumedia.app.** { *; }
