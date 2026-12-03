@@ -24,7 +24,7 @@ object VdApi {
     class Info(val name: String, val size: Long, val key: String, val state: String, val chunks: Int, val stored: Int) {
         val ready: Boolean get() = state == "ready"
         /** Birinchi bo'lak Telegram'ga saqlangan bo'lsa pleyer ochiladi (qolganlari saqlanguncha kutadi). */
-        val playable: Boolean get() = size > 0 && key.length == 32 && (ready || stored > 0)
+        val playable: Boolean get() = size > 0 && (key.length == 32 || key.length == 64) && (ready || stored > 0)
     }
 
     private fun store(ctx: Context) = SecureStore(ctx.applicationContext, "aru_vdinfo")

@@ -235,8 +235,8 @@ struct Tg {
     /// kaliti sessiyada tayyor, qo'shimcha ulanishlar shu kalit bilan
     /// ulanadi (aks holda har biri o'z kalitini yasab, ruxsatsiz qolardi).
     dl_dcs: Mutex<HashSet<i32>>,
-    /// fayl nomi -> AES-128-CTR kaliti (`keys.bin` da shifrlangan).
-    keys: Mutex<HashMap<String, [u8; 16]>>,
+    /// fayl nomi -> AES-CTR kaliti (16 bayt = AES-128, 32 bayt = AES-256) (`keys.bin` da shifrlangan).
+    keys: Mutex<HashMap<String, AesKey>>,
     /// Sessiya Telegram tomonidan bekor qilindi (ilova bot chatini
     /// qayta kirgach tozalashi kerak). `rust_tg_status` da `lost`.
     lost: AtomicBool,
@@ -611,29 +611,67 @@ fn save_routes(t: &Tg) {
 // ═══════════════════════════════════════════════════════════════
 
 type Aes128Ctr = ctr::Ctr128BE<aes::Aes128>;
+type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
 
-/// 32 ta hex belgi -> 16 bayt.
-fn parse_key(hex_key: &str) -> Option<[u8; 16]> {
+/// UZ: yangi fayllar uchun kalit uzunligi (bayt). 16 = AES-128, 32 = AES-256. Hozircha 16: avval hamma o'qish tomoni (ilova, server) 32 ni
+/// tanisin, keyin shu qiymat 32 ga ko'tariladi (eski ilovalar yangi kalitni ocha olmay qolmasligi uchun).
+/// EN: key length for NEW files. Stays 16 until every reader (apps, server) understands 32; then raise to 32.
+const NEW_KEY_LEN: usize = 16;
+
+/// UZ: AES kaliti: 16 bayt (AES-128) yoki 32 bayt (AES-256). `Copy`, shuning uchun eski kod o'zgarishsiz ishlaydi.
+/// EN: AES key, 16 bytes (AES-128) or 32 bytes (AES-256); `Copy`, so existing code keeps working.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct AesKey {
+    b: [u8; 32],
+    n: usize,
+}
+
+impl AesKey {
+    fn from_slice(v: &[u8]) -> Option<AesKey> {
+        if v.len() != 16 && v.len() != 32 {
+            return None;
+        }
+        let mut b = [0u8; 32];
+        b[..v.len()].copy_from_slice(v);
+        Some(AesKey { b, n: v.len() })
+    }
+    fn bytes(&self) -> &[u8] {
+        &self.b[..self.n]
+    }
+    fn hex(&self) -> String {
+        hex::encode(self.bytes())
+    }
+}
+
+/// 32 hex belgi -> AES-128 kaliti, 64 hex belgi -> AES-256 kaliti.
+fn parse_key(hex_key: &str) -> Option<AesKey> {
     let v = hex::decode(hex_key.trim()).ok()?;
-    v.try_into().ok()
+    AesKey::from_slice(&v)
 }
 
 /// `buf` — faylning `offset` dan boshlanadigan baytlari. CTR'da
-/// shifrlash va ochish bir xil amal.
-fn ctr_apply(key: &[u8; 16], offset: u64, buf: &mut [u8]) {
+/// shifrlash va ochish bir xil amal. Kalit uzunligi AES-128/256 ni tanlaydi.
+fn ctr_apply(key: &AesKey, offset: u64, buf: &mut [u8]) {
     use ctr::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
-    let mut c = Aes128Ctr::new(key.into(), &[0u8; 16].into());
-    c.seek(offset);
-    c.apply_keystream(buf);
+    if key.n == 32 {
+        let mut c = Aes256Ctr::new((&key.b).into(), &[0u8; 16].into());
+        c.seek(offset);
+        c.apply_keystream(buf);
+    } else {
+        let k16: [u8; 16] = key.b[..16].try_into().unwrap_or([0u8; 16]);
+        let mut c = Aes128Ctr::new((&k16).into(), &[0u8; 16].into());
+        c.seek(offset);
+        c.apply_keystream(buf);
+    }
 }
 
-fn key_of(t: &Tg, name: &str) -> Option<[u8; 16]> {
+fn key_of(t: &Tg, name: &str) -> Option<AesKey> {
     t.keys.lock().ok()?.get(name).copied()
 }
 
 fn save_keys(t: &Tg) {
     let Ok(k) = t.keys.lock() else { return };
-    let m: HashMap<&String, String> = k.iter().map(|(n, v)| (n, hex::encode(v))).collect();
+    let m: HashMap<&String, String> = k.iter().map(|(n, v)| (n, v.hex())).collect();
     let body = serde_json::to_vec(&m).unwrap_or_default();
     drop(k);
     let _ = write_sealed(&t.dir.join("keys.bin"), LABEL_KEYS, &body);
@@ -1382,7 +1420,7 @@ fn init(dir: &str, api_id: i32, api_hash: &str) -> Result<&'static Tg, String> {
             .and_then(|p| serde_json::from_slice(&p).ok())
             .unwrap_or_default();
 
-        let keys: HashMap<String, [u8; 16]> = read_sealed(&dir.join("keys.bin"), LABEL_KEYS)
+        let keys: HashMap<String, AesKey> = read_sealed(&dir.join("keys.bin"), LABEL_KEYS)
             .and_then(|p| serde_json::from_slice::<HashMap<String, String>>(&p).ok())
             .map(|m| m.into_iter().filter_map(|(k, v)| Some((k, parse_key(&v)?))).collect())
             .unwrap_or_default();
@@ -2974,7 +3012,7 @@ async fn upload_to_channel(
     channel_id: i64,
     sent: Arc<std::sync::atomic::AtomicU64>,
     total: u64,
-    key: [u8; 16],
+    key: AesKey,
 ) -> Result<i32, String> {
     // `channel_id == 0` — BOT CHATIGA (kanalga admin bo'lmagan
     // foydalanuvchi: yozishmadagi katta video). Bot uni o'zi kanalga
@@ -3094,7 +3132,7 @@ async fn upload_parts(
     path: &str,
     name: &str,
     total: u64,
-    key: [u8; 16],
+    key: AesKey,
     sent: &Arc<std::sync::atomic::AtomicU64>,
 ) -> Result<tl::enums::InputFile, String> {
     use std::sync::atomic::AtomicU32;
@@ -3288,10 +3326,11 @@ pub extern "C" fn rust_tg_upload_start(
         let s2 = Arc::clone(&sent);
         let mime = if mime.is_empty() { "video/mp4".to_string() } else { mime };
         // Har faylga yangi tasodifiy kalit.
-        let mut key = [0u8; 16];
-        getrandom::fill(&mut key).map_err(|e| e.to_string())?;
+        let mut kb = [0u8; 32];
+        getrandom::fill(&mut kb[..NEW_KEY_LEN]).map_err(|e| e.to_string())?;
+        let key = AesKey::from_slice(&kb[..NEW_KEY_LEN]).ok_or_else(|| "kalit yasalmadi".to_string())?;
         if let Ok(mut s) = state.lock() {
-            s.key = hex::encode(key);
+            s.key = key.hex();
         }
         // Yuklovchining o'zi ham faylni darhol ocha olsin.
         if let Ok(mut k) = t.keys.lock() {
@@ -3551,7 +3590,7 @@ mod tests {
 
     #[test]
     fn ctr_istalgan_joydan_ochiladi() {
-        let key = [7u8; 16];
+        let key = AesKey::from_slice(&[7u8; 16]).unwrap();
         let plain: Vec<u8> = (0..300_000u32).map(|i| (i * 13 % 251) as u8).collect();
         // Yuklashdagidek: butun fayl bir oqimda, mayda bo'laklab.
         let mut enc = plain.clone();
@@ -3572,6 +3611,24 @@ mod tests {
     }
 
     #[test]
+    fn aes256_ctr_istalgan_joydan_ochiladi_va_aes128_dan_farq_qiladi() {
+        let k256 = AesKey::from_slice(&[9u8; 32]).unwrap();
+        let k128 = AesKey::from_slice(&[9u8; 16]).unwrap();
+        let plain: Vec<u8> = (0..100_000u32).map(|i| (i * 7 % 253) as u8).collect();
+        let mut enc = plain.clone();
+        ctr_apply(&k256, 0, &mut enc);
+        assert_ne!(enc, plain);
+        let mut e128 = plain.clone();
+        ctr_apply(&k128, 0, &mut e128);
+        assert_ne!(enc, e128);
+        for (a, b) in [(0usize, 10usize), (5, 37), (65_535, 65_600), (99_990, 100_000)] {
+            let mut part = enc[a..b].to_vec();
+            ctr_apply(&k256, a as u64, &mut part);
+            assert_eq!(part, plain[a..b]);
+        }
+    }
+
+    #[test]
     fn qr_tokeni_base64url() {
         assert_eq!(b64url(b""), "");
         assert_eq!(b64url(b"f"), "Zg");
@@ -3582,7 +3639,12 @@ mod tests {
 
     #[test]
     fn kalit_hexdan_oqiladi() {
-        assert_eq!(parse_key("00112233445566778899aabbccddeeff").unwrap()[15], 0xff);
+        assert_eq!(parse_key("00112233445566778899aabbccddeeff").unwrap().bytes()[15], 0xff);
+        assert_eq!(parse_key("00112233445566778899aabbccddeeff").unwrap().bytes().len(), 16);
+        let k32 = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        assert_eq!(parse_key(k32).unwrap().bytes().len(), 32);
+        assert_eq!(parse_key(k32).unwrap().hex(), k32);
+        assert!(parse_key("00112233445566778899aabbccddee").is_none());
         assert!(parse_key("0011").is_none());
         assert!(parse_key("zz112233445566778899aabbccddeeff").is_none());
     }

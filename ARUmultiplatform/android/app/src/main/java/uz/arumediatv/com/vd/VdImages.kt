@@ -67,7 +67,7 @@ object VdImages {
         for (r in batch) {
             val f = files.optJSONObject(r.name)
             val i = f?.let { VdApi.Info(r.name, it.optLong("size"), it.optString("key"), it.optString("state"), it.optInt("chunks"), it.optInt("stored")) }
-            if (i != null && i.ready && i.key.length == 32 && i.size > 0) {
+            if (i != null && i.ready && (i.key.length == 32 || i.key.length == 64) && i.size > 0) {
                 known[r.name] = i
                 r.done.complete(i)
             } else {

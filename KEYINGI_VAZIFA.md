@@ -8029,3 +8029,14 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Nima:** `arumedia/android/` noldan: qop qora (#000000) ekran, pastda faqat bitta bosh sahifa tugmali panel (foydalanuvchi talabi). Bog'liqliklar minimal (Compose ui/foundation), Rust yo'q, tarmoq yo'q.
 - **CI:** `arumedia-android.yml` qayta yaratildi (Rust qadamlarisiz): testlar -> imzolangan APK -> Telegram "Saqlangan xabarlar".
 - **Fayllar:** `arumedia/android/**`, `.github/workflows/arumedia-android.yml`.
+
+## AES-128 -> AES-256 ga o'tish: 1-bosqich (o'qish tomoni) (2026-12)
+
+- **Qaror (foydalanuvchi):** eski fayllarga TEGILMAYDI (CTR CTR'da, GCM GCM'da qoladi); faqat YANGI fayllar kaliti 128 bitdan 256 bitga ko'tariladi. Rejim o'zgarmaydi.
+- **Nega ikki bosqich:** telefondagi eski ilova 16 baytli kalitni biladi; serverda 32 baytli kalit paydo bo'lsa, eski ilovada video ochilmay qoladi. Shuning uchun avval HAMMA o'quvchi 32 baytni tanishi kerak, keyin yozuvchilar 32 ga o'tadi.
+- **1-bosqich (shu commit):** kalit uzunligi (32 hex = AES-128, 64 hex = AES-256) bo'yicha shifr tanlanadi. Eski kalitlar va fayllar avvalgidek ishlaydi.
+  - Rust ilova yadrosi `ARUmultiplatform/android/rust/src/telegram.rs`: `AesKey` (16/32 bayt, `Copy`), `ctr_apply` AES-128/256 tanlaydi, `parse_key` ikkalasini oladi, testlar. Yangi kalit uzunligi `NEW_KEY_LEN = 16`.
+  - Kotlin `vd/VdCtr.kt` allaqachon kalit uzunligiga qaraydi; `VdApi.kt`, `VdImages.kt`, `VdUpload.kt` da `key.length == 32` tekshiruvlari 32 yoki 64 ga kengaytirildi.
+  - Worker: `valid_file_key` (32 yoki 64 hex), `vd.rs` (`ctr_apply_key`, `hex_decode_key`, testlar), `announce.rs` (rasm/kadrlar shifrini ochish ikkala uzunlikda).
+  - Python: `tool/vd/vdlib.py` `NEW_KEY_BYTES`, `tool/vd/mig.py`, `tool/encode/run.py` (`NEW_KEY_BYTES = 16`); `cryptography` AES kalit uzunligiga o'zi qaraydi. Veb (`web/src/js/tg/ctr.js`, WebCrypto) o'zgarishsiz 32 baytni ham oladi.
+- **2-bosqich (hali qilinmagan):** yangi ilova (hamma o'quvchi 32 ni taniydigan) tarqalgach `NEW_KEY_LEN`, `NEW_KEY_BYTES` va `random_hex(32)` (`vd.rs::store_small`, 64 ga) o'zgartiriladi. Qo'llanilmagan: Flutter `rust/` (to'xtatilgan), `tgstore` (sinov), `video_cache.rs`.

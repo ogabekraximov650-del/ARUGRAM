@@ -4027,7 +4027,8 @@ fn size_bytes(v: &Value) -> i64 {
 
 /// AES-128 kaliti: aniq 32 ta hex belgi.
 fn valid_file_key(k: &str) -> bool {
-    k.len() == 32 && k.chars().all(|c| c.is_ascii_hexdigit())
+    // UZ: 32 belgi = AES-128 kaliti, 64 belgi = AES-256 kaliti. EN: 32 hex = AES-128 key, 64 hex = AES-256 key.
+    (k.len() == 32 || k.len() == 64) && k.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// UZ: 2 GB dan katta asl video Telegram'ga qismlab yuklanadi: qism nomi `<asl>.p<tartib>` (`origin_part_name`).

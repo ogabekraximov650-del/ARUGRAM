@@ -18,8 +18,6 @@
 // bo'lim uchun BIR MARTA (keyin Telegram `file_id` si `announce_cover` da eslab qolinadi).
 
 use super::*;
-use aes::Aes128;
-use ctr::cipher::{KeyIvInit, StreamCipher};
 
 pub(crate) const DDL: [&str; 2] = [
     "CREATE TABLE IF NOT EXISTS announced (
@@ -240,11 +238,12 @@ pub(crate) async fn collage_post(env: &Env, a: i64, s: i64, e: i64, sealed: &[u8
     Ok(true)
 }
 
-/// AES-128-CTR (hisoblagich 0): shifrlash va ochish bir xil amal.
-fn decrypt(sealed: &[u8], key: &[u8; 16]) -> Vec<u8> {
+/// AES-CTR (hisoblagich 0; kalit 16 bayt = AES-128, 32 bayt = AES-256): shifrlash va ochish bir xil amal.
+fn decrypt(sealed: &[u8], key: &[u8]) -> Vec<u8> {
     let mut out = sealed.to_vec();
-    let mut c = ctr::Ctr128BE::<Aes128>::new(key.into(), &[0u8; 16].into());
-    c.apply_keystream(&mut out);
+    if !vd::ctr_apply_key(key, &mut out) {
+        out.clear();
+    }
     out
 }
 
@@ -418,13 +417,8 @@ async fn send(env: &Env, method: &str, body: Value) -> std::result::Result<Value
     }
 }
 
-fn hex_key(h: &str) -> Option<[u8; 16]> {
-    if h.len() != 32 { return None; }
-    let mut out = [0u8; 16];
-    for i in 0..16 {
-        out[i] = u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).ok()?;
-    }
-    Some(out)
+fn hex_key(h: &str) -> Option<Vec<u8>> {
+    vd::hex_decode_key(h)
 }
 
 /// Muqovaning OCHILGAN baytlari. Avval YANGI tizim (`vd_queue`: shifrlangan bitta bo'lak, Bot API `getFile`), topilmasa eski saqlash kanali
@@ -439,8 +433,9 @@ async fn cover_bytes(env: &Env, photo: &str) -> std::result::Result<Vec<u8>, Str
                 let key = hex_key(m["key"].as_str().unwrap_or("").trim()).ok_or("rasm kaliti yo'q")?;
                 let mut bytes = vd::chunk_bytes(env, &first, size).await.map_err(|e| e.to_string())?;
                 // AES-128-CTR (hisoblagich 0) — `vd::store_small` bilan bir xil.
-                let mut c = ctr::Ctr128BE::<Aes128>::new(&key.into(), &[0u8; 16].into());
-                c.apply_keystream(&mut bytes);
+                if !vd::ctr_apply_key(&key, &mut bytes) {
+                    return Err("rasm kaliti noto'g'ri".into());
+                }
                 return Ok(bytes);
             }
             // Rasm yangi tizimda bor, lekin hali Telegram'ga saqlanmagan (1-2 daqiqa) — eski yo'l sinab ko'riladi.
@@ -473,8 +468,9 @@ async fn cover_bytes(env: &Env, photo: &str) -> std::result::Result<Vec<u8>, Str
         return Err("rasm hajmi noto'g'ri".into());
     }
     // AES-128-CTR (boshlang'ich hisoblagich 0) — yuklashdagi (`telegram.rs`) bilan bir xil.
-    let mut c = ctr::Ctr128BE::<Aes128>::new(&key.into(), &[0u8; 16].into());
-    c.apply_keystream(&mut bytes);
+    if !vd::ctr_apply_key(&key, &mut bytes) {
+        return Err("rasm kaliti noto'g'ri".into());
+    }
     Ok(bytes)
 }
 

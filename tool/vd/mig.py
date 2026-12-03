@@ -61,7 +61,7 @@ async def one(app, job: dict) -> bool:
             raise RuntimeError("yuklab olingan hajm mos emas")
         if Path(got) != dst:
             shutil.move(str(got), str(dst))
-        new_key = os.urandom(16).hex()
+        new_key = os.urandom(vdlib.NEW_KEY_BYTES).hex()
         log(f"  {want / 1048576:.1f} MB — yangi kalit bilan {vdlib.chunks_of(want)} bo'lakka bo'linmoqda")
         waited = 0
         while True:

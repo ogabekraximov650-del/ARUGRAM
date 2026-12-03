@@ -56,6 +56,9 @@ import pyrogram.utils
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from pyrogram import Client, enums
 
+# UZ: YANGI fayllar kaliti uzunligi (bayt): 16 = AES-128, 32 = AES-256 (hamma o'quvchi 32 ni taniguncha 16). EN: key bytes for NEW files.
+NEW_KEY_BYTES = 16
+
 # Pyrogram 2.0.106: yangi kanallarning raqami eski chegaradan kichik —
 # aks holda "Peer id invalid" (ma'lum xato, shu yamoq bilan tuzaladi).
 pyrogram.utils.MIN_CHANNEL_ID = -1009999999999
@@ -717,7 +720,7 @@ def pack_frames(frames: list) -> bytes:
 def post_frames(ident: dict, frames: list) -> dict:
     """Kadrlarni SHIFRLAB (AES-128-CTR, tasodifiy kalit; butun oqim bir marta shifrlanadi) worker'ga yuboradi: u shifrlangan nusxani saqlash kanaliga
     qo'yadi, postda esa xotirada ochib kadrlarni ALBOM qilib kanalga joylaydi (bir marta)."""
-    k = secrets.token_bytes(16)
+    k = secrets.token_bytes(NEW_KEY_BYTES)
     enc = Cipher(algorithms.AES(k), modes.CTR(b"\0" * 16)).encryptor()
     sealed = enc.update(pack_frames(frames)) + enc.finalize()
     q = f"a={ident['anime_id']}&s={ident['season_id']}&e={ident['epizod_id']}&n={len(frames)}"
@@ -1452,7 +1455,7 @@ async def process(app: Client, channel: int, job: dict):
                 raise RuntimeError(f"{label}: davomiylik mos emas ({d:.1f} / {src_d:.1f} s)")
             # Kadrlar (afisha albomi) bu yerda OLINMAYDI: ularni ALOHIDA workflow oladi (`tool/frames/frames.py`, worker `frames.rs`).
             hb.check()
-            k = secrets.token_bytes(16)
+            k = secrets.token_bytes(NEW_KEY_BYTES)
             sealed = WORK / name
             await asyncio.to_thread(ctr_file, out, sealed, k)
             size = out.stat().st_size

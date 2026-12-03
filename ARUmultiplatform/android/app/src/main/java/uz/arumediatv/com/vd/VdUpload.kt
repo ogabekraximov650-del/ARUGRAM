@@ -88,7 +88,7 @@ object VdUpload {
             client.newCall(req).execute().use { r ->
                 val j = runCatching { JSONObject(r.body?.string().orEmpty()) }.getOrNull()
                 when {
-                    r.isSuccessful && j?.optBoolean("ok") == true && j.optString("key").length == 32 -> {
+                    r.isSuccessful && j?.optBoolean("ok") == true && j.optString("key").length.let { it == 32 || it == 64 } -> {
                         keys[name] = j.optString("key")
                         Result(j.optString("key"), null)
                     }

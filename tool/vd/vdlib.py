@@ -15,6 +15,9 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 CHUNK = 18 * 1024 * 1024
+# UZ: YANGI fayllar uchun kalit uzunligi (bayt): 16 = AES-128, 32 = AES-256. Hamma o'quvchi (ilova, worker, veb) 32 ni taniguncha 16 qoladi.
+# EN: key length for NEW files: 16 = AES-128, 32 = AES-256. Stays 16 until every reader (apps, worker, web) understands 32.
+NEW_KEY_BYTES = 16
 API = (os.environ.get("API_BASE") or os.environ.get("VD_API") or "https://arumediatv.uzcom.workers.dev").rstrip("/")
 TOKEN = "".join(os.environ.get("ENCODE_TOKEN", "").split())
 UA = "arumediatv-vd"

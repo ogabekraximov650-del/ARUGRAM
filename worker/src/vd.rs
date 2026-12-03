@@ -20,7 +20,7 @@ use crate::vcache::{
     abort_pipe, close_pipe, fixed_length_pipe, pipe_keep_open, warm_marker_url, warm_window_total, warm_window_url, CHUNK_CACHE_SECONDS,
     WARM_MARKER_SECONDS, WARM_VERIFY_TICKS, WARM_WAIT_STEP_MS, WARM_WAIT_TICKS, WARM_WINDOW,
 };
-use aes::Aes128;
+use aes::{Aes128, Aes256};
 use ctr::cipher::{KeyIvInit, StreamCipher};
 use core::sync::atomic::{AtomicBool, Ordering};
 use worker::{Bucket, Range};
@@ -1338,16 +1338,34 @@ async fn tg_send_document(token: &str, channel: i64, name: &str, caption: &str, 
     Err(Error::RustError(format!("Telegram rad etdi: {last}")))
 }
 
-fn hex_decode16(s: &str) -> Option<[u8; 16]> {
-    if s.len() != 32 {
+/// UZ: AES-CTR (IV nol): kalit 16 bayt bo'lsa AES-128, 32 bayt bo'lsa AES-256. Shifrlash va ochish bir xil. `false` — kalit uzunligi noto'g'ri.
+/// EN: AES-CTR (zero IV): 16-byte key = AES-128, 32-byte key = AES-256. Encrypt and decrypt are the same. `false` = bad key length.
+pub(crate) fn ctr_apply_key(key: &[u8], buf: &mut [u8]) -> bool {
+    match key.len() {
+        16 => {
+            let mut k = [0u8; 16];
+            k.copy_from_slice(key);
+            ctr::Ctr128BE::<Aes128>::new(&k.into(), &[0u8; 16].into()).apply_keystream(buf);
+            true
+        }
+        32 => {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(key);
+            ctr::Ctr128BE::<Aes256>::new(&k.into(), &[0u8; 16].into()).apply_keystream(buf);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// UZ: 32 yoki 64 ta hex belgi -> kalit baytlari (16 yoki 32). EN: 32 or 64 hex chars -> key bytes (16 or 32).
+pub(crate) fn hex_decode_key(s: &str) -> Option<Vec<u8>> {
+    if s.len() != 32 && s.len() != 64 {
         return None;
     }
-    let mut out = [0u8; 16];
-    for i in 0..16 {
-        out[i] = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()?;
-    }
-    Some(out)
+    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()).collect()
 }
+
 
 /// Fayl nomining odam o'qiydigan tavsifi (kanal izohi va bot xabarlari uchun): `ep_1_2_3_720p_...` -> "Qism 1-2-3 (720p)".
 /// Kanal hujjatining nomi boshi: `<tur>_<raqam>_<bo'lak>.bin`. `vid` — FAQAT video (qism, asl video, video fayl); rasm — `img`, ovoz — `audio`,
@@ -1421,8 +1439,10 @@ pub(crate) fn label(name: &str) -> String {
 async fn store_small(env: &Env, name: &str, mut bytes: Vec<u8>) -> Result<(String, u64)> {
     let size = bytes.len() as u64;
     let key_hex = random_hex(32);
-    let Some(key) = hex_decode16(&key_hex) else { return Err(Error::RustError("kalit".into())) };
-    ctr::Ctr128BE::<Aes128>::new(&key.into(), &[0u8; 16].into()).apply_keystream(&mut bytes);
+    let Some(key) = hex_decode_key(&key_hex) else { return Err(Error::RustError("kalit".into())) };
+    if !ctr_apply_key(&key, &mut bytes) {
+        return Err(Error::RustError("kalit".into()));
+    }
     // Fayl RAQAMI (`vid`): jadvalning ketma-ket `rowid` si — kanalda hujjat nomi `<tur>_<raqam>_<bo'lak>.bin` bo'ladi (`doc_kind`: vid/img/audio/font/file) (o'qish oson, qism raqami kabi).
     let r = turso_exec(env,
         "INSERT INTO vd_queue (name,size,chunks,vkey,state,layout,chunk_ids,msg_ids,created) VALUES (?,?,1,?,'staging','chunks','','',?) \
@@ -1851,9 +1871,21 @@ mod tests {
 
     #[test]
     fn kalit_hex() {
-        assert_eq!(hex_decode16("00112233445566778899aabbccddeeff").map(|k| k[15]), Some(0xff));
-        assert!(hex_decode16("zz").is_none());
-        assert!(hex_decode16(&"g".repeat(32)).is_none());
+        assert_eq!(hex_decode_key("00112233445566778899aabbccddeeff").map(|k| k[15]), Some(0xff));
+        assert_eq!(hex_decode_key(&"ab".repeat(32)).map(|k| k.len()), Some(32));
+        assert!(hex_decode_key("zz").is_none());
+        assert!(hex_decode_key(&"g".repeat(32)).is_none());
+        assert!(hex_decode_key(&"a".repeat(48)).is_none());
+        // AES-128 va AES-256 turli natija beradi; ikkalasi ham ikki marta qo'llansa asl matn qaytadi.
+        let plain = b"salom dunyo, bu sinov matni".to_vec();
+        for key in [vec![5u8; 16], vec![5u8; 32]] {
+            let mut b = plain.clone();
+            assert!(ctr_apply_key(&key, &mut b));
+            assert_ne!(b, plain);
+            assert!(ctr_apply_key(&key, &mut b));
+            assert_eq!(b, plain);
+        }
+        assert!(!ctr_apply_key(&[1u8; 24], &mut [0u8; 4]));
     }
 
     #[test]
