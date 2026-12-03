@@ -82,7 +82,7 @@ async def main():
         sys.exit("shrift fayli yaroqsiz")
     ver = int(time.time())
     name = f"sys_emojifont_{ver}.bin"
-    key = secrets.token_bytes(16)
+    key = secrets.token_bytes(32)
     sealed = seal(plain, key)
     log(f"{name}: {len(sealed) / 1048576:.1f} MB — kanalga yuklanmoqda")
 

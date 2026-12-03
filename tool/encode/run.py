@@ -56,8 +56,8 @@ import pyrogram.utils
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from pyrogram import Client, enums
 
-# UZ: YANGI fayllar kaliti uzunligi (bayt): 16 = AES-128, 32 = AES-256 (hamma o'quvchi 32 ni taniguncha 16). EN: key bytes for NEW files.
-NEW_KEY_BYTES = 16
+# UZ: YANGI fayllar kaliti uzunligi (bayt): 16 = AES-128, 32 = AES-256 (hozir 32). EN: key bytes for NEW files.
+NEW_KEY_BYTES = 32
 
 # Pyrogram 2.0.106: yangi kanallarning raqami eski chegaradan kichik —
 # aks holda "Peer id invalid" (ma'lum xato, shu yamoq bilan tuzaladi).

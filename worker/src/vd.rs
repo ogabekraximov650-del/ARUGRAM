@@ -1438,7 +1438,8 @@ pub(crate) fn label(name: &str) -> String {
 /// Kichik faylni shifrlab Telegram'ga saqlaydi, bazaga `ready` yozadi va keshni to'ldiradi: `(kalit_hex, hajm)`.
 async fn store_small(env: &Env, name: &str, mut bytes: Vec<u8>) -> Result<(String, u64)> {
     let size = bytes.len() as u64;
-    let key_hex = random_hex(32);
+    // UZ: yangi fayl kaliti 32 bayt = 64 hex (AES-256). EN: new file key is 32 bytes = 64 hex chars (AES-256).
+    let key_hex = random_hex(64);
     let Some(key) = hex_decode_key(&key_hex) else { return Err(Error::RustError("kalit".into())) };
     if !ctr_apply_key(&key, &mut bytes) {
         return Err(Error::RustError("kalit".into()));

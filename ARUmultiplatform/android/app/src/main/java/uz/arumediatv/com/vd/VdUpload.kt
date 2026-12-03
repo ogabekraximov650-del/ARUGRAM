@@ -108,7 +108,7 @@ object VdUpload {
         if (f.length() <= VdCtr.CHUNK) smallUpload(f, name, bearer, onProgress)?.let { return it }
         // Katta fayl: yangi tasodifiy kalit bilan har 18 MiB bo'lak shifrlanib KETMA-KET WORKER orqali yuboriladi (R2 va Actions kerak emas);
         // worker har bo'lakni Telegram'ga saqlaydi. Uzilsa shu joydan davom etadi.
-        val key = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val keyHex = key.joinToString("") { "%02x".format(it) }
         val base = BuildConfig.API_BASE
         val size = f.length()

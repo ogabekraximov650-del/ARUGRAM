@@ -8040,3 +8040,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
   - Worker: `valid_file_key` (32 yoki 64 hex), `vd.rs` (`ctr_apply_key`, `hex_decode_key`, testlar), `announce.rs` (rasm/kadrlar shifrini ochish ikkala uzunlikda).
   - Python: `tool/vd/vdlib.py` `NEW_KEY_BYTES`, `tool/vd/mig.py`, `tool/encode/run.py` (`NEW_KEY_BYTES = 16`); `cryptography` AES kalit uzunligiga o'zi qaraydi. Veb (`web/src/js/tg/ctr.js`, WebCrypto) o'zgarishsiz 32 baytni ham oladi.
 - **2-bosqich (hali qilinmagan):** yangi ilova (hamma o'quvchi 32 ni taniydigan) tarqalgach `NEW_KEY_LEN`, `NEW_KEY_BYTES` va `random_hex(32)` (`vd.rs::store_small`, 64 ga) o'zgartiriladi. Qo'llanilmagan: Flutter `rust/` (to'xtatilgan), `tgstore` (sinov), `video_cache.rs`.
+
+### AES-256: 2-bosqich bajarildi (2026-12, foydalanuvchi ruxsati: ilova faqat unda o'rnatilgan)
+
+- Yangi fayllar kaliti 32 bayt (64 hex, AES-256): `telegram.rs` `NEW_KEY_LEN = 32`, Kotlin `VdUpload.kt` (`ByteArray(32)`), worker `vd.rs::store_small` (`random_hex(64)`), `tool/vd/vdlib.py` va `tool/encode/run.py` (`NEW_KEY_BYTES = 32`), `tool/frames`, `tool/emojifont`, `tool/packs` (32 bayt).
+- Eski fayllar va 16 baytli kalitlar o'zgarmadi, o'qishda avvalgidek ishlaydi. Rejimlar (CTR/GCM) o'zgarmadi.
+- Qaytarish kerak bo'lsa: shu qiymatlarni 16 ga qaytarish yetarli (ilova yangi 64 belgili kalitlarni baribir ocha oladi).

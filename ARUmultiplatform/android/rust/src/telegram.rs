@@ -613,10 +613,9 @@ fn save_routes(t: &Tg) {
 type Aes128Ctr = ctr::Ctr128BE<aes::Aes128>;
 type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
 
-/// UZ: yangi fayllar uchun kalit uzunligi (bayt). 16 = AES-128, 32 = AES-256. Hozircha 16: avval hamma o'qish tomoni (ilova, server) 32 ni
-/// tanisin, keyin shu qiymat 32 ga ko'tariladi (eski ilovalar yangi kalitni ocha olmay qolmasligi uchun).
-/// EN: key length for NEW files. Stays 16 until every reader (apps, server) understands 32; then raise to 32.
-const NEW_KEY_LEN: usize = 16;
+/// UZ: yangi fayllar uchun kalit uzunligi (bayt): 32 = AES-256 (2-bosqich). Eski 16 baytli kalitlar o'qishda avvalgidek ishlaydi.
+/// EN: key length for NEW files: 32 = AES-256 (phase 2). Old 16-byte keys still decrypt as before.
+const NEW_KEY_LEN: usize = 32;
 
 /// UZ: AES kaliti: 16 bayt (AES-128) yoki 32 bayt (AES-256). `Copy`, shuning uchun eski kod o'zgarishsiz ishlaydi.
 /// EN: AES key, 16 bytes (AES-128) or 32 bytes (AES-256); `Copy`, so existing code keeps working.

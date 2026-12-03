@@ -53,7 +53,7 @@ class PackError(Exception):
 
 
 def new_key() -> bytes:
-    return secrets.token_bytes(16)
+    return secrets.token_bytes(32)  # AES-256 (eski 16 baytli kalitlar o'qishda ishlayveradi)
 
 
 def ctr_file(src: Path, dst: Path, key: bytes) -> None:

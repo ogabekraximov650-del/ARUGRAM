@@ -78,7 +78,7 @@ def pack_frames(frames: list) -> bytes:
 
 def post_frames(job: dict, frames: list) -> dict:
     """Kadrlarni SHIFRLAB (AES-128-CTR, tasodifiy kalit, IV nol) `/api/encode/collage` ga yuboradi."""
-    k = secrets.token_bytes(16)
+    k = secrets.token_bytes(32)
     enc = Cipher(algorithms.AES(k), modes.CTR(b"\0" * 16)).encryptor()
     sealed = enc.update(pack_frames(frames)) + enc.finalize()
     q = f"a={job['anime_id']}&s={job['season_id']}&e={job['epizod_id']}&n={len(frames)}"
