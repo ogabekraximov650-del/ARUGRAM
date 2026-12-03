@@ -1,4 +1,0 @@
-# UZ: Baseline Profile — ilovaning o'z sinflari birinchi ishga tushishdayoq oldindan kompilyatsiya qilinadi (tezroq ochiladi, kam qotadi).
-# EN: baseline profile: our own classes are precompiled on first launch (faster startup, less jank).
-HSPLuz/arumedia/app/**;->**(**)**
-Luz/arumedia/app/**;

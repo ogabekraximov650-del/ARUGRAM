@@ -8017,3 +8017,9 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - Ko'chirish: kodlash `ENCODE_PAUSE=1` bilan to'xtatildi, jadvallar qayta yozildi (xato jurnali `aru_errlog` ko'chirilmadi), identity ketma-ketliklari `setval` qilindi, so'ng `neon.enc` push qilindi va `ENCODE_PAUSE=0`.
 - Supabase `ARUMEDIATV` loyihasi o'chirilmagan (zaxira/qaytarish uchun). Qaytarish: `tool/migrate/neon.enc` ni o'chirib, `wrangler secret delete NEON_URL`.
 - Supabase'dagi `neon-copy` edge funksiyasi bo'sh qobiqqa (410) almashtirilgan; Neon parolini Neon konsolida almashtirish tavsiya etiladi (eski parol ko'chirish funksiyasi kodida bo'lgan, endi yo'q, lekin `neon.enc` yangi parolga yangilanishi kerak).
+
+## ARUmedia ilovasi o'chirildi (2026-12)
+
+- **Nima:** `arumedia/android/` (Kotlin Compose), `arumedia/rust/` (yadro) va `.github/workflows/arumedia-android.yml` o'chirildi (foydalanuvchi talabi: ilova noldan, uning g'oyasi bo'yicha yasaladi). Kod git tarixida saqlanadi (`git log -- arumedia/android`, oxirgi holat commit `563d7827c`).
+- **Qoldi:** `arumedia/worker/` (Worker `arumedia-api`, `arumedia-worker.yml`), Ample bazasi (`am_*` jadvallari), Telegram bot va kanallar, `arumedia/README.md`.
+- **Eslatma:** yuqoridagi "ARUmedia" bo'limlaridagi ilova tafsilotlari tarixiy. Workflow'lar soni bittaga kamaydi.
