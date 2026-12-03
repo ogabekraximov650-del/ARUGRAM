@@ -8003,3 +8003,10 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - Topilgan (foydalanuvchi PDF/skrinshoti): (1) pufaksiz yozuvlarda (oq sahifa foni) kulrang dog'lar — `mit_clean` (LaMa) natijasi oq fonda dog' qoldirardi; (2) rasm ustidagi qora qutidagi yozuvda eski qizil "DUNGEON" izi — murakkab fon niqobi kichik, tiklash Telea (dog' qoldiradi).
 - Tuzatish (`tool/translate/translate.py`): `_flat_around` — atrofi bir tekis fon bo'lsa MIT natijasi ko'chirilmaydi, butun guruh qutisi fon rangiga bo'yaladi; `lama_session`/`lama_inpaint` — LaMa (`Carve/LaMa-ONNX`, onnxruntime, CPU) jarayon ichida, `inpaint_mask` avval LaMa'ni urinadi (xato bo'lsa Telea); murakkab fon niqobi kengaytirildi. `translate.workflow.yml` ga LaMa keshi, `requirements.txt` ga `onnxruntime`.
 - Sinov: `translate-test.yml` (30-workflow) — `test_whitebg.py`, `test_lama.py`, `test_render.py`, `test_manual.py`.
+
+## Neon (Postgres) ga o'tish tayyorgarligi (2026-12)
+
+- **Nima:** baza Supabase'dan Neon'ga ko'chirilmoqda. Neon loyihasi `arumediatv` (`dark-tooth-96389486`, Frankfurt, Postgres 17). `arumediatv` sxemasi, indekslar, identity ustunlari, `aru_pipeline` va yordamchi funksiyalar (`tr`, `tr_ddl`, `rewrite_fn`, `qualify_set`, `tr_fmt`, `instr`, `pragma_table_info`, `vd_trace` triggeri) Supabase'dagidek yaratildi; ma'lumotlar (xato jurnali `aru_errlog` TASHQARI) ko'chirildi, hisoblar solishtirildi.
+- **Worker:** `worker/src/lib.rs` — `neon_cfg` / `pipeline_post`. GitHub Secret `NEON_URL` (ulanish qatori) berilsa, so'rovlar Neon'ning `https://<host>/sql` (SQL-over-HTTP) orqali `select public.aru_pipeline($1,$2::json)` ga ketadi; kalit — avvalgi `SUPABASE_DBK` (sha256 `aru_auth` da ko'chirildi). `NEON_URL` yo'q bo'lsa — avvalgidek Supabase. `deploy-worker.yml` `NEON_URL` ni sir sifatida qo'yadi.
+- **Qaytarish:** GitHub'dan `NEON_URL` ni o'chirish + `wrangler secret delete NEON_URL`.
+- **Kesish (cutover) tartibi:** `ci/ENCODE_PAUSE` = 1 → ishlayotgan kodlash tugashini kutish → ma'lumotlarni oxirgi marta qayta ko'chirish (jadvallarni tozalab qayta yozish) → `NEON_URL` ni qo'yish → deploy → tekshirish → `ENCODE_PAUSE` = 0.

@@ -724,7 +724,7 @@ const EPIZOD_COL_NAMES: &[&str] = &[
 /// RU: vybor bazy: ocheredi post/anibla ostayutsya na Turso, ostalnoe — na Ample (esli zadany AMPLE_*).
 fn db_endpoint(env: &Env, sqls: &[&str]) -> Result<(String, String)> {
     // UZ: Supabase berilgan bo'lsa HAMMA so'rov shu yerga ketadi (`pipeline_post` o'zi RPC chaqiradi). EN: Supabase wins when configured.
-    if supabase_cfg(env).is_some() { return Ok((String::new(), String::new())); }
+    if supabase_cfg(env).is_some() || neon_cfg(env).is_some() { return Ok((String::new(), String::new())); }
     let turso_only = sqls.iter().any(|s| { let l = s.to_ascii_lowercase(); l.contains("post_jobs") || l.contains("anibla_jobs") });
     // UZ: Ample ishlatilmaydi (o'lik server) — Supabase bo'lmasa faqat Turso. EN: Ample is no longer used.
     let _ = turso_only;
@@ -761,7 +761,41 @@ fn supabase_cfg(env: &Env) -> Option<(String, String, String)> {
     if u.is_empty() || a.is_empty() || k.is_empty() { None } else { Some((u.trim_end_matches('/').to_string(), a, k)) }
 }
 
+/// UZ: Neon (Postgres) sozlamasi: `NEON_URL` (ulanish qatori `postgresql://...`) berilsa baza Neon'da. Gateway kaliti — `SUPABASE_DBK` (aynan shu `aru_pipeline` funksiyasi).
+///     NEON_URL bo'lmasa — avvalgidek Supabase. Qaytarish: GitHub Secret `NEON_URL` ni o'chirib, worker'dagi sirni `wrangler secret delete NEON_URL` bilan o'chiring.
+/// EN: Neon config — when `NEON_URL` is set, the same `public.aru_pipeline` gateway is called over Neon's SQL-over-HTTP endpoint (`https://<host>/sql`), key = `SUPABASE_DBK`.
+/// RU: konfiguratsiya Neon: pri zadannom `NEON_URL` shlyuz `aru_pipeline` vyzyvaetsya cherez HTTP-endpoint Neon `/sql`.
+fn neon_cfg(env: &Env) -> Option<(String, String, String)> {
+    let g = |k: &str| env.secret(k).map(|v| v.to_string().trim().to_string()).unwrap_or_default();
+    let (u, k) = (g("NEON_URL"), g("SUPABASE_DBK"));
+    if u.is_empty() || k.is_empty() { return None; }
+    let host = u.split('@').nth(1)?.split(['/', '?']).next()?.to_string();
+    if host.is_empty() { return None; }
+    Some((u, host, k))
+}
+
 async fn pipeline_post(env: &Env, url: &str, token: &str, body: String) -> Result<Response> {
+    if let Some((conn, host, key)) = neon_cfg(env) {
+        // Neon: bir so'rov = bitta `select public.aru_pipeline($1, $2::json)`; javob Hrana shaklida (`{"results":[...]}`).
+        let err = |m: String| Response::from_json(&json!({"results":[{"type":"error","error":{"message":m}}]}));
+        let mut h = Headers::new();
+        h.set("Content-Type", "application/json")?;
+        h.set("Neon-Connection-String", &conn)?;
+        let payload = json!({"query": "select public.aru_pipeline($1, $2::json) as r", "params": [&key, &body]}).to_string();
+        let r = Request::new_with_init(
+            &format!("https://{host}/sql"),
+            RequestInit::new().with_method(Method::Post).with_headers(h).with_body(Some(payload.into())),
+        )?;
+        let mut resp = Fetch::Request(r).send().await?;
+        let st = resp.status_code();
+        let txt = resp.text().await.unwrap_or_default();
+        if st != 200 { return err(format!("Neon HTTP {st}: {}", txt.chars().take(200).collect::<String>())); }
+        let v: Value = serde_json::from_str(&txt).unwrap_or(json!({}));
+        let out = &v["rows"][0]["r"];
+        let out: Value = if out.is_string() { serde_json::from_str(out.as_str().unwrap_or("{}")).unwrap_or(json!({})) } else { out.clone() };
+        if out["results"].is_null() { return err("Neon: bo'sh javob".to_string()); }
+        return Response::from_json(&out);
+    }
     if let Some((su, anon, key)) = supabase_cfg(env) {
         // Supabase: bir so'rov = bitta RPC (`aru_pipeline`): SQLite SQL'ni funksiya o'zi Postgres'ga o'giradi, javob Hrana shaklida.
         let req: Value = serde_json::from_str(&body).unwrap_or(json!({}));

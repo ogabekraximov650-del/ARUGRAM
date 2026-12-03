@@ -139,6 +139,8 @@ jobs:
               echo "⚠️  supabase_rpc.enc ochilmadi — Supabase qiymatlari o'zgarmadi"
             fi
           fi
+          # Neon (Postgres): GitHub Secret `NEON_URL` (postgresql://...) berilsa baza Neon'ga o'tadi (gateway kaliti — SUPABASE_DBK). Bo'sh bo'lsa — Supabase.
+          put NEON_URL "${{ secrets.NEON_URL }}"
           put B2_KEY_ID "${{ secrets.B2_KEY_ID }}"
           put B2_APPLICATION_KEY "${{ secrets.B2_APPLICATION_KEY }}"
           # tezcheck.uz — balans to'ldirish to'lov havolalari uchun.
