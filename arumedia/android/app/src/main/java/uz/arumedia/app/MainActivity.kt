@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 private fun Root() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (tab == Kind.Settings.ordinal) SettingsScreen(bottomInset = 120.dp)
+        if (tab == Kind.Settings.ordinal) SettingsScreen(bottomInset = 180.dp)
         NavBar(
             selected = tab,
             onSelect = { tab = it },

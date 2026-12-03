@@ -22,7 +22,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -36,8 +38,6 @@ enum class Kind(val title: String) {
 }
 
 private const val D_HOME = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"
-private const val D_SEARCH = "M10.5 3a7.5 7.5 0 015.9 12.1l4.3 4.3-1.8 1.8-4.3-4.3A7.5 7.5 0 1110.5 3zm0 2.6a4.9 4.9 0 100 9.8 4.9 4.9 0 000-9.8z"
-private const val D_GEAR = "M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 13a7.5 7.5 0 000-2l2-1.5-2-3.4-2.3 1a7.5 7.5 0 00-1.7-1L15 3.5h-4l-.4 2.6a7.5 7.5 0 00-1.7 1l-2.3-1-2 3.4 2 1.5a7.5 7.5 0 000 2l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 001.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 001.7-1l2.3 1 2-3.4z"
 
 private val Graphite = Color(0xFF2A2A2E)
 private val GraphiteTop = Color(0xFF4A4A50)
@@ -69,7 +69,7 @@ private fun palette(base: Color?): Pal {
 fun Tile(kind: Kind, style: Int, base: Color?, size: Dp, modifier: Modifier = Modifier) {
     val pal = remember(base) { palette(base) }
     val shape = RoundedCornerShape(size * 0.3f)
-    val lineColor = base ?: Color.White
+    val lineColor = (base ?: Color.White).let { if (it.luminance() < 0.12f) Color(0xFFBDBDC4) else it }
     val glyphColor = if (style == 2) lineColor else pal.fg
     val cut = when (style) { 0 -> pal.bottom; 1 -> pal.flat; else -> Color.Black }
 
@@ -101,26 +101,38 @@ fun Tile(kind: Kind, style: Int, base: Color?, size: Dp, modifier: Modifier = Mo
 
 @Composable
 private fun GlyphView(kind: Kind, size: Dp, color: Color, cut: Color, shadow: Boolean) {
-    val path = remember(kind) {
-        val d = when (kind) { Kind.Home -> D_HOME; Kind.Search -> D_SEARCH; Kind.Settings -> D_GEAR; else -> "" }
-        if (d.isEmpty()) null else PathParser().parsePathString(d).toPath().apply { fillType = PathFillType.EvenOdd }
-    }
+    val home = remember { PathParser().parsePathString(D_HOME).toPath() }
     Canvas(Modifier.size(size)) {
         val k = this.size.width / 24f
-        if (path != null) {
-            withTransform({ scale(k, k, Offset.Zero) }) {
-                if (shadow) translate(0f, 1.2f) { drawPath(path, Color.Black.copy(alpha = 0.40f)) }
-                drawPath(path, color)
-            }
-        } else {
-            val tl = Offset(4.2f * k, 0.8f * k)
-            val sz = Size(15.6f * k, 22.4f * k)
-            val cr = CornerRadius(4.2f * k)
-            if (shadow) drawRoundRect(Color.Black.copy(alpha = 0.40f), tl + Offset(0f, 1.2f * k), sz, cr)
-            drawRoundRect(color, tl, sz, cr)
-            val p = Path().apply { moveTo(9.2f * k, 7.4f * k); lineTo(9.2f * k, 16.6f * k); lineTo(16.6f * k, 12f * k); close() }
-            drawPath(p, cut)
+        if (shadow) glyph(kind, home, k, Color.Black.copy(alpha = 0.40f), 1.2f * k, cut)
+        glyph(kind, home, k, color, 0f, cut)
+    }
+}
+
+/** Belgini qo'lda chizadi (yoylar bilan murakkab yo'l o'rniga: har qurilmada bir xil chiqadi). `dy` — soya uchun pastga siljish. */
+private fun DrawScope.glyph(kind: Kind, home: Path, k: Float, color: Color, dy: Float, cut: Color) {
+    when (kind) {
+        Kind.Home -> withTransform({ translate(0f, dy); scale(k, k, Offset.Zero) }) { drawPath(home, color) }
+        Kind.Search -> {
+            drawCircle(color, radius = 6f * k, center = Offset(10f * k, 10f * k + dy), style = Stroke(width = 2.7f * k))
+            drawLine(color, Offset(14.8f * k, 14.8f * k + dy), Offset(20.6f * k, 20.6f * k + dy), strokeWidth = 3.2f * k, cap = StrokeCap.Round)
         }
+        Kind.Reels -> {
+            val tl = Offset(4.2f * k, 0.8f * k + dy)
+            drawRoundRect(color, tl, Size(15.6f * k, 22.4f * k), CornerRadius(4.2f * k))
+            if (dy == 0f) {
+                val p = Path().apply { moveTo(9.2f * k, 7.4f * k); lineTo(9.2f * k, 16.6f * k); lineTo(16.6f * k, 12f * k); close() }
+                drawPath(p, cut)
+            }
+        }
+        Kind.Settings -> {
+            val c = Offset(12f * k, 12f * k + dy)
+            drawCircle(color, radius = 5.3f * k, center = c, style = Stroke(width = 4.2f * k))
+            for (i in 0 until 8) rotate(i * 45f, c) {
+                drawRoundRect(color, Offset(c.x - 1.9f * k, c.y - 10.2f * k), Size(3.8f * k, 4.2f * k), CornerRadius(0.7f * k))
+            }
+        }
+        Kind.Profile -> {}
     }
 }
 
