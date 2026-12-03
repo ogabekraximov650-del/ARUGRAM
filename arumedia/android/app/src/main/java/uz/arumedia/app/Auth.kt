@@ -45,6 +45,7 @@ object Auth {
 
     fun logout() {
         Core.logout()
+        Feed.clear()
         _user.value = null
     }
 

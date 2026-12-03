@@ -43,8 +43,8 @@ private val CHIPS = listOf("Barchasi", "Anime", "Musiqa", "O'yin", "Kulgi")
 fun HomeScreen(bottomInset: androidx.compose.ui.unit.Dp, onPlay: (Video) -> Unit, modifier: Modifier = Modifier) {
     // Yangi video yuklangach lenta qayta olinadi.
     val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
-    val longsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.LONG) }
-    val shortsState by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.SHORT) }
+    val longsState by produceState<List<Video>?>(Feed.cached(Core.LONG), upDone) { Feed.load(Core.LONG)?.let { value = it } }
+    val shortsState by produceState<List<Video>?>(Feed.cached(Core.SHORT), upDone) { Feed.load(Core.SHORT)?.let { value = it } }
     val longs = longsState.orEmpty()
     val shorts = shortsState.orEmpty()
     val rest = remember(longs) { longs.drop(1) }

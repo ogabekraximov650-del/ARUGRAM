@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         val ok = Core.load()
+        if (ok) Feed.preload(applicationContext)
         if (ok) Auth.init(applicationContext)
         lifecycleScope.launch { Auth.refresh() }
         setContent {

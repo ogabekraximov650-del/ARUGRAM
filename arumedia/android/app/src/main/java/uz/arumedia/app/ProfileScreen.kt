@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun ProfileScreen(bottomInset: Dp, user: User, onUpload: () -> Unit, onLogout: () -> Unit, onPlay: (Video) -> Unit, modifier: Modifier = Modifier) {
     // Yangi video yuklangach ro'yxat qayta olinadi.
     val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
-    val mineState by produceState<List<Video>?>(null, upDone) { value = Feed.mine() }
+    val mineState by produceState<List<Video>?>(Feed.cachedMine(), upDone) { Feed.mine()?.let { value = it } }
     val mine = mineState.orEmpty()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }

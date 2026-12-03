@@ -34,4 +34,18 @@ class FeedParseTest {
         assertEquals("Server javobi tushunarsiz", loginError(""))
         assertEquals("Server javobi tushunarsiz", loginError("{xato"))
     }
+
+    @Test
+    fun keshFormatiQaytaOqiladi() {
+        // Feed.store yozgan format (`{"items":[...]}`) parseFeed bilan aynan qaytib o'qilishi kerak
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val src = listOf(
+            Video(id = "v1", title = "A", channel = "K", viewsText = "5", durationText = "1:00", hue = 7, kind = 1,
+                media = "m.mp4", size = 123L, key = "00112233445566778899aabbccddeeff", cover = 1),
+            Video(id = "v2", title = "B", channel = "K2"),
+        )
+        val text = "{\"items\":" + json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(Video.serializer()), src) + "}"
+        assertEquals(src, parseFeed(text))
+    }
 }

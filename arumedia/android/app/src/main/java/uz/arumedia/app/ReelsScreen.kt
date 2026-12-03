@@ -46,7 +46,7 @@ private val TAG_SETS = listOf(listOf("#anime", "#sarguzasht", "#kulgi"), listOf(
 @Composable
 fun ReelsScreen(bottomInset: Dp, modifier: Modifier = Modifier) {
     val upDone = UploadManager.state.collectAsStateWithLifecycle().value is UpState.Done
-    val loaded by produceState<List<Video>?>(null, upDone) { value = Feed.load(Core.SHORT) }
+    val loaded by produceState<List<Video>?>(Feed.cached(Core.SHORT), upDone) { Feed.load(Core.SHORT)?.let { value = it } }
     val reels = loaded
     if (reels == null || reels.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
