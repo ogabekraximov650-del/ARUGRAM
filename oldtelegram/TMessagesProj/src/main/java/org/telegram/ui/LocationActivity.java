@@ -61,7 +61,7 @@ public class LocationActivity extends BaseFragment implements LocationListener, 
         public void onActivityCreated(Bundle savedInstanceState) {
             super.onActivityCreated(savedInstanceState);
             setupLocationListener();
-            googleMap = getMap();
+            googleMap = null; // yangi Maps SDK'da getMap() yo'q; xarita API kalitisiz baribir ishlamaydi
             if (googleMap == null) {
                 return;
             }
