@@ -21,14 +21,22 @@ object ELog {
 
     fun attach(ctx: Context) {
         try {
-            val f = File(ctx.filesDir, "engine.log")
+            val f = logFile(ctx)
             if (f.exists() && f.length() > MAX_BYTES) f.writeText("")
             file = f
         } catch (_: Throwable) {
         }
     }
 
-    fun logFile(ctx: Context): File = File(ctx.filesDir, "engine.log")
+    /** Jurnal papkasi: `Android/data/<paket>/files` (fayl menejerida ko'rinadi); bo'lmasa — ichki `files`. */
+    fun logFile(ctx: Context): File {
+        val dir = try {
+            ctx.getExternalFilesDir(null)?.also { it.mkdirs() }?.takeIf { it.isDirectory }
+        } catch (_: Throwable) {
+            null
+        } ?: ctx.filesDir
+        return File(dir, "engine.log")
+    }
 
     private fun write(level: String, msg: String) {
         val f = file ?: return
