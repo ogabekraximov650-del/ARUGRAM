@@ -115,7 +115,7 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
         if (idx < 0) return
         val orig = args[idx] as Intent
         make(orig)?.let {
-            ELog.i("servis -> stub: ${orig.component?.flattenToShortString() ?: orig.action} => ${it.component?.shortClassName}")
+            ELog.i("servis -> stub: ${orig.component?.flattenToShortString() ?: orig.action} (act=${orig.action}) => ${it.component?.shortClassName}")
             args[idx] = it
         }
     }
@@ -208,6 +208,7 @@ internal class AtmHandler(private val real: Any) : InvocationHandler {
         if (args != null && (method.name == "startActivity" || method.name == "startActivityAsUser")) {
             val first = args.firstOrNull { it is Intent } as? Intent
             if (first != null && addAccountRequest(first)) return 0
+            if (first != null) SignInWatcher.onActivity(first.component?.className)
             Hooks.rewrite(args)
             val idx = args.indexOfFirst { it is Intent }
             if (idx >= 0) {
