@@ -32,6 +32,9 @@ object GuestProcess {
             ELog.w("Android 10+ kerak — ilgaklar o'rnatilmadi")
             return
         }
+        // Ombor ildizini ilgaklardan OLDIN hisoblab qo'yamiz: getExternalFilesDir ichida PackageManager chaqiriladi,
+        // ilgak o'rnatilgach esa (PmHandler -> GuestPackages -> Engine.root) cheksiz rekursiya (StackOverflow) bo'ladi.
+        step("ombor") { Engine.root(ctx) }
         step("hidden-api") { check(HiddenApi.exemptAll()) { "bypass ishlamadi" } }
         val atClass = Refl.cls("android.app.ActivityThread")
         val at = Refl.method(atClass, "currentActivityThread").invoke(null) ?: run {
