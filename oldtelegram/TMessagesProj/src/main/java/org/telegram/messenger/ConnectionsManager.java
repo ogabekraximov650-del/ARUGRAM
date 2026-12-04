@@ -188,11 +188,14 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 //                    datacenter.port = 443;
 //                    datacenters.put(datacenter.datacenterId, datacenter);
 
-                    Datacenter datacenter = new Datacenter();
-                    datacenter.datacenterId = 1;
-                    datacenter.address = "149.154.167.51";
-                    datacenter.port = 443;
-                    datacenters.put(datacenter.datacenterId, datacenter);
+                    String[] dcAddr = {"149.154.175.53", "149.154.167.51", "149.154.175.100", "149.154.167.91", "91.108.56.130"};
+                    for (int a = 0; a < dcAddr.length; a++) {
+                        Datacenter datacenter = new Datacenter();
+                        datacenter.datacenterId = a + 1;
+                        datacenter.address = dcAddr[a];
+                        datacenter.port = 443;
+                        datacenters.put(datacenter.datacenterId, datacenter);
+                    }
                 }
 
                 for (Datacenter datacenter : datacenters.values()) {
