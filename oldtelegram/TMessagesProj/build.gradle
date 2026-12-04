@@ -1,49 +1,48 @@
-buildscript {
-    repositories {
-        mavenCentral()
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'org.telegram.messenger'
+    compileSdk 34
+
+    defaultConfig {
+        // Rasmiy Telegram (`org.telegram.messenger`) bilan to'qnashmasligi uchun boshqa paket nomi.
+        applicationId 'uz.arumediatv.oldtelegram'
+        minSdk 21
+        // 24: Android 14/15 targetSdk'si past ilovani o'rnatishga ruxsat bermaydi.
+        targetSdk 24
+        versionCode 91
+        versionName '1.2.4'
+        ndk { abiFilters 'armeabi-v7a', 'x86' }
     }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:0.5.+'
+
+    sourceSets {
+        main {
+            // Tayyor native kutubxona (libtmessages.so): libs/<abi>/
+            jniLibs.srcDirs = ['libs']
+        }
     }
-}
-apply plugin: 'android'
 
-repositories {
-    mavenCentral()
-}
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
 
-task nativeLibsToJar(
-    type: Zip,
-    description: 'create a jar archive of the native libs') {
-    destinationDir file("$buildDir/native-libs")
-    baseName 'native-libs'
-    extension 'jar'
-    from fileTree(dir: 'libs', include: '**/*.so')
-    into 'lib/'
-}
+    useLibrary 'org.apache.http.legacy'
 
-tasks.withType(Compile) {
-    options.encoding = "UTF-8"
-}
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
 
-tasks.withType(Compile) {
-    compileTask -> compileTask.dependsOn(nativeLibsToJar)
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
 }
 
 dependencies {
-    compile 'com.actionbarsherlock:actionbarsherlock:4.4.0@aar'
-    compile 'com.google.android.gms:play-services:3.1.+'
-    compile 'net.hockeyapp.android:HockeySDK:3.0.0'
-    compile 'com.android.support:support-v4:18.0.+'
-    compile fileTree(dir: "$buildDir/native-libs", include: '*.jar')
-}
-
-android {
-    compileSdkVersion 18
-    buildToolsVersion "17.0.0"
-
-    defaultConfig {
-        minSdkVersion 8
-        targetSdkVersion 18
-    }
+    implementation project(':actionbarsherlock')
+    implementation 'com.android.support:support-v4:28.0.0'
+    implementation 'com.google.android.gms:play-services-maps:16.1.0'
+    implementation 'com.google.android.gms:play-services-gcm:16.1.0'
+    implementation files('libs/HockeySDK-3.0.0.jar')
 }

@@ -1,1 +1,11 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'oldtelegram'
 include ':TMessagesProj'
+// ActionBarSherlock 4.4.0 manba kodi CI'da (`oldtelegram.yml`) klonlanadi (eski 2013 ko'rinishi saqlansin).
+include ':actionbarsherlock'
