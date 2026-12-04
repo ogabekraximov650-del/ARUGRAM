@@ -26,6 +26,26 @@ import java.lang.reflect.Proxy
 internal object AccountsHook {
     private const val IFACE = "android.accounts.IAccountManager"
 
+    /** Virtual autentifikatordan "hisob qo'shish" sahifasini so'raydi va uni ochadi. Autentifikator bo'lmasa — false. */
+    fun startAddAccount(type: String): Boolean {
+        if (Authenticators.find(type) == null) return false
+        val options = Bundle()
+        callAuthenticatorCb(type, options, { b ->
+            @Suppress("DEPRECATION")
+            val i = b.getParcelable<Intent>("intent")
+            if (i != null) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ELog.i("hisob qo'shish sahifasi ochilmoqda: ${i.component?.flattenToShortString()}")
+                GuestProcess.app.startActivity(i)
+            } else {
+                ELog.i("addAccount natijasi (intent yo'q): ${b.keySet()}")
+            }
+        }, { ELog.e("addAccount xatosi: $it") }) { auth, resp ->
+            callIface(auth, "addAccount", resp, type, null, null, options)
+        }
+        return true
+    }
+
     fun install() {
         val sm = Refl.cls("android.os.ServiceManager")
         @Suppress("UNCHECKED_CAST")
@@ -43,7 +63,6 @@ internal object AccountsHook {
 }
 
 private class AccountsHandler(private val real: Any, private val binder: () -> IBinder) : InvocationHandler {
-    private val main = Handler(Looper.getMainLooper())
 
     private fun virtualType(type: String?): Boolean = type != null && Authenticators.find(type) != null
 
@@ -179,50 +198,57 @@ private class AccountsHandler(private val real: Any, private val binder: () -> I
         }
     }
 
-    private fun callIface(target: Any, name: String, vararg args: Any?) {
-        val m = target.javaClass.methods.firstOrNull { it.name == name && it.parameterTypes.size == args.size }
-            ?: error("autentifikatorda $name yo'q")
-        m.invoke(target, *args)
-    }
+    private fun callIface(target: Any, name: String, vararg args: Any?) = uz.aruspace.app.engine.callIface(target, name, *args)
 
-    /** Virtual autentifikator servisiga ulanib, `work` ni bajaradi; natija `resp` (IAccountManagerResponse) ga uzatiladi. */
-    private fun callAuthenticator(type: String, resp: Any?, options: Bundle, work: (Any, Any) -> Unit) {
-        val t = Authenticators.find(type) ?: error("autentifikator topilmadi: $type")
-        options.putInt("callerUid", Process.myUid())
-        options.putInt("callerPid", Process.myPid())
-        options.putString("androidPackageName", GuestProcess.hostPkg)
-        val intent = Intent("android.accounts.AccountAuthenticator").setComponent(ComponentName(t.pkg, t.cls))
-        val ctx = GuestProcess.app
-        lateinit var conn: ServiceConnection
-        val response = AuthResponse { code, bundle, err ->
+    private fun callAuthenticator(type: String, resp: Any?, options: Bundle, work: (Any, Any) -> Unit) =
+        callAuthenticatorCb(type, options, { respond(resp, it) }, { fail(resp, it) }, work)
+}
+
+private val mainHandler = Handler(Looper.getMainLooper())
+
+internal fun callIface(target: Any, name: String, vararg args: Any?) {
+    val m = target.javaClass.methods.firstOrNull { it.name == name && it.parameterTypes.size == args.size }
+        ?: error("autentifikatorda $name yo'q")
+    m.invoke(target, *args)
+}
+
+/** Virtual autentifikator servisiga ulanib, `work` ni bajaradi; natija `onResult`/`onError` ga keladi. */
+internal fun callAuthenticatorCb(type: String, options: Bundle, onResult: (Bundle) -> Unit, onError: (String) -> Unit, work: (Any, Any) -> Unit) {
+    val t = Authenticators.find(type) ?: run { onError("autentifikator topilmadi: $type"); return }
+    options.putInt("callerUid", Process.myUid())
+    options.putInt("callerPid", Process.myPid())
+    options.putString("androidPackageName", GuestProcess.hostPkg)
+    val intent = Intent("android.accounts.AccountAuthenticator").setComponent(ComponentName(t.pkg, t.cls))
+    val ctx = GuestProcess.app
+    lateinit var conn: ServiceConnection
+    val response = AuthResponse { code, bundle, err ->
+        try {
+            when (code) {
+                1 -> onResult(bundle ?: Bundle())
+                3 -> onError(err ?: "xato")
+            }
+        } catch (e: Throwable) {
+            ELog.w("autentifikator javobi: ${e.message}")
+        }
+        if (code != 2) mainHandler.post { try { ctx.unbindService(conn) } catch (_: Throwable) {} }
+    }
+    conn = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             try {
-                when (code) {
-                    1 -> respond(resp, bundle ?: Bundle())
-                    3 -> fail(resp, err ?: "xato")
-                }
+                val auth = Refl.cls("android.accounts.IAccountAuthenticator\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, service)!!
+                ELog.i("autentifikatorga ulandi: ${t.pkg}/${t.cls}")
+                work(auth, response.iface)
             } catch (e: Throwable) {
-                ELog.w("autentifikator javobi: ${e.message}")
+                ELog.e("autentifikator chaqiruvi", e.cause ?: e)
+                onError((e.cause ?: e).message ?: "xato")
             }
-            if (code != 2) main.post { try { ctx.unbindService(conn) } catch (_: Throwable) {} }
         }
-        conn = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                try {
-                    val auth = Refl.cls("android.accounts.IAccountAuthenticator\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, service)!!
-                    ELog.i("autentifikatorga ulandi: ${t.pkg}/${t.cls}")
-                    work(auth, response.iface)
-                } catch (e: Throwable) {
-                    ELog.e("autentifikator chaqiruvi", e.cause ?: e)
-                    fail(resp, (e.cause ?: e).message ?: "xato")
-                }
-            }
 
-            override fun onServiceDisconnected(name: ComponentName?) {}
-        }
-        val ok = ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
-        ELog.i("autentifikatorga bind: ${t.pkg}/${t.cls} -> $ok")
-        if (!ok) fail(resp, "autentifikatorga ulanib bo'lmadi")
+        override fun onServiceDisconnected(name: ComponentName?) {}
     }
+    val ok = ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
+    ELog.i("autentifikatorga bind: ${t.pkg}/${t.cls} -> $ok")
+    if (!ok) onError("autentifikatorga ulanib bo'lmadi")
 }
 
 /** `IAccountAuthenticatorResponse` (oneway): autentifikator natijani shu Binder orqali qaytaradi. */

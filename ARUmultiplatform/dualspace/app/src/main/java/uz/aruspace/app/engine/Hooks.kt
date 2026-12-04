@@ -131,7 +131,12 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
                 4, 5 -> Router.serviceStub(it)
                 else -> null
             }
-            if (stub != null) arr[j] = stub
+            if (stub != null) {
+                arr[j] = stub
+                ELog.i("PendingIntent(type=$type) -> stub: ${it.component?.flattenToShortString() ?: it.action}")
+            } else if (it.component != null || it.`package` != null) {
+                ELog.i("PendingIntent(type=$type) o'zgarmadi: ${it.component?.flattenToShortString() ?: it.action} pkg=${it.`package`}")
+            }
         }
     }
 
@@ -174,6 +179,13 @@ internal class PmHandler(private val real: Any) : InvocationHandler {
                 "getApplicationInfo" -> (a?.getOrNull(0) as? String)?.let { n -> GuestPackages.info(n)?.let { return it.ai } }
                 "getActivityInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.activities?.firstOrNull { it.name == c.className }?.let { return it } }
                 "getServiceInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.services?.firstOrNull { it.name == c.className }?.let { return it } }
+                "getPackagesForUid" -> if ((a?.getOrNull(0) as? Int) == android.os.Process.myUid()) {
+                    // GMS chaqiruvchi paket nomini UID bo'yicha tekshiradi: virtual paketlar ham shu UID'da ishlaydi.
+                    return (listOf(GuestProcess.hostPkg) + GuestPackages.installed()).toTypedArray()
+                }
+                "getNameForUid" -> if ((a?.getOrNull(0) as? Int) == android.os.Process.myUid()) return GuestProcess.hostPkg
+                "getPackageUid" -> (a?.getOrNull(0) as? String)?.let { if (GuestPackages.exists(it)) return android.os.Process.myUid() }
+                "checkPermission" -> (a?.getOrNull(1) as? String)?.let { if (GuestPackages.exists(it)) return 0 }
                 "getReceiverInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.receivers?.firstOrNull { it.name == c.className }?.let { return it } }
                 "getProviderInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.providers?.firstOrNull { it.name == c.className }?.let { return it } }
             }
@@ -190,7 +202,9 @@ internal class PmHandler(private val real: Any) : InvocationHandler {
 /** IActivityTaskManager: virtual ilova activity'si ochilsa — stub orqali; tashqi bo'lsa — paket nomini almashtirib. */
 internal class AtmHandler(private val real: Any) : InvocationHandler {
     override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
-        if (args != null && method.name == "startActivity") {
+        if (args != null && (method.name == "startActivity" || method.name == "startActivityAsUser")) {
+            val first = args.firstOrNull { it is Intent } as? Intent
+            if (first != null && addAccountRequest(first)) return 0
             Hooks.rewrite(args)
             val idx = args.indexOfFirst { it is Intent }
             if (idx >= 0) {
@@ -210,4 +224,14 @@ internal class AtmHandler(private val real: Any) : InvocationHandler {
     }
 
     private fun redirect(intent: Intent): Intent? = Router.activityStub(intent)
+
+    /** Ilova "hisob qo'shish" sahifasini ochmoqchi (Sozlama) — virtual autentifikator orqali ochamiz. */
+    private fun addAccountRequest(intent: Intent): Boolean {
+        val a = intent.action ?: return false
+        if (a != "android.settings.ADD_ACCOUNT_SETTINGS" && a != "android.settings.ADD_ACCOUNT") return false
+        val wanted = intent.getStringArrayExtra("account_types")?.toList().orEmpty()
+        val type = wanted.firstOrNull { Authenticators.find(it) != null } ?: (if (wanted.isEmpty()) "com.google" else return false)
+        ELog.i("hisob qo'shish so'rovi ($a, $type) -> virtual autentifikator")
+        return AccountsHook.startAddAccount(type)
+    }
 }
