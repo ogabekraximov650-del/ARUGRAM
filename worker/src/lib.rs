@@ -6786,6 +6786,99 @@ fn season_of_file(name: &str) -> Option<(i64, i64)> {
     Some((a.parse().ok()?, s.parse().ok()?))
 }
 
+// ── HAQIQIY TO'SIQ: PULLIK QISM FAYLI VA KALITI ─────────────────
+//
+// TOPILGAN MUAMMO: `free` belgisi faqat ilova interfeysi uchun edi — server
+// pullik qismning faylini va ochish kalitini obunasiz foydalanuvchiga ham
+// berardi. Fayllar shifrlangan, shu sabab to'siq — KALIT va fayl nusxasini
+// BERMASLIK: `/api/tg/deliver` (fayl + `keys`) va `/api/vd/info` (`key`)
+// ikkalasi shu funksiyadan o'tadi. (`/api/play/vd~...` faqat shifrlangan
+// baytlarni beradi, kalitsiz ular ma'nosiz.)
+//
+// Qoida: pullik bo'limning (qismlari birdan ko'p) 1-qismi hamma uchun ochiq,
+// boshqa qismlari — faqat faol obunali foydalanuvchi va admin uchun.
+
+/// Qism fayli nomi ochiq (bepul) fayl nomlari ro'yxatidagi qismga tegishlimi
+/// (asl video bo'laklari `<asl>.p<N>` ham shu qismniki).
+fn name_in_free_set(name: &str, free_names: &[String], origin: &str) -> bool {
+    free_names.iter().any(|f| f == name)
+        || (!origin.is_empty() && origin_part_index(origin, name).is_some())
+}
+
+/// Berilgan fayl nomlaridan foydalanuvchi OLA OLMAYDIGANLARI (pullik bo'limning
+/// bepul bo'lmagan qismlari). `until` — obuna tugashi, ma'lum bo'lsa (yo'q bo'lsa
+/// bazadan o'qiladi). Qism bo'lmagan nomlar (rasm, yozishma) hech qachon rad etilmaydi.
+async fn paid_episode_denied(
+    env: &Env,
+    user: &Value,
+    names: &[String],
+    until: Option<i64>,
+) -> std::collections::HashSet<String> {
+    let mut denied = std::collections::HashSet::new();
+    if is_admin(user) {
+        return denied;
+    }
+    let mut by_season: std::collections::HashMap<(i64, i64), Vec<&String>> = std::collections::HashMap::new();
+    for n in names {
+        if let Some(k) = season_of_file(n) {
+            by_season.entry(k).or_default().push(n);
+        }
+    }
+    if by_season.is_empty() {
+        return denied;
+    }
+    let until = match until {
+        Some(u) => u,
+        None => sub_until(env, user["id"].as_i64().unwrap_or(0)).await,
+    };
+    if until > now_ms() {
+        return denied;
+    }
+    let paid = paid_seasons(env).await;
+    for (key, files) in by_season {
+        if !paid.contains(&key) {
+            continue;
+        }
+        // Bo'limning ko'rinadigan qismlari (ro'yxat bilan bir xil qoida: birinchi tayyor
+        // bo'lmaganda to'xtaydi). Bazaga javob bermasa — rad etiladi (xavfsiz tomon).
+        let res = turso_exec(env,
+            "SELECT * FROM epizod_db WHERE anime_id=? AND season_id=? ORDER BY epizod_number ASC",
+            vec![TursoArg::int(key.0), TursoArg::int(key.1)]).await;
+        let mut free_names: Vec<String> = Vec::new();
+        let mut free_origin = String::new();
+        if let Ok(res) = res {
+            let cols = res["cols"].as_array().cloned().unwrap_or_default();
+            let mut ready: Vec<Value> = Vec::new();
+            for r in res["rows"].as_array().cloned().unwrap_or_default().iter() {
+                let obj = with_encrypted_origin(row_to_obj(&cols, r.as_array().unwrap_or(&vec![])));
+                if !episode_ready(&obj) {
+                    break;
+                }
+                ready.push(obj);
+            }
+            if ready.len() > 1 {
+                let first = &ready[0];
+                for q in QUALITIES.iter() {
+                    let v = bare_name(first[format!("url_{q}").as_str()].as_str().unwrap_or(""));
+                    if !v.is_empty() {
+                        free_names.push(v);
+                    }
+                }
+                free_origin = bare_name(first["origin_video"].as_str().unwrap_or(""));
+                if !free_origin.is_empty() {
+                    free_names.push(free_origin.clone());
+                }
+            }
+        }
+        for f in files {
+            if !name_in_free_set(f, &free_names, &free_origin) {
+                denied.insert(f.clone());
+            }
+        }
+    }
+    denied
+}
+
 /// Obuna tugash vaqti (ms). Obunasi yo'q bo'lsa 0.
 async fn sub_until(env: &Env, user: i64) -> i64 {
     let res = turso_exec(env, "SELECT expires_at FROM subs_db WHERE user_id=?",
@@ -15576,7 +15669,7 @@ async fn vd_user_route(mut req: Request, env: &Env, path: &str, method: Method) 
     match (method, path) {
         (Method::Post, "/api/vd/info") => {
             let body: Value = req.json().await.unwrap_or(json!({}));
-            vd::info_for(env, me, admin, &body).await
+            vd::info_for(env, &u, me, admin, &body).await
         }
         // Kichik fayl (<= 18 MiB): worker o'zi shifrlab Telegram'ga saqlaydi (R2/Actions kerak emas).
         (Method::Put, "/api/vd/small") => {
@@ -15732,6 +15825,11 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
                         .collect()
                 })
                 .unwrap_or_default();
+            // HAQIQIY TO'SIQ: pullik bo'limning bepul bo'lmagan qismlari obunasiz BERILMAYDI
+            // (fayl ham, kalit ham) — `paid_episode_denied` izohiga qarang.
+            let until0 = res.get(1).and_then(first_row)
+                .and_then(|r| r["expires_at"].as_i64()).unwrap_or(0);
+            let denied = paid_episode_denied(env, &u, &names, Some(until0)).await;
             let found = res.first().cloned().unwrap_or(json!({}));
             let cols = found["cols"].as_array().cloned().unwrap_or_default();
             let mut keys = serde_json::Map::new();
@@ -15741,6 +15839,9 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
                 .filter_map(|o| {
                     let name = o["file_name"].as_str()?.to_string();
                     if foreign.contains(&name) && !allowed.contains(&name) {
+                        return None;
+                    }
+                    if denied.contains(&name) {
                         return None;
                     }
                     let key = o["file_key"].as_str().unwrap_or("");
@@ -15756,6 +15857,9 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
                 })
                 .collect();
             if pairs.is_empty() {
+                if !denied.is_empty() {
+                    return json_resp(&json!({"error": "subscription_required", "files": denied}), 402);
+                }
                 return json_resp(&json!({"error": "not_on_telegram"}), 404);
             }
             // Obuna faqat QISMLAR (ep_ va kodlanguncha ko'rsatiladigan
@@ -15763,10 +15867,8 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
             // rasmlar va yozishma fayllari obunasiz ham ko'rinadi.
             let until = res.get(1).and_then(first_row)
                 .and_then(|r| r["expires_at"].as_i64()).unwrap_or(0);
-            // TALAB (foydalanuvchi): "barcha animelar bepul bo'lsin, majburiy obunali
-            // (kanallarga a'zolik) bepul". Qismlar uchun pullik obuna TEKSHIRILMAYDI;
-            // pullik obuna endi faqat foydalanuvchi yasagan emoji/GIF/stiker
-            // yuborish uchun (`needs_pack_sub`). `until` ishlatilmaydi.
+            // Pullik bo'limlar qismlari yuqorida (`paid_episode_denied`) tekshirildi;
+            // emoji/GIF/stiker uchun obuna alohida (`needs_pack_sub`).
             let _ = until;
             // `keys_only`: faqat ochish kalitlari (fayl botga NUSXALANMAYDI). Web keshdagi
             // fayllarni ochish uchun kalitni har safar ONLAYN oladi (diskda saqlanmaydi).
@@ -17182,5 +17284,29 @@ mod paid_free_tests {
         // bepul bo'lim: hamma qism bepul
         assert!(episode_is_free(false, 0, 1));
         assert!(episode_is_free(false, 2, 3));
+    }
+}
+
+#[cfg(test)]
+mod paid_gate_tests {
+    use super::*;
+
+    #[test]
+    fn free_set_matches_files_and_origin_parts() {
+        let free = vec!["ep_1_2_10_720p.mp4".to_string(), "orig_bot_1_2_10_5.mp4".to_string()];
+        let origin = "orig_bot_1_2_10_5.mp4";
+        assert!(name_in_free_set("ep_1_2_10_720p.mp4", &free, origin));
+        assert!(name_in_free_set("orig_bot_1_2_10_5.mp4.p3", &free, origin));
+        assert!(!name_in_free_set("ep_1_2_11_720p.mp4", &free, origin));
+        assert!(!name_in_free_set("orig_bot_1_2_11_6.mp4.p0", &free, origin));
+        assert!(!name_in_free_set("ep_1_2_11_720p.mp4", &[], ""));
+    }
+
+    #[test]
+    fn season_of_file_only_for_episode_files() {
+        assert_eq!(season_of_file("ep_7_2_15_720p.mp4"), Some((7, 2)));
+        assert_eq!(season_of_file("orig_bot_7_2_15_1.mp4"), Some((7, 2)));
+        assert_eq!(season_of_file("avatar_5_abc.jpg"), None);
+        assert_eq!(season_of_file("chat_5_abc.mp4"), None);
     }
 }

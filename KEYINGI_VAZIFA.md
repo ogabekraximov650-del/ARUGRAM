@@ -8119,3 +8119,12 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - `/api/play/*`, `/api/warm/*`, `/api/media/*`: sessiyani ham, obunani ham tekshirmaydi — faqat `app_gate` (`X-App-Sig` yoki `?t=` token). Token esa ilova ichidagi (chiqarib olinadigan) sirdan yasaladi (`app_play_token`), ya'ni qismning fayl nomini bilgan har kim video oqimini oladi.
 - `/api/vd/*` foydalanuvchi yo'llari (`vd_user_route`) faqat yuklash/info uchun; o'qish `/api/play/vd~...` orqali — u ham obunasiz.
 - Demak "pullik" hozir faqat interfeys belgisi. Haqiqiy to'siq uchun: `deliver` da `season_of_file` (hozir ishlatilmaydi) + `paid_seasons` + `sub_until` tekshiruvi, va pleyer tokenini server obunani tekshirib bergan holda berishi kerak (oldingi `X-App-Sig`/video-token muhokamasi bilan bog'liq). Hali tuzatilmadi — qaror kutilmoqda.
+
+### Haqiqiy to'siq qo'yildi + kartadagi "Pullik" belgisi olib tashlandi — 2026-12-04
+
+- **To'siq** (`worker/src/lib.rs` `paid_episode_denied`): pullik bo'limning (qismlari > 1) 1-qismidan boshqa qismlari faqat faol obunali foydalanuvchi va admin uchun. Qism fayli nomidan (`ep_<a>_<s>_...`, `orig_<kim>_<a>_<s>_...`, `season_of_file`) bo'lim aniqlanadi, `paid_seasons` bilan solishtiriladi, bepul qism fayllari `epizod_db` dan olinadi (asl video bo'laklari `.pN` ham).
+- Qo'llangan joylar: `POST /api/tg/deliver` (fayl nusxasi ham, `keys` ham; hammasi rad etilsa — `402 {"error":"subscription_required"}`), `POST /api/vd/info` (rad etilgan qism javobda yo'q, kalit berilmaydi; `denied` ro'yxati qaytadi).
+- Nega kalit: fayllar shifrlangan; `/api/play/vd~...` faqat shifrlangan baytlarni beradi, kalitsiz foydasiz.
+- Obunasiz foydalanuvchi sarflaydigan qo'shimcha so'rov faqat qism fayllarida (rasmlarga ta'sir yo'q).
+- **Qolgan bo'shliqlar:** (1) eski B2 yo'li `/api/play/<ep_...>`, `/api/warm/` (vd~ bo'lmagan) sessiyasiz — ular hozir qism uchun ishlatilmaydi, lekin kerak bo'lsa alohida yopiladi; (2) obuna paytida telefonga saqlangan kalit/fayl obuna tugagach ham telefonda ochiladi; (3) ilova 402 javobini hali chiroyli ko'rsatmaydi (video "ochilmadi" bo'ladi) — "Obuna kerak" oynasi alohida vazifa.
+- **Kartalar:** `SeasonCard.kt` va `SearchScreen.kt` dan "Pullik" belgisi olib tashlandi (`PaidBadge` funksiyasi qoldi — boshqa joyga qo'yish uchun). `SeasonTabs.kt` dagi bo'lim tanlagichidagi "Pullik" yozuvi o'zgarmadi.

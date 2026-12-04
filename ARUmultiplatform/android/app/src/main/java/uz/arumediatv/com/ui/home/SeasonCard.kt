@@ -116,7 +116,6 @@ fun SeasonCard(season: Season, onClick: () -> Unit, modifier: Modifier = Modifie
                         Text(androidx.compose.runtime.remember(season.views) { formatCompact(season.views) }, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (season.free == false) PaidBadge()
             }
         }
 

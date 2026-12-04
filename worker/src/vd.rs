@@ -1169,7 +1169,7 @@ fn clean_names(body: &Value) -> Vec<String> {
 }
 
 /// `info` + RUXSAT (kalit faqat egasiga): `orig_` — admin; `chat_<id>_` — egasi, admin yoki shu suhbatdagi xabar ishtirokchisi; `pki_<id>_` — egasi yoki admin.
-pub(crate) async fn info_for(env: &Env, me: i64, admin: bool, body: &Value) -> Result<Response> {
+pub(crate) async fn info_for(env: &Env, user: &Value, me: i64, admin: bool, body: &Value) -> Result<Response> {
     let mut names = clean_names(body);
     names.retain(|n| {
         if admin { return true }
@@ -1189,13 +1189,16 @@ pub(crate) async fn info_for(env: &Env, me: i64, admin: bool, body: &Value) -> R
         let allowed: std::collections::HashSet<String> = rows_of(&r).iter().filter_map(|x| x["media_file"].as_str().map(String::from)).collect();
         names.retain(|n| !foreign.contains(n) || allowed.contains(n));
     }
+    // HAQIQIY TO'SIQ: pullik bo'limning bepul bo'lmagan qismlari obunasiz ro'yxatga kirmaydi (kalit berilmaydi).
+    let denied = crate::paid_episode_denied(env, user, &names, None).await;
+    names.retain(|n| !denied.contains(n));
     if names.is_empty() {
-        return ok_nostore(json!({"files": {}}));
+        return ok_nostore(json!({"files": {}, "denied": denied}));
     }
     let m = meta_many(env, &names).await?;
     attach_sweep(env).await;
     let files: serde_json::Map<String, Value> = m.iter().map(|(k, v)| (k.clone(), client_view(v))).collect();
-    ok_nostore(json!({"files": files}))
+    ok_nostore(json!({"files": files, "denied": denied}))
 }
 
 /// `POST /api/vd/info {names:[...]}` -> `{files:{nom:{state,size,chunks,stored,key}}}`. Kalit faqat kirgan foydalanuvchiga beriladi

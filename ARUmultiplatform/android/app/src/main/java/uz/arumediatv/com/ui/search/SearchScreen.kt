@@ -125,14 +125,13 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onClear: () -
     }
 }
 
-/** Qidiruv natijasi kartasi (Flutter `_SeasonSearchCard`): tepada rasm ("Pullik" belgisi bilan), pastda nom va janr. */
+/** Qidiruv natijasi kartasi (Flutter `_SeasonSearchCard`): tepada rasm, pastda nom va janr. */
 @Composable
 private fun SearchCard(season: Season, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().aspectRatio(0.68f).clip(shape).background(AruColors.Card).border(1.dp, AruColors.Border, shape).clickable(onClick = onClick)) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color.White.copy(alpha = 0.10f))) {
             uz.arumediatv.com.ui.common.TgImage(season.photoUrl, Modifier.fillMaxSize(), maxPx = 540)
-            if (season.free == false) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { uz.arumediatv.com.ui.home.PaidBadge() }
         }
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
             Text(season.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
