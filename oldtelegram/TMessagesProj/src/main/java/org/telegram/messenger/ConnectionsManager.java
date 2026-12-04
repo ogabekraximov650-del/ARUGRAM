@@ -418,6 +418,13 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         Utilities.stageQueue.postRunnable(new Runnable() {
             @Override
             public void run() {
+                TLObject localResp = org.telegram.tl2.Compat.localResponse(rpc);
+                if (localResp != null) {
+                    if (completionBlock != null) {
+                        completionBlock.run(localResp, null);
+                    }
+                    return;
+                }
                 RPCRequest request = new RPCRequest();
                 request.token = requestToken;
                 request.flags = requestClass;
