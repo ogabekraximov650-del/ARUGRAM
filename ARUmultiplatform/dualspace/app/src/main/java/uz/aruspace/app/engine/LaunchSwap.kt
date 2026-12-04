@@ -93,5 +93,6 @@ object LaunchSwap {
         @Suppress("DEPRECATION")
         val real = stub.getParcelableExtra<Intent>(Engine.EXTRA_INTENT) ?: return
         Refl.set(data, field, real)
+        if (real.action == "android.accounts.AccountAuthenticator") ELog.i("autentifikator xabari ($field): ${real.component?.shortClassName}")
     }
 }

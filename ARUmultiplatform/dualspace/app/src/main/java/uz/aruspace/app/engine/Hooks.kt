@@ -90,6 +90,7 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
                     if (method.name.startsWith("bind")) (args?.firstOrNull { it is Intent } as? Intent)?.let { SignInWatcher.onBind(it) }
                     redirectIntent(args) { Router.serviceStub(it) }
                 }
+                "publishService" -> ELog.i("publishService: binder=${args?.getOrNull(2)?.let { it.javaClass.simpleName } ?: "NULL"}")
                 "setServiceForeground" -> args?.forEach { if (it is android.app.Notification) NotificationFix.fix(it) }
                 "getIntentSender", "getIntentSenderWithFeature" -> redirectSender(args)
                 "checkPermission" -> if (args != null && args.size >= 3 && args[2] == android.os.Process.myUid() && virtualPermission(args[0] as? String)) return 0

@@ -27,8 +27,17 @@ internal object AccountsHook {
     private const val IFACE = "android.accounts.IAccountManager"
 
     /** Virtual autentifikatordan "hisob qo'shish" sahifasini so'raydi va uni ochadi. Autentifikator bo'lmasa — false. */
+    @Volatile
+    private var lastAdd = 0L
+
     fun startAddAccount(type: String): Boolean {
         if (Authenticators.find(type) == null) return false
+        val now = System.currentTimeMillis()
+        if (now - lastAdd < 30_000) {
+            ELog.i("hisob qo'shish so'rovi takrorlandi — o'tkazib yuborildi")
+            return true
+        }
+        lastAdd = now
         val options = Bundle()
         callAuthenticatorCb(type, options, { b ->
             @Suppress("DEPRECATION")
@@ -221,6 +230,7 @@ internal fun callAuthenticatorCb(type: String, options: Bundle, onResult: (Bundl
     val intent = Intent("android.accounts.AccountAuthenticator").setComponent(ComponentName(t.pkg, t.cls))
     val ctx = GuestProcess.app
     lateinit var conn: ServiceConnection
+    var connected = false
     val response = AuthResponse { code, bundle, err ->
         try {
             when (code) {
@@ -236,6 +246,7 @@ internal fun callAuthenticatorCb(type: String, options: Bundle, onResult: (Bundl
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             try {
                 val auth = Refl.cls("android.accounts.IAccountAuthenticator\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, service)!!
+                connected = true
                 ELog.i("autentifikatorga ulandi: ${t.pkg}/${t.cls}")
                 work(auth, response.iface)
             } catch (e: Throwable) {
@@ -244,8 +255,23 @@ internal fun callAuthenticatorCb(type: String, options: Bundle, onResult: (Bundl
             }
         }
 
-        override fun onServiceDisconnected(name: ComponentName?) {}
+        override fun onServiceDisconnected(name: ComponentName?) {
+            ELog.w("autentifikator ulanishi uzildi: ${t.cls}")
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            ELog.e("autentifikator onBind NULL qaytardi: ${t.cls}")
+            onError("autentifikator javob bermadi (null)")
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            ELog.e("autentifikator jarayoni o'ldi: ${t.cls}")
+            onError("autentifikator jarayoni to'xtadi")
+        }
     }
+    mainHandler.postDelayed({
+        if (!connected) ELog.w("autentifikator 40 soniyada ulanmadi: ${t.cls}")
+    }, 40_000)
     val ok = ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
     ELog.i("autentifikatorga bind: ${t.pkg}/${t.cls} -> $ok")
     if (!ok) onError("autentifikatorga ulanib bo'lmadi")

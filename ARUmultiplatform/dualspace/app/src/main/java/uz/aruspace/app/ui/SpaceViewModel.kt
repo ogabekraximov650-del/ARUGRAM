@@ -169,7 +169,7 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
     /** Sozlama: virtual Google xizmatlari orqali hisob qo'shish sahifasini ochadi. */
     fun addGoogleAccount(ctx: Context) {
         val err = Engine.launchAddAccount(ctx)
-        if (err != null) showMessage(err)
+        showMessage(err ?: "Google xizmatlari ochilmoqda — 20-30 soniya kuting, qayta bosmang.")
     }
 
     fun shareLog(ctx: Context) {
