@@ -8149,3 +8149,22 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Ilova (`VdApi.kt`): `gated` qism kaliti diskka YOZILMAYDI, xotirada 10 daqiqa (`GATED_TTL_MS`), undan keyin har ochilganda serverdan qayta so'raladi — obuna tugasa yangi ochilish yopiladi. Eski ilovada diskka yozilgan `ep_`/`orig_` kalitlari bekor (yangi format `|1`).
 - Oqibat: pullik qismlar oflayn ochilmaydi (yuklab olingan bo'lsa ham internet va obuna kerak).
 - Qolgan bo'shliqlar: (a) shifrlangan baytlar (`/api/play/vd~...`) hamon sessiyasiz — kalitsiz foydasiz, shuning uchun alohida yopilmadi; (b) eski Telegram yo'li (`rust_tg_set_keys`) kalitlarni yadroda saqlashi mumkin — vd yo'li bo'lmagan fayllar uchungina ishlatiladi, tekshirilmadi; (c) bo'lim bepul bo'lgan paytda saqlangan kalit keyin bo'lim pulliga o'tganda telefonda qoladi; (d) obunali foydalanuvchi kalitni qo'lda olib ulashishi mumkin (har qanday tizimda shunday).
+
+## oldtelegram: 2013-yilgi Telegram ko'rinishi, hozirgi serverga ulangan (2026-12)
+
+**Nima:** `oldtelegram/` — Telegram for Android 1.2.4 (2013, GPL v2) ning birinchi kodi. Ekranlar va ishlash tartibi o'sha-o'sha; faqat server bilan gaplashish qatlami yangilandi. APK `oldtelegram.yml` workflow'ida yig'iladi, emulator (Android 10) sinovidan o'tadi va Telegram "Saqlangan xabarlar"ga yuboriladi.
+
+**Nega kerak bo'ldi:** eski kod 8-qatlam (layer 8) bilan gaplashadi, server esa `CONNECTION_LAYER_INVALID` deb rad etadi. MTProto 1.0 shifrlash va eski RSA kalit hozir ham ishlaydi (tekshirildi), shuning uchun faqat TL (so'rov/javob formati) almashtirildi.
+
+**Arxitektura (`oldtelegram/TMessagesProj/src/main/java/org/telegram/tl2/`):**
+- `assets/tl_schema.txt` — rasmiy sxema (core.telegram.org/schema/json), 225-qatlam. Qatlam raqami `Schema.LAYER`.
+- `Schema`/`Codec`/`TObj` — sxema bo'yicha umumiy o'qish-yozish (flags bilan), har bir tur uchun alohida klass yo'q.
+- `Compat` — tarjimon: eski so'rov obyekti → zamonaviy `TObj` (`toModern`), zamonaviy javob → eski obyekt (`toOld`). `wrap` so'rovni `invokeWithLayer(initConnection(...))` ga o'raydi. `localResponse` — zamonaviyda yo'q so'rovlarga tarmoqsiz javob (registerDevice, wallpapers va h.k.).
+- `IdMap` — zamonaviy id 64-bit, eski kod 32-bit: katta id'lar kichikka o'giriladi (`idmap.dat`), access_hash'lar ham shu yerda. Kanallar eski kodda oddiy chat sifatida ko'rinadi.
+- `FileLoc` — eski (volume_id, local_id, secret) ↔ zamonaviy `inputFileLocation` (file_reference bilan; xotirada).
+- `TLClassStore.TLdeserialize` va `ConnectionsManager.wrapInLayer/performRpc` shu qatlamga ulangan.
+- Boshlang'ich DC'lar: DC1..DC5 (`ConnectionsManager.loadSession`).
+
+**Tekshirilgan (emulator, haqiqiy server):** ulanish, kalit almashish, `auth.sendCode` → "Your code" ekrani.
+**Tekshirilmagan:** kodni tasdiqlash va undan keyingi barcha ekranlar (chatlar, xabarlar, kontaktlar, rasm yuklash) — kod yozilgan, lekin haqiqiy akkauntda sinalmagan.
+**Qo'llab-quvvatlanmaydi hozircha:** rasm/video yuborish, uzatish (forward), qidiruv, kontakt import, yashirin chat (secret chat), 2FA parol, guruh yaratish/tahrirlash (so'rovlar tarjima qilinmagan: `Compat.toModern2` ga qo'shish kerak).
