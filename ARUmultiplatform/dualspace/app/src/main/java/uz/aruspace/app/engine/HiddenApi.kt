@@ -18,7 +18,7 @@ object HiddenApi {
             val getDeclaredMethod = Class::class.java.getDeclaredMethod(
                 "getDeclaredMethod",
                 String::class.java,
-                Array<Class<*>>::class.java,
+                arrayOfNulls<Class<*>>(0).javaClass, // Class[].class
             )
             val vmRuntime = forName.invoke(null, "dalvik.system.VMRuntime") as Class<*>
             val getRuntime = getDeclaredMethod.invoke(vmRuntime, "getRuntime", null) as Method
