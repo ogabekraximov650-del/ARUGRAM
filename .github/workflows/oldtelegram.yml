@@ -86,6 +86,7 @@ jobs:
           F=TMessagesProj/src/main/java/org/telegram/ui/ScreenSlidePageFragmentPhone.java
           if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
             sed -i "s/req.api_hash = \"[0-9a-f]*\";/req.api_hash = \"$TG_API_HASH\";/; s/req.api_id = [0-9]*;/req.api_id = $TG_API_ID;/" "$F"
+            sed -i "s/API_ID = [0-9]*;/API_ID = $TG_API_ID;/" TMessagesProj/src/main/java/org/telegram/messenger/ConnectionsManager.java
             echo "✅ API id/hash secret'dan qo'yildi"
           else
             echo "⚠️  TG_API_ID/TG_API_HASH yo'q — eski qiymat qoldi"

@@ -8090,6 +8090,27 @@ public class TLRPC {
         }
     }
 
+    public static class initConnection extends TLObject {
+        public static int constructor = 0x69796de9;
+
+        public int api_id;
+        public String device_model;
+        public String system_version;
+        public String app_version;
+        public String lang_code;
+        public TLObject query;
+
+        public void serializeToStream(SerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(api_id);
+            stream.writeString(device_model);
+            stream.writeString(system_version);
+            stream.writeString(app_version);
+            stream.writeString(lang_code);
+            query.serializeToStream(stream);
+        }
+    }
+
     public static class invokeWithLayer8 extends TLObject {
         public static int constructor = 0xe9abd9fd;
 

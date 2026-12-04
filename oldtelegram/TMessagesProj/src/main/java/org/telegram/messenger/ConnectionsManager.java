@@ -397,10 +397,19 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         return performRpc(rpc, completionBlock, progressBlock, null, requiresCompletion, requestClass, datacenterId);
     }
 
+    public static int API_ID = 2458;
+
     TLObject wrapInLayer(TLObject object) {
         if (object.layer() > 0) {
+            TLRPC.initConnection init = new TLRPC.initConnection();
+            init.api_id = ConnectionsManager.API_ID;
+            init.device_model = "Android";
+            init.system_version = "SDK " + android.os.Build.VERSION.SDK_INT;
+            init.app_version = "1.2.4";
+            init.lang_code = "en";
+            init.query = object;
             TLRPC.invokeWithLayer8 invoke = new TLRPC.invokeWithLayer8();
-            invoke.query = object;
+            invoke.query = init;
             if (DEBUG_VERSION) {
                 Log.d("wrap in layer", "" + object);
             }
