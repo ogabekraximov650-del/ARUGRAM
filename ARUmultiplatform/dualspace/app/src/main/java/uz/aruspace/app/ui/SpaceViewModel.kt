@@ -167,7 +167,15 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Sozlama: virtual Google xizmatlari orqali hisob qo'shish sahifasini ochadi. */
+    private var lastAddAccount = 0L
+
     fun addGoogleAccount(ctx: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastAddAccount < 45_000) {
+            showMessage("Google xizmatlari ochilmoqda — kuting, qayta bosmang (45 soniyagacha).")
+            return
+        }
+        lastAddAccount = now
         val err = Engine.launchAddAccount(ctx)
         showMessage(err ?: "Google xizmatlari ochilmoqda — 20-30 soniya kuting, qayta bosmang.")
     }
