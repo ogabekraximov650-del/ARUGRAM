@@ -39,7 +39,27 @@ adb logcat -c
 adb shell input tap $XY
 sleep 10
 adb exec-out screencap -p > "$OUT/screen2.png"
+# soxta (yaroqsiz) raqam kiritib "Next" bosish: SMS ketmaydi, faqat server javobi tekshiriladi
+adb shell input text 5550001234; sleep 1
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/ui2.xml" >/dev/null 2>&1
+NXY=$(python3 - "$OUT/ui2.xml" <<'PY'
+import re,sys
+try: t=open(sys.argv[1],encoding='utf8').read()
+except Exception: sys.exit()
+for m in re.finditer(r'<node[^>]*>',t):
+    n=m.group(0)
+    if 'text="Next"' in n:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY
+)
+echo "== next: $NXY" | tee -a "$OUT/install.txt"
+[ -n "$NXY" ] && adb shell input tap $NXY
+sleep 25
+adb exec-out screencap -p > "$OUT/screen3.png"
 adb logcat -d -v time > "$OUT/logcat_full.txt"
+grep -E "tmessages|Handshake|MTProto" "$OUT/logcat_full.txt" | cut -c1-240 | head -120 > "$OUT/logcat_tm.txt"
 grep -E "AndroidRuntime|FATAL|Exception|Error|UnsatisfiedLink|ActivityManager.*($PKG|Displayed)" "$OUT/logcat_full.txt" | head -80 > "$OUT/logcat.txt"
 echo "== oxirgi faol oyna"; adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2 | tee -a "$OUT/install.txt"
 exit 0

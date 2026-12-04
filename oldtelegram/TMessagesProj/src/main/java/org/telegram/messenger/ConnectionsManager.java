@@ -190,7 +190,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                     Datacenter datacenter = new Datacenter();
                     datacenter.datacenterId = 1;
-                    datacenter.address = "173.240.5.1";
+                    datacenter.address = "149.154.167.51";
                     datacenter.port = 443;
                     datacenters.put(datacenter.datacenterId, datacenter);
                 }

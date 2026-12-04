@@ -174,7 +174,7 @@ jobs:
           pip install --no-cache-dir -q pyrogram==2.0.106 tgcrypto==1.2.5
           S="$RUNNER_TEMP/notify_session"
           K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/encode/session.enc -out "$S.session"
-          for F in install.txt logcat.txt screen1.png screen2.png; do
+          for F in install.txt logcat.txt screen1.png screen2.png screen3.png logcat_tm.txt; do
             [ -s "$EMU/$F" ] && python tool/notify/send_apk.py "$S" "$EMU/$F" "oldtelegram build ${{ github.run_number }} — emulator (Android 10): $F"
           done
           rm -f "$S.session"
