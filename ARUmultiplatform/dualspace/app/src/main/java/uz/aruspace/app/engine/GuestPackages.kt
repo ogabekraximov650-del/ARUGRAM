@@ -87,6 +87,26 @@ object GuestPackages {
             null
         }
 
+    /** `.so` fayllarni ichki xotiraga nusxalaydi (tashqi xotira `noexec`); o'zgarmagan fayllar qayta ko'chirilmaydi. */
+    private fun syncLibs(pkg: String, src: File): File {
+        val dst = Engine.nativeDir(GuestProcess.app, pkg)
+        try {
+            dst.mkdirs()
+            val files = src.listFiles().orEmpty()
+            for (f in files) {
+                val t = File(dst, f.name)
+                if (t.exists() && t.length() == f.length()) continue
+                t.delete()
+                f.copyTo(t, overwrite = true)
+                t.setReadOnly()
+            }
+            dst.listFiles().orEmpty().filter { d -> files.none { it.name == d.name } }.forEach { it.delete() }
+        } catch (t: Throwable) {
+            ELog.w("kutubxonalarni ko'chirib bo'lmadi ($pkg): ${t.message}")
+        }
+        return dst
+    }
+
     private fun patch(ai: ApplicationInfo, dir: File) {
         val apk = File(dir, "base.apk").path
         val data = File(Engine.root(GuestProcess.app), "data/${ai.packageName}").path
@@ -94,7 +114,7 @@ object GuestPackages {
         ai.publicSourceDir = apk
         ai.splitSourceDirs = null
         ai.splitPublicSourceDirs = null
-        ai.nativeLibraryDir = File(dir, "lib").path
+        ai.nativeLibraryDir = syncLibs(ai.packageName, File(dir, "lib")).path
         ai.dataDir = data
         Refl.trySet(ai, "deviceProtectedDataDir", data)
         Refl.trySet(ai, "credentialProtectedDataDir", data)

@@ -25,7 +25,7 @@ class SpaceRepository(private val context: Context) {
     private val pm: PackageManager = context.packageManager
 
     /** Virtual ombor ildizi (ilovaning shaxsiy papkasi ichida). */
-    val root: File = File(context.filesDir, "space").apply { mkdirs() }
+    val root: File = uz.aruspace.app.engine.Engine.root(context)
 
     /** Qurilma ABI'lari, afzallik tartibida (masalan `["armeabi-v7a","armeabi"]`). */
     val deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList()
@@ -107,7 +107,10 @@ class SpaceRepository(private val context: Context) {
             DsResult.Err("$pkg telefonda topilmadi: ${t.message ?: t.javaClass.simpleName}")
         }
 
-    fun remove(pkg: String): DsResult<Unit> = DsCore.remove(root.absolutePath, pkg)
+    fun remove(pkg: String): DsResult<Unit> {
+        uz.aruspace.app.engine.Engine.nativeDir(context, pkg).deleteRecursively()
+        return DsCore.remove(root.absolutePath, pkg)
+    }
 
     fun clearData(pkg: String): DsResult<Unit> = DsCore.clearData(root.absolutePath, pkg)
 

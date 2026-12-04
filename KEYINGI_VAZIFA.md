@@ -8081,3 +8081,10 @@ addAccount/getAuthToken virtual autentifikator servisiga (`IAccountAuthenticator
 "hisob qo'shish" sahifasini ochadi; (6) Sozlamada "Google xizmatlarini qo'shish" (GMS + GSF telefondan makonga nusxalanadi).
 Cheklov: GMS ning barcha jarayonlari bitta slot jarayonida; 2 GB xotirada xavf; boshqa jarayondagi provayderlar, statik receiverlar yo'q.
 Fayllar: `engine/{Router,ServiceStubs,StubService,ManifestIndex,GuestProviders,NotificationFix,VirtualAccounts,AccountsHook}.kt`, `engine/svc/StubServices.kt`.
+
+## ARU Space: ombor `Android/data` da
+
+Foydalanuvchi talabi (2026-12-04): hamma narsa `Android/data/uz.aruspace.app/files` da saqlansin, ichki xotirada emas.
+`Engine.root()` endi `getExternalFilesDir/space` (jurnal `files/engine.log` ham shu yerda); eski ichki ombor bir marta ko'chiriladi.
+Istisno (texnik): `.so` fayllar `filesDir/nativelibs/<paket>` ga nusxalanadi — tashqi xotira `noexec`, kod u yerdan ishlamaydi.
+Tashqi xotira yo'q bo'lsa — ichki `files/space` ga qaytadi. Xavf: guest ilova ma'lumotlari (SQLite) tashqi xotirada sekinroq bo'lishi mumkin.

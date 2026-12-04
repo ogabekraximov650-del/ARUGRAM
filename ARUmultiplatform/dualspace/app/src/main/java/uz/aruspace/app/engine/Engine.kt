@@ -25,7 +25,38 @@ object Engine {
     /** Dvigatel ishlashi uchun minimal Android versiyasi (ATM/ClientTransaction: Android 10). */
     val supported: Boolean get() = Build.VERSION.SDK_INT >= 29
 
-    fun root(ctx: Context): File = File(ctx.filesDir, "space")
+    @Volatile
+    private var rootCache: File? = null
+
+    /**
+     * Virtual ombor ildizi: `Android/data/<paket>/files/space` (fayl menejerida ko'rinadi). Tashqi xotira bo'lmasa — ichki `files/space`.
+     * Eski ichki ombor bo'lsa, bir marta ko'chiriladi. Native kutubxonalar (.so) istisno: tashqi xotira `noexec`, ular ichkida turadi.
+     */
+    @Synchronized
+    fun root(ctx: Context): File {
+        rootCache?.let { return it }
+        val internal = File(ctx.filesDir, "space")
+        val ext = try {
+            ctx.getExternalFilesDir(null)?.let { File(it, "space") }?.also { it.mkdirs() }?.takeIf { it.isDirectory && it.canWrite() }
+        } catch (_: Throwable) {
+            null
+        }
+        val r = ext ?: internal.also { it.mkdirs() }
+        if (ext != null && internal.exists() && internal.list().orEmpty().isNotEmpty() && ext.list().orEmpty().isEmpty()) {
+            try {
+                internal.copyRecursively(ext, overwrite = true)
+                internal.deleteRecursively()
+                ELog.i("ombor ichki xotiradan Android/data ga ko'chirildi")
+            } catch (t: Throwable) {
+                ELog.w("ko'chirib bo'lmadi: ${t.message}")
+            }
+        }
+        rootCache = r
+        return r
+    }
+
+    /** Native kutubxonalar uchun ichki papka (tashqi xotirada kod ishga tushmaydi). */
+    fun nativeDir(ctx: Context, pkg: String): File = File(ctx.filesDir, "nativelibs/$pkg")
 
     fun processName(): String =
         try {
