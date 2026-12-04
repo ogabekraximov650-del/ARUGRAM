@@ -104,7 +104,7 @@ public class ScreenSlidePageFragmentSms extends SlideFragment implements Notific
 
     @Override
     public String getHeaderName() {
-        return getResources().getString(R.string.YourCode);
+        return Utilities.applicationContext.getResources().getString(R.string.YourCode);
     }
 
     @Override

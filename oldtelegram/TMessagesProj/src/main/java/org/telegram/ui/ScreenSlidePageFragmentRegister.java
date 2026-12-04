@@ -156,7 +156,7 @@ public class ScreenSlidePageFragmentRegister extends SlideFragment {
 
     @Override
     public String getHeaderName() {
-        return getResources().getString(R.string.YourName);
+        return Utilities.applicationContext.getResources().getString(R.string.YourName);
     }
 
     @Override

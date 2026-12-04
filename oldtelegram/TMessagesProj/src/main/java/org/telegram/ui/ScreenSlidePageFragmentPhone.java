@@ -163,7 +163,7 @@ public class ScreenSlidePageFragmentPhone extends SlideFragment implements Adapt
         });
 
         try {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(getResources().getAssets().open("countries.txt")));
+            BufferedReader reader = new BufferedReader(new InputStreamReader(Utilities.applicationContext.getResources().getAssets().open("countries.txt")));
             String line;
             while ((line = reader.readLine()) != null) {
                 String[] args = line.split(";");
@@ -347,7 +347,7 @@ public class ScreenSlidePageFragmentPhone extends SlideFragment implements Adapt
 
     @Override
     public String getHeaderName() {
-        return getResources().getString(R.string.YourPhone);
+        return Utilities.applicationContext.getResources().getString(R.string.YourPhone);
     }
 
     @Override
