@@ -46,12 +46,18 @@ jobs:
           # Yangi android.jar'da yo'q (yashirin) atributlar: resurs yig'ilmay qoladi.
           grep -rln 'android:popupPromptView' actionbarsherlock/res | xargs -r sed -i '/android:popupPromptView/d'
           cat actionbarsherlock/AndroidManifest.xml
+          # Zamonaviy support-v4 / Android SDK'da yo'q bo'lgan eski chaqiruvlar (ko'rinishga ta'siri yo'q).
+          ABSSRC=actionbarsherlock/src
+          sed -i 's/mFragments\.mAdded/getSupportFragmentManager().getFragments()/g' $ABSSRC/android/support/v4/app/Watson.java
+          sed -i '/import android.support.v4.view.KeyEventCompat;/d; s/KeyEventCompat\.hasNoModifiers(event)/event.hasNoModifiers()/g' $ABSSRC/com/actionbarsherlock/widget/SearchView.java
+          sed -i '/import android.util.FloatMath;/d; s/FloatMath\.floor(/Math.floor(/g; s/FloatMath\.ceil(/Math.ceil(/g' $ABSSRC/com/actionbarsherlock/internal/nineoldandroids/view/animation/AnimatorProxy.java
           cat > actionbarsherlock/build.gradle <<'GRADLE'
           apply plugin: 'com.android.library'
           android {
               namespace 'com.actionbarsherlock'
               compileSdk 34
               defaultConfig { minSdk 21 }
+              buildFeatures { buildConfig true }
               sourceSets {
                   main {
                       manifest.srcFile 'AndroidManifest.xml'
