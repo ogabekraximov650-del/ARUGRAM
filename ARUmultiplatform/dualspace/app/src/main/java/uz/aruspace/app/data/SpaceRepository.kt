@@ -118,8 +118,30 @@ class SpaceRepository(private val context: Context) {
         }
 
     fun remove(pkg: String): DsResult<Unit> {
+        killRunning(pkg)
         uz.aruspace.app.engine.Engine.nativeDir(context, pkg).deleteRecursively()
-        return DsCore.remove(root.absolutePath, pkg)
+        val r = DsCore.remove(root.absolutePath, pkg)
+        // Rust o'chira olmasa (fayl band, ruxsat) — to'g'ridan-to'g'ri o'chirib ko'ramiz
+        val left = listOf(File(root, "packages/$pkg"), File(root, "data/$pkg"))
+        left.forEach { if (it.exists()) it.deleteRecursively() }
+        if (left.any { it.exists() }) return r
+        return DsResult.Ok(Unit)
+    }
+
+    /** Shu ilova ishlayotgan slot jarayonini to'xtatadi (fayllarni qayta yozib turmasligi uchun). */
+    private fun killRunning(pkg: String) {
+        try {
+            File(root, "run").listFiles()?.forEach { f ->
+                val parts = f.readText().trim().split(" ")
+                val pid = parts.getOrNull(0)?.toIntOrNull() ?: return@forEach
+                if (parts.getOrNull(1) == pkg) {
+                    android.os.Process.killProcess(pid)
+                    f.delete()
+                }
+            }
+            Thread.sleep(300)
+        } catch (_: Throwable) {
+        }
     }
 
     fun clearData(pkg: String): DsResult<Unit> = DsCore.clearData(root.absolutePath, pkg)
