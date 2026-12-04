@@ -59,7 +59,7 @@ echo "== next: $NXY" | tee -a "$OUT/install.txt"
 sleep 25
 adb exec-out screencap -p > "$OUT/screen3.png"
 adb logcat -d -v time > "$OUT/logcat_full.txt"
-grep -E "tmessages|Handshake|MTProto" "$OUT/logcat_full.txt" | cut -c1-240 | head -120 > "$OUT/logcat_tm.txt"
+grep -E "tmessages|wrap in layer|Handshake|MTProto" "$OUT/logcat_full.txt" | cut -c1-240 | head -120 > "$OUT/logcat_tm.txt"
 grep -E "AndroidRuntime|FATAL|Exception|Error|UnsatisfiedLink|ActivityManager.*($PKG|Displayed)" "$OUT/logcat_full.txt" | head -80 > "$OUT/logcat.txt"
 echo "== oxirgi faol oyna"; adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2 | tee -a "$OUT/install.txt"
 exit 0
