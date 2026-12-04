@@ -90,7 +90,9 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
                     if (method.name.startsWith("bind")) (args?.firstOrNull { it is Intent } as? Intent)?.let { SignInWatcher.onBind(it) }
                     redirectIntent(args) { Router.serviceStub(it) }
                 }
-                "publishService" -> ELog.i("publishService: binder=${args?.getOrNull(2)?.let { it.javaClass.simpleName } ?: "NULL"}")
+                "unbindFinished" -> restoreStubIntent(args)
+                "publishService" -> restoreStubIntent(args)
+                "publishService_log" -> ELog.i("publishService: binder=${args?.getOrNull(2)?.let { it.javaClass.simpleName } ?: "NULL"}")
                 "setServiceForeground" -> args?.forEach { if (it is android.app.Notification) NotificationFix.fix(it) }
                 "getIntentSender", "getIntentSenderWithFeature" -> redirectSender(args)
                 "checkPermission" -> if (args != null && args.size >= 3 && args[2] == android.os.Process.myUid() && virtualPermission(args[0] as? String)) return 0
@@ -108,6 +110,16 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
             }
         }
         return result
+    }
+
+    /** publishService/unbindFinished: tizim kutgan STUB intent'ni qaytaramiz (onBind esa haqiqiy intent bilan chaqirilgan). */
+    private fun restoreStubIntent(args: Array<Any?>?) {
+        if (args == null) return
+        val i = args.indexOfFirst { it is Intent }
+        if (i < 0) return
+        val stub = LaunchSwap.stubOf(args[i] as Intent) ?: return
+        args[i] = stub
+        ELog.i("publish/unbind: stub intent qaytarildi (${stub.component?.shortClassName})")
     }
 
     private fun redirectIntent(args: Array<Any?>?, make: (Intent) -> Intent?) {

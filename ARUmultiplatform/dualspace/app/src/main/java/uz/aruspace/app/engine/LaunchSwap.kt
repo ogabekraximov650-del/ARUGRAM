@@ -9,6 +9,11 @@ import android.os.Handler
  * Shundan keyin `ActivityThread` virtual ilovaning `LoadedApk`, `Application` va `Activity` sinflarini o'zi yaratadi.
  */
 object LaunchSwap {
+    private val stubs: MutableMap<Intent, Intent> = java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+
+    /** `swapIntent` almashtirgan haqiqiy Intent'ga mos stub Intent (tizimdagi yozuv kaliti), yo'q bo'lsa null. */
+    internal fun stubOf(real: Intent): Intent? = stubs[real]
+
     private const val EXECUTE_TRANSACTION = 159
     private const val CREATE_SERVICE = 114
     private const val SERVICE_ARGS = 115
@@ -93,6 +98,9 @@ object LaunchSwap {
         @Suppress("DEPRECATION")
         val real = stub.getParcelableExtra<Intent>(Engine.EXTRA_INTENT) ?: return
         Refl.set(data, field, real)
+        // Tizim bog'lanishni STUB intent bo'yicha saqlaydi: publishService/unbindFinished da ham stub intent qaytarilishi shart,
+        // aks holda ServiceConnection.onServiceConnected hech qachon chaqirilmaydi.
+        if (field == "intent") stubs[real] = stub
         if (real.action == "android.accounts.AccountAuthenticator") ELog.i("autentifikator xabari ($field): ${real.component?.shortClassName}")
     }
 }
