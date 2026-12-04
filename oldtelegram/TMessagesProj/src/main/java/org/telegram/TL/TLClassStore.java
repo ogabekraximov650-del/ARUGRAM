@@ -401,6 +401,14 @@ public class TLClassStore {
     }
 
     public TLObject TLdeserialize(SerializedData stream, int constructor, TLObject request) {
+        if (request != null && constructor != 0x2144ca19 && constructor != 0x3072cfa1 && org.telegram.tl2.Compat.isModernRequest(request)) {
+            try {
+                return org.telegram.tl2.Compat.readResponse(stream, constructor, request);
+            } catch (Exception e) {
+                Log.e("tmessages", "zamonaviy javobni o'qishda xato: " + e);
+                return null;
+            }
+        }
         Class objClass = classStore.get(constructor);
         if (objClass != null) {
             try {
