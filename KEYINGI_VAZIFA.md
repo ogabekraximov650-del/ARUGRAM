@@ -8101,3 +8101,21 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - `addAccount` GMS ichida `UserManager.getApplicationRestrictions` da "Only system may" SecurityException bilan yiqilardi: `UserHook` (IUserManager proksisi) bunda bo'sh Bundle qaytaradi.
 - GMS kirish sahifasi uchun `WebViewFactory.sWebViewDisabled=false` qilinadi (log: "WebView is disabled").
 - Keyingi tekshiruv: "hisob qo'shish sahifasi ochilmoqda" logi va Google kirish oynasi chiqishi.
+
+## Pullik/bepul bo'limlar qayta yoqildi (+ pullik bo'limning 1-qismi bepul) — 2026-12-04
+
+**Nima edi:** `mark_free()` har bir bo'limga shartsiz `free = true` qo'yardi (`season_detail` ham), shu sabab yarim/yarim hisobi (`free_seasons`) ishlamay, hammasi bepul ko'rinardi.
+
+**Nima o'zgardi** (`worker/src/lib.rs`):
+- Bo'limlar `MAX(epizod_db.created_at)` bo'yicha tartiblanadi; eng ESKI `len/2` tasi bepul, qolgani (eng yangilari) PULLIK — pullik soni yuqoriga yaxlitlanadi: 10 -> 5/5, 11 -> 6 pullik + 5 bepul, 3 -> 2 + 1, 1 -> 1 pullik + 0 bepul. Ilovada ko'rinadigan qismi yo'q bo'limlar sanalmaydi va bepul deb belgilanadi.
+- Kesh endi PULLIK to'plamni saqlaydi (`paid_seasons`, ilgari `free_seasons`), Cloudflare kesh kaliti `.../paid-seasons.internal/v2` (eski kesh boshqa ma'noda edi). `mark_free` va `season_detail` haqiqiy to'plamdan foydalanadi.
+- YANGI qoida (qism darajasi): `GET /api/epizods/:a/:s` (admin `?all=1` dan tashqari) har qismga `free` qo'shadi. Bepul bo'limda hamma qism `true`; pullik bo'limda faqat 1-qism (eng kichik `epizod_number`) `true` — agar ko'rinadigan qismlar > 1 bo'lsa; 1 ta qism bo'lsa u ham pullik (`false`). Funksiyalar: `paid_from_oldest_first`, `episode_is_free`.
+- Testlar: `cd worker && cargo test --lib paid_free_tests` (3, 10, 11 bo'lim; 1 qismli pullik bo'lim; `mark_free`).
+
+**Ilova:** bo'lim `free` allaqachon ishlatiladi (`Season.free`, "Pullik" belgisi). Qism darajasidagi `free` ni ilova hali o'qimaydi — Kotlin tomoni alohida vazifa.
+
+**MUHIM TOPILMA — bu faqat KO'RSATISH, haqiqiy to'siq YO'Q:**
+- `/api/tg/deliver`: obuna muddatini (`until`) o'qiydi, lekin `let _ = until;` bilan tashlab yuboradi — pullik qismning fayli ham, ochish kaliti (`keys`) ham hamma kirgan foydalanuvchiga beriladi.
+- `/api/play/*`, `/api/warm/*`, `/api/media/*`: sessiyani ham, obunani ham tekshirmaydi — faqat `app_gate` (`X-App-Sig` yoki `?t=` token). Token esa ilova ichidagi (chiqarib olinadigan) sirdan yasaladi (`app_play_token`), ya'ni qismning fayl nomini bilgan har kim video oqimini oladi.
+- `/api/vd/*` foydalanuvchi yo'llari (`vd_user_route`) faqat yuklash/info uchun; o'qish `/api/play/vd~...` orqali — u ham obunasiz.
+- Demak "pullik" hozir faqat interfeys belgisi. Haqiqiy to'siq uchun: `deliver` da `season_of_file` (hozir ishlatilmaydi) + `paid_seasons` + `sub_until` tekshiruvi, va pleyer tokenini server obunani tekshirib bergan holda berishi kerak (oldingi `X-App-Sig`/video-token muhokamasi bilan bog'liq). Hali tuzatilmadi — qaror kutilmoqda.

@@ -6580,21 +6580,31 @@ async fn desk_diagnosis(env: &Env) -> Option<String> {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  BEPUL BO'LIMLAR — YARMI
+//  PULLIK / BEPUL BO'LIMLAR — YARMI/YARMI (+ pullik bo'limning 1-qismi bepul)
 // ═══════════════════════════════════════════════════════════════
 //
-// TALAB (foydalanuvchi): qismi bor bo'limlarning YARMI bepul.
-// Bo'limlar oxirgi qism qachon joylangani bo'yicha tartiblanadi:
-// qismi OLDINROQ joylangan (eskirgan) bo'limlar bepul, eng yangi
-// qism joylanganlari pullik. Bepul bo'limdagi HAMMA qism bepul.
+// TALAB (foydalanuvchi, 2026-12-04):
+//   1. Bo'limlar oxirgi qism qachon joylangani bo'yicha tartiblanadi
+//      (eng yangi qism qo'shilgan bo'lim — tepada).
+//   2. Yarmi (eng yangilari, tepadagilar) — PULLIK, qolgani (eski) — BEPUL.
+//   3. Yarim YUQORIGA yaxlitlanadi, ya'ni PULLIK ko'proq bo'lishi mumkin:
+//        10 ta -> 5 pullik + 5 bepul;  11 ta -> 6 + 5;  3 ta -> 2 + 1;
+//        1 ta -> 1 pullik + 0 bepul.
+//   4. Pullik bo'limda BIRDAN KO'P qism bo'lsa, uning 1-qismi (eng kichik
+//      `epizod_number`) sinov sifatida BEPUL. Bo'limda 1 ta qism bo'lsa —
+//      u pullik qoladi.
+//   * qismi (ilovada ko'rinadigani) yo'q bo'limlar sanalmaydi.
 //
-//   * juft son — teng yarmi bepul (10 ta -> 5 ta);
-//   * toq son — yarmidan kichigi (3 ta -> 1 ta, 11 ta -> 5 ta);
-//   * qismi yo'q bo'limlar sanalmaydi.
+// Hisob: `paid_seasons` — PULLIK `(anime_id, season_id)` to'plami
+// (tartib: `MAX(epizod_db.created_at)` o'sish bo'yicha, teng bo'lsa
+// (anime_id, season_id); eng eskilarining `len/2` tasi bepul, qolgani pullik).
+// To'plamda YO'Q bo'lim (qismi yo'q ham) — bepul deb belgilanadi.
+//   * `mark_free`        — bo'lim obyektiga `free` (bepulmi);
+//   * `episode_is_free`  — qism darajasi (`GET /api/epizods/:a/:s` da `free`).
+// Natija bazadan o'qiladi, yozuv YO'Q; keshlanadi (pastdagi "TEZLIK").
 //
-// Tartib: `MAX(epizod_db.created_at)` o'sish bo'yicha, teng bo'lsa
-// (anime_id, season_id). Natija bazadan o'qiladi, yozuv YO'Q;
-// keshlanadi (pastdagi "TEZLIK" izohi).
+// DIQQAT — bu belgi HOZIRCHA FAQAT KO'RSATISH uchun: `/api/tg/deliver`,
+// `/api/play/`, `/api/vd/*` obunani tekshirmaydi (KEYINGI_VAZIFA.md).
 
 // ── TEZLIK (foydalanuvchi: "bepul ko'rishda ilova juda sekin") ──
 //
@@ -6606,49 +6616,63 @@ async fn desk_diagnosis(env: &Env) -> Option<String> {
 // sarflardi). Endi natija Cloudflare keshida (Cache API, butun data
 // markaz uchun bitta) 10 daqiqa, izolyat xotirasida esa 2 daqiqa turadi.
 
-const FREE_SEASONS_TTL_MS: i64 = 120_000;
-const FREE_SEASONS_EDGE_SECS: u32 = 600;
-const FREE_SEASONS_EDGE_URL: &str = "https://arumediatv-free-seasons.internal/v1";
+const PAID_SEASONS_TTL_MS: i64 = 120_000;
+const PAID_SEASONS_EDGE_SECS: u32 = 600;
+const PAID_SEASONS_EDGE_URL: &str = "https://arumediatv-paid-seasons.internal/v2";
 
 thread_local! {
-    static FREE_SEASONS_CACHE: std::cell::RefCell<Option<(i64, std::collections::HashSet<(i64, i64)>)>> =
+    static PAID_SEASONS_CACHE: std::cell::RefCell<Option<(i64, std::collections::HashSet<(i64, i64)>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
-fn free_pairs(v: &Value) -> std::collections::HashSet<(i64, i64)> {
+/// Tartiblangan (eskidan yangiga) bo'limlardan PULLIK to'plam: eng eskilarining
+/// `len/2` tasi (pastga yaxlitlash) bepul, qolgani — pullik (ya'ni pullik soni
+/// yuqoriga yaxlitlanadi: 10 -> 5, 11 -> 6, 3 -> 2).
+fn paid_from_oldest_first(ids: &[(i64, i64)]) -> std::collections::HashSet<(i64, i64)> {
+    ids.iter().skip(ids.len() / 2).cloned().collect()
+}
+
+/// Qism bepulmi. `season_paid` — bo'lim pullikmi, `index` — qismning bo'limdagi
+/// tartibi (0 = eng kichik `epizod_number`), `count` — bo'limdagi ko'rinadigan
+/// qismlar soni. Pullik bo'limda 1-qism faqat qismlar BIRDAN KO'P bo'lsa bepul.
+fn episode_is_free(season_paid: bool, index: usize, count: usize) -> bool {
+    !season_paid || (index == 0 && count > 1)
+}
+
+fn paid_pairs(v: &Value) -> std::collections::HashSet<(i64, i64)> {
     v.as_array().map(|a| a.iter()
         .filter_map(|p| Some((p.get(0)?.as_i64()?, p.get(1)?.as_i64()?)))
         .collect())
         .unwrap_or_default()
 }
 
-async fn free_seasons_edge_get() -> Option<std::collections::HashSet<(i64, i64)>> {
-    let req = Request::new(FREE_SEASONS_EDGE_URL, Method::Get).ok()?;
+async fn paid_seasons_edge_get() -> Option<std::collections::HashSet<(i64, i64)>> {
+    let req = Request::new(PAID_SEASONS_EDGE_URL, Method::Get).ok()?;
     let mut hit = Cache::default().get(&req, false).await.ok()??;
     let v: Value = hit.json().await.ok()?;
-    Some(free_pairs(&v))
+    Some(paid_pairs(&v))
 }
 
-async fn free_seasons_edge_put(free: &std::collections::HashSet<(i64, i64)>) {
-    let list: Vec<Value> = free.iter().map(|(a, s)| json!([a, s])).collect();
+async fn paid_seasons_edge_put(paid: &std::collections::HashSet<(i64, i64)>) {
+    let list: Vec<Value> = paid.iter().map(|(a, s)| json!([a, s])).collect();
     let Ok(mut resp) = Response::from_json(&json!(list)) else { return };
-    let _ = resp.headers_mut().set("Cache-Control", &format!("public, max-age={FREE_SEASONS_EDGE_SECS}"));
-    if let Ok(req) = Request::new(FREE_SEASONS_EDGE_URL, Method::Get) {
+    let _ = resp.headers_mut().set("Cache-Control", &format!("public, max-age={PAID_SEASONS_EDGE_SECS}"));
+    if let Ok(req) = Request::new(PAID_SEASONS_EDGE_URL, Method::Get) {
         let _ = Cache::default().put(&req, resp).await;
     }
 }
 
-/// Bepul bo'limlar to'plami: `(anime_id, season_id)`.
-async fn free_seasons(env: &Env) -> std::collections::HashSet<(i64, i64)> {
+/// PULLIK bo'limlar to'plami: `(anime_id, season_id)` (qolgani bepul).
+async fn paid_seasons(env: &Env) -> std::collections::HashSet<(i64, i64)> {
     let now = now_ms();
-    let hit = FREE_SEASONS_CACHE.with(|c| {
-        c.borrow().as_ref().filter(|(at, _)| now - *at < FREE_SEASONS_TTL_MS).map(|(_, v)| v.clone())
+    let hit = PAID_SEASONS_CACHE.with(|c| {
+        c.borrow().as_ref().filter(|(at, _)| now - *at < PAID_SEASONS_TTL_MS).map(|(_, v)| v.clone())
     });
     if let Some(v) = hit {
         return v;
     }
-    if let Some(v) = free_seasons_edge_get().await {
-        FREE_SEASONS_CACHE.with(|c| *c.borrow_mut() = Some((now, v.clone())));
+    if let Some(v) = paid_seasons_edge_get().await {
+        PAID_SEASONS_CACHE.with(|c| *c.borrow_mut() = Some((now, v.clone())));
         return v;
     }
     // FAQAT ILOVADA KO'RINADIGAN qismlar sanaladi (foydalanuvchi talabi:
@@ -6666,28 +6690,28 @@ async fn free_seasons(env: &Env) -> std::collections::HashSet<(i64, i64)> {
           ORDER BY MAX(COALESCE(created_at,0)) ASC, anime_id ASC, season_id ASC",
         vec![]).await;
     let Ok(res) = res else {
-        // Baza javob bermadi — keshdagi (eskirgan) nusxa, u ham yo'q bo'lsa hech narsa bepul emas.
-        return FREE_SEASONS_CACHE.with(|c| c.borrow().as_ref().map(|(_, v)| v.clone()).unwrap_or_default());
+        // Baza javob bermadi — keshdagi (eskirgan) nusxa, u ham yo'q bo'lsa hech narsa pullik emas.
+        return PAID_SEASONS_CACHE.with(|c| c.borrow().as_ref().map(|(_, v)| v.clone()).unwrap_or_default());
     };
     let cols = res["cols"].as_array().cloned().unwrap_or_default();
     let ids: Vec<(i64, i64)> = res["rows"].as_array().cloned().unwrap_or_default().iter()
         .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![])))
         .map(|o| (jint(&o, "anime_id"), jint(&o, "season_id")))
         .collect();
-    let free: std::collections::HashSet<(i64, i64)> = ids.iter().take(ids.len() / 2).cloned().collect();
-    FREE_SEASONS_CACHE.with(|c| *c.borrow_mut() = Some((now, free.clone())));
-    free_seasons_edge_put(&free).await;
-    free
+    let paid = paid_from_oldest_first(&ids);
+    PAID_SEASONS_CACHE.with(|c| *c.borrow_mut() = Some((now, paid.clone())));
+    paid_seasons_edge_put(&paid).await;
+    paid
 }
 
 /// Qism ko'rinadigan bo'ldi (yangi qism, kodlangan sifat, shifrlangan asl
-/// video) — bepul/pullik ro'yxati DARHOL qayta hisoblansin: izolyat
+/// video) — pullik/bepul ro'yxati DARHOL qayta hisoblansin: izolyat
 /// xotirasi va shu data markazdagi Cloudflare keshi tozalanadi. (Boshqa
 /// data markazlarda kesh muddati — 10 daqiqagacha — tugaguncha eski
 /// ro'yxat turishi mumkin.)
 async fn free_seasons_forget() {
-    FREE_SEASONS_CACHE.with(|c| *c.borrow_mut() = None);
-    let _ = Cache::default().delete(FREE_SEASONS_EDGE_URL, false).await;
+    PAID_SEASONS_CACHE.with(|c| *c.borrow_mut() = None);
+    let _ = Cache::default().delete(PAID_SEASONS_EDGE_URL, false).await;
     VISIBLE_EPS_CACHE.with(|c| *c.borrow_mut() = None);
     let _ = Cache::default().delete(VISIBLE_EPS_EDGE_URL, false).await;
 }
@@ -6697,7 +6721,7 @@ async fn free_seasons_forget() {
 // TOPILGAN XATO (foydalanuvchi: "kartochkada ilovada mavjud bo'lmagan
 // qismlar ham ko'rsatilyapti"): `season_db.epizod_count` bazadagi HAMMA
 // qismni sanaydi — hali kodlanmagan / video joylanmaganlarini ham.
-// Kartadagi "N ta qism" endi faqat KO'RINADIGAN qismlardan (`free_seasons`
+// Kartadagi "N ta qism" endi faqat KO'RINADIGAN qismlardan (`paid_seasons`
 // dagi shart bilan bir xil). Hisob isolyat xotirasida va Cloudflare
 // keshida 10 daqiqa turadi — har so'rovda Turso'ga borilmaydi.
 const VISIBLE_EPS_EDGE_URL: &str = "https://arumediatv-visible-eps.internal/v1";
@@ -6741,14 +6765,12 @@ fn mark_visible_counts(items: &mut [Value], counts: &std::collections::HashMap<(
     }
 }
 
-/// Bo'lim obyektlariga `free` (bepulmi) maydonini qo'shadi.
-fn mark_free(items: &mut [Value], free: &std::collections::HashSet<(i64, i64)>) {
+/// Bo'lim obyektlariga `free` (bepulmi) maydonini qo'shadi: pullik to'plamda
+/// bo'lmagan hamma bo'lim bepul.
+fn mark_free(items: &mut [Value], paid: &std::collections::HashSet<(i64, i64)>) {
     for o in items.iter_mut() {
         let key = (jint(o, "anime_id"), jint(o, "season_id"));
-        // Hamma anime bepul (qarang: `/api/tg/deliver`); `free` ilovaga shuni aytadi.
-        let _ = &key;
-        let _ = free;
-        o["free"] = json!(true);
+        o["free"] = json!(!paid.contains(&key));
     }
 }
 
@@ -10523,7 +10545,7 @@ async fn translator_page(env: &Env, origin: &str, id: i64) -> Result<Response> {
     let rating = first_row(&res[4]).and_then(|r| r["n"].as_f64().or_else(|| r["n"].as_str().and_then(|x| x.parse().ok()))).unwrap_or(0.0);
     let cols = res[5]["cols"].as_array().cloned().unwrap_or_default();
     let mut items: Vec<Value> = res[5]["rows"].as_array().cloned().unwrap_or_default().iter().map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect();
-    mark_free(&mut items, &free_seasons(env).await);
+    mark_free(&mut items, &paid_seasons(env).await);
     if let Some(counts) = visible_episode_counts(env).await {
         mark_visible_counts(&mut items, &counts);
     }
@@ -10559,7 +10581,7 @@ async fn season_detail(env: &Env, origin: &str, req: &Request, aid: i64, sid: i6
     );
 
     let mut row = row;
-    row["free"] = json!(true); // hamma anime bepul
+    row["free"] = json!(!paid_seasons(env).await.contains(&(aid, sid)));
     let mut one = [row];
     attach_translators(env, &mut one).await;
     let [row] = one;
@@ -16480,7 +16502,7 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
             let cols = res["cols"].as_array().cloned().unwrap_or_default();
             let rows = res["rows"].as_array().cloned().unwrap_or_default();
             let mut items = rows.iter().map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect::<Vec<_>>();
-            mark_free(&mut items, &free_seasons(&env).await);
+            mark_free(&mut items, &paid_seasons(&env).await);
             if let Some(counts) = visible_episode_counts(&env).await {
                 mark_visible_counts(&mut items, &counts);
             }
@@ -16627,7 +16649,7 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                     let cols = res["cols"].as_array().cloned().unwrap_or_default();
                     let rows = res["rows"].as_array().cloned().unwrap_or_default();
                     let mut items = rows.iter().map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect::<Vec<_>>();
-                    mark_free(&mut items, &free_seasons(&env).await);
+                    mark_free(&mut items, &paid_seasons(&env).await);
                     if let Some(counts) = visible_episode_counts(&env).await {
                         mark_visible_counts(&mut items, &counts);
                     }
@@ -16675,6 +16697,18 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                             break;
                         }
                         items.push(obj);
+                    }
+                    // Qism darajasidagi `free`: bepul bo'limda hammasi bepul; pullik
+                    // bo'limda — faqat 1-qism (qismlar birdan ko'p bo'lsa).
+                    let season_paid = match (parts[0].parse::<i64>(), parts[1].parse::<i64>()) {
+                        (Ok(a), Ok(s)) => paid_seasons(&env).await.contains(&(a, s)),
+                        _ => false,
+                    };
+                    let count = items.len();
+                    if !admin {
+                        for (i, o) in items.iter_mut().enumerate() {
+                            o["free"] = json!(episode_is_free(season_paid, i, count));
+                        }
                     }
                     return ok(json!(resolve_list(&origin, items, EPIZOD_URL_KEYS)));
                 }
@@ -17089,5 +17123,64 @@ mod brotli_tests {
         let mut back = Vec::new();
         brotli::Decompressor::new(&z[..], 4096).read_to_end(&mut back).unwrap();
         assert_eq!(back, data);
+    }
+}
+
+#[cfg(test)]
+mod paid_free_tests {
+    use super::*;
+
+    /// n ta bo'lim (eskidan yangiga) -> (pullik soni, bepul soni).
+    fn split(n: i64) -> (usize, usize, Vec<(i64, i64)>) {
+        let ids: Vec<(i64, i64)> = (1..=n).map(|i| (i, 1)).collect();
+        let paid = paid_from_oldest_first(&ids);
+        (paid.len(), ids.len() - paid.len(), ids)
+    }
+
+    #[test]
+    fn half_rounds_up_for_paid() {
+        assert_eq!(split(10).0, 5);
+        assert_eq!(split(10).1, 5);
+        assert_eq!(split(11).0, 6);
+        assert_eq!(split(11).1, 5);
+        assert_eq!(split(3).0, 2);
+        assert_eq!(split(3).1, 1);
+        assert_eq!((split(1).0, split(1).1), (1, 0));
+        assert_eq!((split(0).0, split(0).1), (0, 0));
+    }
+
+    #[test]
+    fn newest_are_paid_oldest_free() {
+        let (_, _, ids) = split(3);
+        let paid = paid_from_oldest_first(&ids);
+        assert!(!paid.contains(&(1, 1)), "eng eski bepul");
+        assert!(paid.contains(&(2, 1)) && paid.contains(&(3, 1)));
+    }
+
+    #[test]
+    fn mark_free_uses_real_set() {
+        let paid: std::collections::HashSet<(i64, i64)> = [(2, 1)].into_iter().collect();
+        let mut items = vec![
+            json!({"anime_id": 1, "season_id": 1}),
+            json!({"anime_id": 2, "season_id": 1}),
+            json!({"anime_id": 9, "season_id": 9}), // qismi yo'q -> bepul
+        ];
+        mark_free(&mut items, &paid);
+        assert_eq!(items[0]["free"], json!(true));
+        assert_eq!(items[1]["free"], json!(false));
+        assert_eq!(items[2]["free"], json!(true));
+    }
+
+    #[test]
+    fn paid_season_first_episode_free_only_if_many() {
+        // pullik, 3 qism: faqat 1-qism bepul
+        assert!(episode_is_free(true, 0, 3));
+        assert!(!episode_is_free(true, 1, 3));
+        assert!(!episode_is_free(true, 2, 3));
+        // pullik, 1 qism: pullik qoladi
+        assert!(!episode_is_free(true, 0, 1));
+        // bepul bo'lim: hamma qism bepul
+        assert!(episode_is_free(false, 0, 1));
+        assert!(episode_is_free(false, 2, 3));
     }
 }
