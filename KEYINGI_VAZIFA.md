@@ -8095,3 +8095,9 @@ Telefondagi ilova `splitSourceDirs` bilan o'rnatilgan bo'lsa (masalan AniPeak: `
 qo'shishda ular ham nusxalanadi: `data/SplitInstaller.kt` -> `packages/<pkg>/splits/*.apk`, ABI-split ichidagi `lib/<abi>/*.so` -> `packages/<pkg>/lib`
 (`package.json` dagi `abi`/`native_libs` yangilanadi). `GuestPackages.patch` `ApplicationInfo.splitSourceDirs/splitNames` ni to'ldiradi.
 Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.apks/.xapk` hali yo'q.
+
+## Hisob qo'shish: servis ulanishi va UserManager (3-bosqich davomi)
+- `publishService/unbindFinished` da tizimga STUB intent qaytariladi (`LaunchSwap.stubOf`) — shundan keyin autentifikatorga ulanish ishladi ("autentifikatorga ulandi").
+- `addAccount` GMS ichida `UserManager.getApplicationRestrictions` da "Only system may" SecurityException bilan yiqilardi: `UserHook` (IUserManager proksisi) bunda bo'sh Bundle qaytaradi.
+- GMS kirish sahifasi uchun `WebViewFactory.sWebViewDisabled=false` qilinadi (log: "WebView is disabled").
+- Keyingi tekshiruv: "hisob qo'shish sahifasi ochilmoqda" logi va Google kirish oynasi chiqishi.

@@ -66,5 +66,7 @@ object GuestProcess {
         step("cached-providers") { Hooks.wrapCachedProviders(at) }
         step("notification-manager") { NotificationFix.install() }
         step("account-manager") { AccountsHook.install() }
+        step("user-manager") { UserHook.install() }
+        step("webview") { UserHook.enableWebView() }
     }
 }
