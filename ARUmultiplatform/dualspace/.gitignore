@@ -1,0 +1,12 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Rust (CI `cargo ndk` shu yerga .so qo'yadi)
+rust/target/
+rust/Cargo.lock
+app/src/main/jniLibs/

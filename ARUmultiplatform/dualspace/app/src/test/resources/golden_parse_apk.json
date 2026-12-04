@@ -1,0 +1,44 @@
+{
+  "data": {
+    "available_abis": [
+      "armeabi-v7a",
+      "arm64-v8a",
+      "x86"
+    ],
+    "certs": [
+      {
+        "sha1": "5AB20B52D38ACDA6A4F582E61FED9F040E72CEA6",
+        "sha256": "DB2FD3164E78D3C10651F103895899279E4F046D612B1F1D0BF1ADC5520B8DCE",
+        "source": "v1"
+      }
+    ],
+    "manifest": {
+      "application_class": "com.example.app.App",
+      "components": [
+        {
+          "authorities": null,
+          "exported": null,
+          "kind": "activity",
+          "launcher": true,
+          "name": "com.example.app.Main",
+          "process": null
+        }
+      ],
+      "extract_native_libs": null,
+      "label": null,
+      "min_sdk": 21,
+      "package": "com.example.app",
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
+      "process": null,
+      "shared_user_id": null,
+      "target_sdk": 34,
+      "version_code": 7,
+      "version_name": "1.0"
+    },
+    "sha256": "X",
+    "size_bytes": 0
+  },
+  "ok": true
+}

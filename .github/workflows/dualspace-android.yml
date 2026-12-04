@@ -1,0 +1,140 @@
+name: ARU Space (Kotlin + Compose + Rust) — build, testlar, Telegram
+
+# `ARUmultiplatform/dualspace/**` o'zgarganda: Rust testlari -> Rust yadrosi (armeabi-v7a + arm64-v8a) -> Kotlin testlari -> imzolangan APK -> Telegram.
+# Yig'ish va testlar FAQAT shu yerda (mahalliy muhitga hech narsa o'rnatilmaydi).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ARUmultiplatform/dualspace/**'
+      - '.github/workflows/dualspace-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dualspace-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Telegram sirlari (`ENCODE_TOKEN`, `TG_API_ID`, `TG_API_HASH`) shu Environment'da (`android-native.yml` dagidek).
+    environment: secret
+    defaults:
+      run:
+        working-directory: ARUmultiplatform/dualspace
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # ── Rust yadrosi ──────────────────────────────────────────
+      - name: Rust (stable + Android targetlari)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi, aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ARUmultiplatform/dualspace/rust -> target"
+
+      # Mahalliy (host) testlar: AXML/ZIP/imzo/ombor/FFI + Kotlin bilan mos `golden_*.json`.
+      - name: Rust testlari
+        working-directory: ARUmultiplatform/dualspace/rust
+        run: cargo test
+
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Rust yadrosini Android uchun yig'ish
+        working-directory: ARUmultiplatform/dualspace/rust
+        run: |
+          cargo ndk -t armeabi-v7a -t arm64-v8a -o ../app/src/main/jniLibs build --release
+          ls -la ../app/src/main/jniLibs/*/
+
+      # 16 KB sahifali qurilmalar (Android 15+): 64 bitli .so ning LOAD segmentlari 16 KB ga tekislangan bo'lishi shart.
+      - name: 16 KB tekislash tekshiruvi
+        run: |
+          SO="app/src/main/jniLibs/arm64-v8a/libds_core.so"
+          READELF=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-readelf 2>/dev/null | head -1)
+          [ -z "$READELF" ] && READELF=$(ls "$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-readelf 2>/dev/null | head -1)
+          [ -z "$READELF" ] && READELF=readelf
+          "$READELF" -lW "$SO" | grep LOAD
+          if "$READELF" -lW "$SO" | awk '$1=="LOAD" {print $NF}' | grep -qvE '0x(4000|8000|10000)'; then
+            echo "❌ libds_core.so 16 KB ga tekislanmagan"; exit 1
+          fi
+          echo "✅ 16 KB tekislangan"
+
+      # ── Kotlin ──────────────────────────────────────────────────
+      - name: Android SDK litsenziyalari
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.1'
+
+      - name: Kotlin birlik testlari
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Imzolangan APK (release, 32+64 bit)
+        id: apk
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          # Imzo kaliti: GitHub Secret bo'lsa u, aks holda repodagi `ci/release.keystore`.
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KS_FILE="$RUNNER_TEMP/release.keystore"
+          fi
+          N=${{ github.run_number }}
+          OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+
+          gradle --no-daemon :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$OUT/aruspace-$N.apk"
+
+          for f in "$OUT"/*.apk; do
+            echo "== $f"; ls -la "$f"
+            "$APKSIGNER" verify --print-certs "$f" | head -3
+            unzip -l "$f" | grep -E "libds_core" || { echo "❌ libds_core.so APK ichida yo'q"; exit 1; }
+          done
+          echo "dir=$OUT" >> "$GITHUB_OUTPUT"
+
+      # ── TELEGRAM: "SAQLANGAN XABARLAR"GA YUBORISH (android-native.yml dagidek) ──
+      # Sessiya `tool/encode/session.enc` dan (`ENCODE_TOKEN` bilan) tiklanadi, nusxada ishlanadi. Xato bo'lsa build buzilmaydi.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: APK'ni Telegram "Saqlangan xabarlar"ga yuborish
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          pip install --no-cache-dir -q pyrogram==2.0.106 tgcrypto==1.2.5
+          for APK in "${{ steps.apk.outputs.dir }}"/*.apk; do
+            S="$RUNNER_TEMP/notify_session"
+            K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+              -in tool/encode/session.enc -out "$S.session"
+            head -c 16 "$S.session" | grep -q "SQLite format 3"
+            python tool/notify/send_apk.py "$S" "$APK" \
+              "ARU Space (Kotlin+Compose+Rust) build ${{ github.run_number }}: $(basename "$APK")"
+            rm -f "$S.session"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aruspace-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.dir }}
+          retention-days: 30

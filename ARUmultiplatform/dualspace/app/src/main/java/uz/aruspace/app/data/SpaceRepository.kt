@@ -1,0 +1,108 @@
+package uz.aruspace.app.data
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import java.io.File
+import uz.aruspace.app.core.DsCore
+import uz.aruspace.app.core.DsResult
+import uz.aruspace.app.core.InstalledPackage
+
+/** Virtual makondagi ilova (ARU Space ichiga qo'shilgan). */
+data class VirtualApp(val info: InstalledPackage, val label: String, val icon: ImageBitmap?)
+
+/** Telefonda o'rnatilgan, virtual makonga qo'shish mumkin bo'lgan ilova. */
+data class HostApp(val packageName: String, val label: String, val apkPath: String, val icon: ImageBitmap?)
+
+class SpaceRepository(private val context: Context) {
+    private val pm: PackageManager = context.packageManager
+
+    /** Virtual ombor ildizi (ilovaning shaxsiy papkasi ichida). */
+    val root: File = File(context.filesDir, "space").apply { mkdirs() }
+
+    /** Qurilma ABI'lari, afzallik tartibida (masalan `["armeabi-v7a","armeabi"]`). */
+    val deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList()
+
+    private fun iconOf(d: Drawable?): ImageBitmap? =
+        try {
+            d?.toBitmap(96, 96)?.asImageBitmap()
+        } catch (_: Throwable) {
+            null
+        }
+
+    /** Virtual ilovalar (yadro ro'yxati + belgi/nom — saqlangan APK'dan). */
+    fun virtualApps(): DsResult<List<VirtualApp>> =
+        when (val r = DsCore.list(root.absolutePath)) {
+            is DsResult.Err -> r
+            is DsResult.Ok -> DsResult.Ok(r.value.map { toVirtual(it) })
+        }
+
+    private fun toVirtual(p: InstalledPackage): VirtualApp {
+        val apk = File(root, "packages/${p.packageName}/base.apk").absolutePath
+        var label = p.packageName
+        var icon: ImageBitmap? = null
+        try {
+            val pi = pm.getPackageArchiveInfo(apk, 0)
+            val ai = pi?.applicationInfo
+            if (ai != null) {
+                ai.sourceDir = apk
+                ai.publicSourceDir = apk
+                label = ai.loadLabel(pm).toString().ifBlank { p.packageName }
+                icon = iconOf(ai.loadIcon(pm))
+            }
+        } catch (_: Throwable) {
+        }
+        return VirtualApp(p, label, icon)
+    }
+
+    /** Telefondagi ishga tushiriladigan ilovalar (o'zimizdan va allaqachon qo'shilganlardan tashqari). */
+    @Suppress("DEPRECATION")
+    fun hostApps(alreadyAdded: Set<String>): List<HostApp> {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val pkgs = pm.queryIntentActivities(launcher, 0).map { it.activityInfo.packageName }.toSet()
+        return pkgs
+            .filter { it != context.packageName && it !in alreadyAdded }
+            .mapNotNull { pkg ->
+                try {
+                    val ai: ApplicationInfo = pm.getApplicationInfo(pkg, 0)
+                    HostApp(pkg, ai.loadLabel(pm).toString(), ai.sourceDir, iconOf(ai.loadIcon(pm)))
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    fun install(apkPath: String): DsResult<InstalledPackage> = DsCore.install(apkPath, root.absolutePath, deviceAbis)
+
+    /** Tanlangan APK faylni (SAF) vaqtinchalik nusxaga ko'chirib o'rnatadi. */
+    fun installFromUri(uri: Uri): DsResult<InstalledPackage> {
+        val tmp = File(context.cacheDir, "picked.apk")
+        return try {
+            context.contentResolver.openInputStream(uri).use { input ->
+                if (input == null) return DsResult.Err("Faylni ochib bo'lmadi")
+                tmp.outputStream().use { out -> input.copyTo(out) }
+            }
+            install(tmp.absolutePath)
+        } catch (t: Throwable) {
+            DsResult.Err("Faylni o'qib bo'lmadi: ${t.message ?: t.javaClass.simpleName}")
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    fun remove(pkg: String): DsResult<Unit> = DsCore.remove(root.absolutePath, pkg)
+
+    fun clearData(pkg: String): DsResult<Unit> = DsCore.clearData(root.absolutePath, pkg)
+
+    fun engineVersion(): String = DsCore.version()
+
+    fun engineError(): String? = if (DsCore.load()) null else DsCore.loadError
+}

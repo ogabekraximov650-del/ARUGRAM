@@ -8046,3 +8046,15 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - Yangi fayllar kaliti 32 bayt (64 hex, AES-256): `telegram.rs` `NEW_KEY_LEN = 32`, Kotlin `VdUpload.kt` (`ByteArray(32)`), worker `vd.rs::store_small` (`random_hex(64)`), `tool/vd/vdlib.py` va `tool/encode/run.py` (`NEW_KEY_BYTES = 32`), `tool/frames`, `tool/emojifont`, `tool/packs` (32 bayt).
 - Eski fayllar va 16 baytli kalitlar o'zgarmadi, o'qishda avvalgidek ishlaydi. Rejimlar (CTR/GCM) o'zgarmadi.
 - Qaytarish kerak bo'lsa: shu qiymatlarni 16 ga qaytarish yetarli (ilova yangi 64 belgili kalitlarni baribir ocha oladi).
+
+## ARU Space (`ARUmultiplatform/dualspace`): noldan "virtual makon" ilovasi, 1-bosqich (2026-12)
+
+- **Nima:** yangi Android ilovasi (Kotlin + Compose + Rust/JNA), paket `uz.aruspace.app`. Boshqa ilovalarni alohida "makon"ga qo'shadi.
+  Foydalanuvchi talabi: faqat ARUGRAM repo'sida, alohida papkada; tayyor APK Telegram'ga yuboriladi.
+- **Nega noldan:** tayyor yadro (BlackBox/VirtualApp) o'rniga o'zimizniki; Rust og'ir ishlar uchun (APK tahlili, imzo, ombor, kelajakda IO yo'naltirish).
+- **1-bosqich (tayyor):** `rust/` — ZIP, ikkilik XML (AXML), sertifikat o'qish (v1/v2/v3, **tekshirmaydi**), virtual ombor, C ABI. 29 test. Haqiqiy 21 MB APK
+  bilan `androguard` natijalariga mos (paket, versiya, 212 ruxsat, komponentlar soni, sertifikat SHA-1). Kotlin: Compose ekranlari + JNA ko'prigi.
+- **Hali YO'Q (2-bosqich):** virtual ISHGA TUSHIRISH (jarayon/activity/Binder virtualizatsiyasi). "Ochish" tugmasi buni ochiq aytadi.
+- **CI:** `.github/workflows/dualspace-android.yml` (`ARUmultiplatform/dualspace/**` o'zgarsa): `cargo test` -> `cargo ndk` (armeabi-v7a + arm64-v8a, 16 KB tekislash)
+  -> Kotlin testlari -> `assembleRelease` (imzo `ci/release.keystore`) -> `tool/notify/send_apk.py` bilan Telegram "Saqlangan xabarlar" (`continue-on-error`).
+- **Golden JSON:** `app/src/test/resources/golden_*.json` — Rust bilan Kotlin JSON mosligi. Rust tomoni o'zgarsa: `DS_UPDATE_GOLDEN=1 cargo test golden`.

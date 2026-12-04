@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikki bir-birini kesib o'tuvchi kvadrat: "ikki makon". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#3DD6C6"
+        android:pathData="M30,30h30a6,6 0 0 1 6,6v30a6,6 0 0 1 -6,6h-30a6,6 0 0 1 -6,-6v-30a6,6 0 0 1 6,-6z" />
+    <path
+        android:fillColor="#7C9CFF"
+        android:fillAlpha="0.85"
+        android:pathData="M48,42h30a6,6 0 0 1 6,6v30a6,6 0 0 1 -6,6h-30a6,6 0 0 1 -6,-6v-30a6,6 0 0 1 6,-6z" />
+</vector>

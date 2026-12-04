@@ -1,0 +1,139 @@
+package uz.aruspace.app.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import uz.aruspace.app.core.DsResult
+import uz.aruspace.app.core.InstalledPackage
+import uz.aruspace.app.data.HostApp
+import uz.aruspace.app.data.SpaceRepository
+import uz.aruspace.app.data.VirtualApp
+
+data class SpaceUiState(
+    val loading: Boolean = true,
+    val apps: List<VirtualApp> = emptyList(),
+    val hostApps: List<HostApp> = emptyList(),
+    val busy: Set<String> = emptySet(),
+    val installingFile: Boolean = false,
+    val message: String? = null,
+    val engineVersion: String = "",
+    val engineError: String? = null,
+)
+
+class SpaceViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = SpaceRepository(app)
+    private val _state = MutableStateFlow(SpaceUiState())
+    val state: StateFlow<SpaceUiState> = _state.asStateFlow()
+
+    val rootPath: String get() = repo.root.absolutePath
+    val deviceAbis: List<String> get() = repo.deviceAbis
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val engineError = repo.engineError()
+            val version = if (engineError == null) repo.engineVersion() else ""
+            when (val r = repo.virtualApps()) {
+                is DsResult.Ok -> {
+                    val added = r.value.map { it.info.packageName }.toSet()
+                    val host = repo.hostApps(added)
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            apps = r.value,
+                            hostApps = host,
+                            engineVersion = version,
+                            engineError = engineError,
+                        )
+                    }
+                }
+                is DsResult.Err ->
+                    _state.update {
+                        it.copy(loading = false, engineVersion = version, engineError = engineError, message = r.message)
+                    }
+            }
+        }
+    }
+
+    private fun describe(p: InstalledPackage): String {
+        val abi = p.abi ?: "native kutubxonasiz"
+        return "Qo'shildi: ${p.packageName} (${p.versionName}, $abi)"
+    }
+
+    fun install(host: HostApp) {
+        _state.update { it.copy(busy = it.busy + host.packageName) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = repo.install(host.apkPath)
+            _state.update { s ->
+                s.copy(
+                    busy = s.busy - host.packageName,
+                    message = when (r) {
+                        is DsResult.Ok -> describe(r.value)
+                        is DsResult.Err -> "Qo'shib bo'lmadi: ${r.message}"
+                    },
+                )
+            }
+            refresh()
+        }
+    }
+
+    fun installUri(uri: Uri) {
+        _state.update { it.copy(installingFile = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = repo.installFromUri(uri)
+            _state.update { s ->
+                s.copy(
+                    installingFile = false,
+                    message = when (r) {
+                        is DsResult.Ok -> describe(r.value)
+                        is DsResult.Err -> "Qo'shib bo'lmadi: ${r.message}"
+                    },
+                )
+            }
+            refresh()
+        }
+    }
+
+    fun remove(pkg: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = repo.remove(pkg)
+            _state.update {
+                it.copy(
+                    message = when (r) {
+                        is DsResult.Ok -> "Olib tashlandi: $pkg"
+                        is DsResult.Err -> "Olib tashlab bo'lmadi: ${r.message}"
+                    },
+                )
+            }
+            refresh()
+        }
+    }
+
+    fun clearData(pkg: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = repo.clearData(pkg)
+            _state.update {
+                it.copy(
+                    message = when (r) {
+                        is DsResult.Ok -> "Ma'lumot tozalandi: $pkg"
+                        is DsResult.Err -> "Tozalab bo'lmadi: ${r.message}"
+                    },
+                )
+            }
+        }
+    }
+
+    fun showMessage(text: String) = _state.update { it.copy(message = text) }
+
+    fun messageShown() = _state.update { it.copy(message = null) }
+}

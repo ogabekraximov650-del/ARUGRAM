@@ -1,0 +1,31 @@
+{
+  "data": {
+    "abi": "armeabi-v7a",
+    "application_class": "com.example.app.App",
+    "available_abis": [
+      "armeabi-v7a",
+      "arm64-v8a",
+      "x86"
+    ],
+    "cert_sha1": "5AB20B52D38ACDA6A4F582E61FED9F040E72CEA6",
+    "cert_sha256": "DB2FD3164E78D3C10651F103895899279E4F046D612B1F1D0BF1ADC5520B8DCE",
+    "components": 1,
+    "installed_at": 0,
+    "launcher_activity": "com.example.app.Main",
+    "min_sdk": 21,
+    "native_libs": [
+      "libnative.so",
+      "libother.so"
+    ],
+    "package": "com.example.app",
+    "permissions": [
+      "android.permission.INTERNET"
+    ],
+    "sha256": "X",
+    "size_bytes": 0,
+    "target_sdk": 34,
+    "version_code": 7,
+    "version_name": "1.0"
+  },
+  "ok": true
+}

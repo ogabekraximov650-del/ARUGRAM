@@ -1,0 +1,21 @@
+[package]
+name = "ds_core"
+version = "0.1.0"
+edition = "2021"
+description = "UZ: ARU Space yadrosi (APK tahlili, virtual o'rnatish). EN: ARU Space core (APK parsing, virtual install)."
+
+[lib]
+# cdylib — Android uchun `libds_core.so` (JNA); rlib — mahalliy testlar uchun.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Faqat toza-Rust "deflate" ochuvchi (C kodisiz — Android'ga kross-kompilyatsiya oson).
+miniz_oxide = "0.8"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
