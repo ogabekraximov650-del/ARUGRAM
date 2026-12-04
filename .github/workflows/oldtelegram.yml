@@ -1,6 +1,6 @@
 name: oldtelegram — eski Telegram (2013) APK build va Telegram'ga yuborish
 
-# `oldtelegram/**` o'zgarganda: ActionBarSherlock 4.4.0 klonlanadi -> zamonaviy Gradle bilan debug APK -> Telegram "Saqlangan xabarlar"ga yuboriladi.
+# `oldtelegram/**` o'zgarganda: ActionBarSherlock 4.4.0 klonlanadi -> zamonaviy Gradle bilan DOIMIY imzolangan (`ci/release.keystore`) APK, versionCode = build raqami -> Telegram "Saqlangan xabarlar"ga yuboriladi.
 # Yig'ish FAQAT shu yerda (foydalanuvchi talabi: mahalliy muhitga hech narsa o'rnatilmaydi).
 on:
   push:
@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: secret
+    env:
+      # Versiya kodi — build raqami (har build'da oshadi).
+      VERSION_CODE: ${{ github.run_number }}
     defaults:
       run:
         working-directory: oldtelegram
@@ -40,6 +43,8 @@ jobs:
           ls actionbarsherlock
           # AGP 8: manifestdagi `package` va `uses-sdk` taqiqlangan.
           sed -i -E 's/ package="[^"]*"//; /<uses-sdk/d' actionbarsherlock/AndroidManifest.xml
+          # Yangi android.jar'da yo'q (yashirin) atributlar: resurs yig'ilmay qoladi.
+          grep -rln 'android:popupPromptView' actionbarsherlock/res | xargs -r sed -i '/android:popupPromptView/d'
           cat actionbarsherlock/AndroidManifest.xml
           cat > actionbarsherlock/build.gradle <<'GRADLE'
           apply plugin: 'com.android.library'
@@ -87,14 +92,22 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Debug APK
-        run: gradle --no-daemon :TMessagesProj:assembleDebug --stacktrace
-
-      - name: APK nomi
+      - name: Imzolangan APK (doimiy imzo)
         id: apk
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
+          # Imzo kaliti: GitHub Secret bo'lsa u, aks holda repodagi `ci/release.keystore` (boshqa ilovalar bilan bir xil).
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KS_FILE="$RUNNER_TEMP/release.keystore"
+          fi
+          gradle --no-daemon :TMessagesProj:assembleRelease --stacktrace
           OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
-          cp TMessagesProj/build/outputs/apk/debug/TMessagesProj-debug.apk "$OUT/oldtelegram-2013-${{ github.run_number }}.apk"
+          N=${{ github.run_number }}
+          cp TMessagesProj/build/outputs/apk/release/TMessagesProj-release.apk "$OUT/oldtelegram-2013-$N.apk"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$OUT/oldtelegram-2013-$N.apk" | head -3
           ls -la "$OUT"
           echo "dir=$OUT" >> "$GITHUB_OUTPUT"
 

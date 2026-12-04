@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// Versiya kodi — GitHub Actions build raqamidan (`VERSION_CODE`); doimiy imzo — `ci/release.keystore` (ARUMEDIATV bilan bir xil,
+// shu sabab har yangi build eskisi ustiga o'rnatiladi).
+def ciVersionCode = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+def ciKeystore = System.getenv('KS_FILE') ?: "${rootDir}/../ci/release.keystore"
+def ciStorePass = (System.getenv('KS_PASS') ?: '').trim() ?: 'arumedia'
+
 android {
     namespace 'org.telegram.messenger'
     compileSdk 34
@@ -10,9 +16,25 @@ android {
         minSdk 21
         // 24: Android 14/15 targetSdk'si past ilovani o'rnatishga ruxsat bermaydi.
         targetSdk 24
-        versionCode 91
-        versionName '1.2.4'
+        versionCode ciVersionCode
+        versionName "1.2.4.${ciVersionCode}"
         ndk { abiFilters 'armeabi-v7a', 'x86' }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(ciKeystore)
+            storePassword ciStorePass
+            keyAlias 'arumedia'
+            keyPassword ciStorePass
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
     }
 
     sourceSets {
