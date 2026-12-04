@@ -160,6 +160,21 @@ jobs:
             rm -f "$S.session"
           done
 
+      - name: TL layer tekshiruvi (server qaysi versiyani qabul qiladi)
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          pip install --no-cache-dir -q pyrogram==2.0.106 tgcrypto==1.2.5
+          S="$RUNNER_TEMP/probe_session"
+          K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/encode/session.enc -out "$S.session"
+          python oldtelegram/ci/layer_probe.py "$S" "$RUNNER_TEMP/layer_probe.txt" || true
+          rm -f "$S.session"
+
       - name: Emulator natijasini Telegram'ga yuborish
         if: always()
         continue-on-error: true
