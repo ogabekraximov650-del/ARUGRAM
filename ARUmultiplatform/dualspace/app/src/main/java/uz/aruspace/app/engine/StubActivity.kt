@@ -11,6 +11,14 @@ import android.widget.Toast
 open class StubActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(Engine.EXTRA_ADD_ACCOUNT, false) == true) {
+            // Sozlamadan "Google hisobini ulash": virtual autentifikatordan hisob qo'shish sahifasini so'raymiz.
+            if (!AccountsHook.startAddAccount("com.google")) {
+                Toast.makeText(this, "Google xizmatlari makonga qo'shilmagan.", Toast.LENGTH_LONG).show()
+            }
+            finish()
+            return
+        }
         ELog.e("StubActivity ishga tushdi (almashtirish ishlamadi): ${javaClass.simpleName}, guest=${Engine.guestPkg}")
         Toast.makeText(this, "Virtual ishga tushirish ishlamadi. Sozlama > Jurnalni ulashish.", Toast.LENGTH_LONG).show()
         finish()

@@ -27,6 +27,7 @@ data class SpaceUiState(
     val message: String? = null,
     val engineVersion: String = "",
     val engineError: String? = null,
+    val googleAccounts: List<String> = emptyList(),
 )
 
 class SpaceViewModel(app: Application) : AndroidViewModel(app) {
@@ -56,6 +57,7 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
                             hostApps = host,
                             engineVersion = version,
                             engineError = engineError,
+                            googleAccounts = Engine.googleAccounts(getApplication()),
                         )
                     }
                 }
@@ -154,6 +156,12 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
     /** Virtual ilovani ochadi (stub activity orqali). */
     fun open(ctx: Context, p: InstalledPackage) {
         val err = Engine.launch(ctx, p.packageName, p.launcherActivity)
+        if (err != null) showMessage(err)
+    }
+
+    /** Sozlama: virtual Google xizmatlari orqali hisob qo'shish sahifasini ochadi. */
+    fun addGoogleAccount(ctx: Context) {
+        val err = Engine.launchAddAccount(ctx)
         if (err != null) showMessage(err)
     }
 

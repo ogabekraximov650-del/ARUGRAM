@@ -272,6 +272,8 @@ fun SettingsScreen(
     googleAdded: Boolean,
     googleBusy: Boolean,
     onInstallGoogle: () -> Unit,
+    googleAccounts: List<String>,
+    onAddGoogleAccount: () -> Unit,
 ) {
     // Ekran sig'masa aylantiriladi (pastdagi "Jurnalni ulashish" tugmasi ko'rinib qolsin).
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -300,6 +302,13 @@ fun SettingsScreen(
             )
             OutlinedButton(onClick = onInstallGoogle, enabled = !googleBusy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (googleBusy) "Qo'shilmoqda…" else if (googleAdded) "Google xizmatlarini qayta qo'shish" else "Google xizmatlarini qo'shish")
+            }
+            InfoCard(
+                "Ulangan Google hisoblari",
+                if (googleAccounts.isEmpty()) "Hali hisob ulanmagan." else googleAccounts.joinToString("\n"),
+            )
+            Button(onClick = onAddGoogleAccount, enabled = googleAdded, modifier = Modifier.fillMaxWidth()) {
+                Text("Google orqali kirish (hisob ulash)")
             }
             OutlinedButton(onClick = onShareLog, modifier = Modifier.fillMaxWidth()) { Text(Uz.SHARE_LOG) }
             Spacer(Modifier.height(24.dp))

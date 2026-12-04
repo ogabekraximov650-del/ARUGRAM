@@ -34,6 +34,13 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val ctx = LocalContext.current
 
+    // Sozlamaga qaytganda (masalan, hisob qo'shib bo'lgach) holat yangilanadi.
+    LaunchedEffect(tab) { if (tab == 2) vm.refresh() }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
+
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -101,6 +108,8 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
                     googleAdded = state.apps.any { it.info.packageName == "com.google.android.gms" },
                     googleBusy = "google" in state.busy,
                     onInstallGoogle = vm::installGoogle,
+                    googleAccounts = state.googleAccounts,
+                    onAddGoogleAccount = { vm.addGoogleAccount(ctx) },
                 )
             }
         }

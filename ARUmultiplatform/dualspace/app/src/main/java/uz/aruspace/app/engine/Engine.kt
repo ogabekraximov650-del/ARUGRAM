@@ -17,6 +17,8 @@ object Engine {
     const val EXTRA_INTENT = "ds.intent"
     const val EXTRA_PKG = "ds.pkg"
     const val EXTRA_ACTIVITY = "ds.activity"
+    const val EXTRA_ADD_ACCOUNT = "ds.addaccount"
+    const val GMS = "com.google.android.gms"
 
     /** Stub jarayonda: hozir yuklangan virtual ilova (bitta jarayon — bitta ilova). */
     @Volatile
@@ -102,6 +104,37 @@ object Engine {
             }
         } catch (t: Throwable) {
             ELog.w("slotni bo'shatib bo'lmadi: ${t.message}")
+        }
+    }
+
+    /** Makondagi (virtual) Google hisoblari: `space/accounts.json` dan. */
+    fun googleAccounts(ctx: Context): List<String> =
+        try {
+            val f = File(root(ctx), "accounts.json")
+            if (!f.exists()) emptyList() else {
+                val a = org.json.JSONArray(f.readText())
+                (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("type") == "com.google" }.map { it.optString("name") }
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+    /** Sozlamadan: virtual Google xizmatlarining "Hisob qo'shish" sahifasini ochadi (GMS slotidagi stub orqali). */
+    fun launchAddAccount(ctx: Context): String? {
+        if (!supported) return "Dvigatel Android 10 va undan yuqorisini talab qiladi."
+        if (!File(root(ctx), "packages/$GMS/base.apk").exists()) return "Avval \"Google xizmatlarini qo'shish\" tugmasini bosing."
+        val slot = SlotStore(File(root(ctx), "slots")).slotFor(GMS)
+        val stub = Intent()
+            .setComponent(ComponentName(ctx.packageName, stubClassName(ctx.packageName, slot)))
+            .putExtra(EXTRA_ADD_ACCOUNT, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            ELog.i("hisob qo'shish -> slot p$slot")
+            ctx.startActivity(stub)
+            null
+        } catch (t: Throwable) {
+            ELog.e("hisob qo'shish xatosi", t)
+            "Ochib bo'lmadi: ${t.message ?: t.javaClass.simpleName}"
         }
     }
 

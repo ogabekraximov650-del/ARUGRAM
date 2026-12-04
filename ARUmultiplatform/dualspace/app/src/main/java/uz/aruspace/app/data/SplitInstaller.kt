@@ -8,7 +8,7 @@ import uz.aruspace.app.engine.ELog
 
 /**
  * Split APK (App Bundle) qo'llab-quvvatlash: `split_config.*.apk` fayllarini paket papkasiga (`splits/`) nusxalaydi va
- * ABI-split ichidagi native kutubxonalarni (`lib/<abi>/*.so`) `lib/` ga ajratadi. Asosiy `base.apk` o'rnatilgandan keyin chaqiriladi.
+ * ABI-split ichidagi native kutubxonalarni (`lib/<abi>/` ichidagi `.so` fayllarini) `lib/` ga ajratadi. Asosiy `base.apk` o'rnatilgandan keyin chaqiriladi.
  */
 object SplitInstaller {
     private val SAFE_SO = Regex("^[A-Za-z0-9._+-]+\\.so$")
