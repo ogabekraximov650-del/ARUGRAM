@@ -155,7 +155,14 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Virtual ilovani ochadi (stub activity orqali). */
     fun open(ctx: Context, p: InstalledPackage) {
-        val err = Engine.launch(ctx, p.packageName, p.launcherActivity)
+        // Rust manifest tahlili ishga tushirish activity'sini topmagan bo'lsa — telefondagi haqiqiy ilovadan olamiz
+        // (Chrome, Google kabi ilovalarda alias/murakkab manifest bo'lishi mumkin).
+        val activity = p.launcherActivity ?: try {
+            ctx.packageManager.getLaunchIntentForPackage(p.packageName)?.component?.className
+        } catch (_: Throwable) {
+            null
+        }
+        val err = Engine.launch(ctx, p.packageName, activity)
         if (err != null) showMessage(err)
     }
 
