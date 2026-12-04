@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -268,7 +270,8 @@ fun SettingsScreen(
     sdk: Int,
     onShareLog: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    // Ekran sig'masa aylantiriladi (pastdagi "Jurnalni ulashish" tugmasi ko'rinib qolsin).
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle(Uz.SETTINGS_TITLE)
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -288,6 +291,7 @@ fun SettingsScreen(
             InfoCard(Uz.STORAGE, rootPath)
             InfoCard(Uz.STATUS_TITLE, Uz.STATUS_BODY)
             OutlinedButton(onClick = onShareLog, modifier = Modifier.fillMaxWidth()) { Text(Uz.SHARE_LOG) }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
