@@ -15,12 +15,33 @@ import java.util.concurrent.TimeUnit
 class SignInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
+        val b = req.newBuilder().header("X-App-Version", BuildConfig.APP_VERSION)
+        // Sessiyali (Authorization bor) va sessiyasiz bo'lmagan yo'llarda imzo YUBORILMAYDI: server shu yerda faqat Bearer'ni tekshiradi.
+        if (!AnonPaths.signRequired(req.header("Authorization"), req.url.encodedPath)) return chain.proceed(b.build())
         val ts = (System.currentTimeMillis() / 1000).toString()
         val sig = RustCore.sign(ts, req.method, req.url.encodedPath)
-        val b = req.newBuilder().header("X-App-Version", BuildConfig.APP_VERSION)
         if (sig.isNotEmpty()) b.header("X-App-Sig", sig)
         return chain.proceed(b.build())
     }
+}
+
+/**
+ * Sessiyasiz ham ochiladigan yo'llar — ularda `X-App-Sig` qoladi (kuchli himoya EMAS, Cloudflare Rate Limiting/Bot Fight Mode asosiy).
+ * Ro'yxat worker'dagi `ANON_CAPABLE_PREFIXES` (`worker/src/lib.rs`) bilan BIR XIL bo'lishi shart.
+ */
+object AnonPaths {
+    val PREFIXES = listOf(
+        "/api/auth/", "/api/tg/config", "/api/anime", "/api/seasons", "/api/epizods/",
+        "/api/translators", "/api/image/", "/api/avatar/", "/api/media/", "/api/play/",
+        "/api/warm/", "/api/vd/img", "/api/channels", "/api/stats", "/api/comments",
+        "/api/live/", "/api/packs/", "/api/emojifont",
+    )
+
+    fun isAnonCapable(path: String): Boolean = PREFIXES.any { path.startsWith(it) }
+
+    /** Imzo kerakmi: sessiya bor va yo'l sessiyali bo'lsa — kerak emas. */
+    fun signRequired(authorization: String?, path: String): Boolean =
+        isAnonCapable(path) || authorization.isNullOrBlank() || authorization.removePrefix("Bearer ").isBlank()
 }
 
 /**

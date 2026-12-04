@@ -21,8 +21,16 @@ object VdApi {
     private val base = BuildConfig.API_BASE
     private val mem = ConcurrentHashMap<String, Info>()
 
-    class Info(val name: String, val size: Long, val key: String, val state: String, val chunks: Int, val stored: Int) {
+    /** Pullik bo'lim qismi (`gated`) kaliti diskka YOZILMAYDI va shuncha vaqtdan keyin xotiradan ham yaroqsiz: obuna tugasa qism yopiladi. */
+    const val GATED_TTL_MS = 10 * 60 * 1000L
+
+    class Info(
+        val name: String, val size: Long, val key: String, val state: String, val chunks: Int, val stored: Int,
+        val gated: Boolean = false, val at: Long = System.currentTimeMillis(),
+    ) {
         val ready: Boolean get() = state == "ready"
+        /** Kalit hali ishonchlimi: oddiy fayl — doim; `gated` — TTL ichida. */
+        val fresh: Boolean get() = !gated || System.currentTimeMillis() - at < GATED_TTL_MS
         /** Birinchi bo'lak Telegram'ga saqlangan bo'lsa pleyer ochiladi (qolganlari saqlanguncha kutadi). */
         val playable: Boolean get() = size > 0 && (key.length == 32 || key.length == 64) && (ready || stored > 0)
     }
@@ -33,9 +41,9 @@ object VdApi {
 
     /** Fayl haqida ma'lumot: avval tarmoqdan (yangi holat), tarmoq yo'q bo'lsa saqlangan nusxadan. `null` — yangi tizimda yo'q (eski yo'l bilan ochiladi). */
     fun lookup(ctx: Context, name: String, bearer: String?): Info? {
-        mem[name]?.takeIf { it.ready }?.let { return it }
+        mem[name]?.takeIf { it.ready && it.fresh }?.let { return it }
         // Tayyor ("ready") fayl o'zgarmaydi (hajm va kalit qat'iy): telefonda saqlangan bo'lsa serverga bormaymiz.
-        stored(ctx, name)?.takeIf { it.ready }?.let { return it }
+        stored(ctx, name)?.takeIf { it.ready && it.fresh }?.let { return it }
         val body = JSONObject().put("names", JSONArray().put(name))
         var r = Http.client.callJson("$base/api/vd/info", "POST", body, bearer)
         // Server vaqtincha xato bersa (5xx / 429: band, cheklov) qayta uriniladi. Ilgari bitta xato "yangi tizimda yo'q" deb hisoblanib, video
@@ -48,17 +56,18 @@ object VdApi {
         }
         if (r.ok) {
             val f = r.json?.optJSONObject("files")?.optJSONObject(name) ?: return null
-            val i = Info(name, f.optLong("size"), f.optString("key"), f.optString("state"), f.optInt("chunks"), f.optInt("stored"))
+            val i = Info(name, f.optLong("size"), f.optString("key"), f.optString("state"), f.optInt("chunks"), f.optInt("stored"), gated = f.optBoolean("gated"))
             if (i.playable) {
                 mem[name] = i
                 noInfo.remove(name)
-                store(ctx).putString(name, "${i.size}|${i.key}|${i.state}|${i.chunks}|${i.stored}")
+                // Pullik bo'lim qismi kaliti diskka yozilmaydi (obuna tugagach telefondan ochilmasin).
+                if (i.gated) store(ctx).remove(name) else store(ctx).putString(name, "${i.size}|${i.key}|${i.state}|${i.chunks}|${i.stored}|1")
             }
             return i.takeIf { it.playable }
         }
         if (r.code == 0) { // tarmoq yo'q — saqlangan nusxa
             val p = store(ctx).getString(name)?.split('|') ?: return null
-            if (p.size < 5) return null
+            if (!validRecord(name, p)) return null
             return Info(name, p[0].toLongOrNull() ?: 0, p[1], p[2], p[3].toIntOrNull() ?: 0, p[4].toIntOrNull() ?: 0).takeIf { it.playable }?.also { mem[name] = it }
         }
         return null
@@ -66,13 +75,23 @@ object VdApi {
 
     /** Tarmoqsiz: xotiradagi yoki telefonda saqlangan ma'lumot (yuklab olingan faylni oflayn ochish va hajmini bilish uchun). */
     fun stored(ctx: Context, name: String): Info? {
-        mem[name]?.let { return it }
+        mem[name]?.let { if (it.fresh) return it else mem.remove(name) }
         if (name in noInfo) return null
         val p = try { store(ctx).getString(name)?.split('|') } catch (_: Exception) { null }
-        val i = if (p == null || p.size < 5) null
+        val i = if (p == null || !validRecord(name, p)) null
         else Info(name, p[0].toLongOrNull() ?: 0, p[1], p[2], p[3].toIntOrNull() ?: 0, p[4].toIntOrNull() ?: 0).takeIf { it.playable }
         if (i == null) noInfo.add(name) else mem[name] = i
         return i
+    }
+
+    /**
+     * Diskdagi yozuv yaroqlimi. Qism fayllari (`ep_`, `orig_`) uchun faqat yangi format (oxirida `|1` — server pullik emas deb tasdiqlagan):
+     * eski ilovada saqlangan pullik qism kalitlari shu tarzda bekor bo'ladi va qayta serverdan so'raladi.
+     */
+    private fun validRecord(name: String, p: List<String>): Boolean {
+        if (p.size < 5) return false
+        if ((name.startsWith("ep_") || name.startsWith("orig_")) && p.getOrNull(5) != "1") return false
+        return true
     }
 
     private val noInfo = ConcurrentHashMap.newKeySet<String>()

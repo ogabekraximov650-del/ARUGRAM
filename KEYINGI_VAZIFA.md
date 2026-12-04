@@ -8128,3 +8128,24 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Obunasiz foydalanuvchi sarflaydigan qo'shimcha so'rov faqat qism fayllarida (rasmlarga ta'sir yo'q).
 - **Qolgan bo'shliqlar:** (1) eski B2 yo'li `/api/play/<ep_...>`, `/api/warm/` (vd~ bo'lmagan) sessiyasiz — ular hozir qism uchun ishlatilmaydi, lekin kerak bo'lsa alohida yopiladi; (2) obuna paytida telefonga saqlangan kalit/fayl obuna tugagach ham telefonda ochiladi; (3) ilova 402 javobini hali chiroyli ko'rsatmaydi (video "ochilmadi" bo'ladi) — "Obuna kerak" oynasi alohida vazifa.
 - **Kartalar:** `SeasonCard.kt` va `SearchScreen.kt` dan "Pullik" belgisi olib tashlandi (`PaidBadge` funksiyasi qoldi — boshqa joyga qo'yish uchun). `SeasonTabs.kt` dagi bo'lim tanlagichidagi "Pullik" yozuvi o'zgarmadi.
+
+## `X-App-Sig` qayta loyihalandi + pullik qism kaliti (C variant) — 2026-12-04
+
+### 1. Nima topildi
+`APP_SIGN_SECRET` APK ichidagi `.so` ga qo'yilib, faqat XOR niqob bilan yashirilgan (`android/rust/src/lib.rs`: `OBFUSCATED`, `mask_at`). Formula ochiq kodda — bir necha qatorlik skript bilan haqiqiy kalit to'liq tiklandi. Demak `X-App-Sig` "haqiqiy ilova" ekanini ISBOTLAMAYDI. Sirni sessiya tokeni bilan birga imzolash ham foyda bermaydi (sir ochiq bo'lgach kombinatsiya faqat sirning o'zicha kuchli). Sessiya tokenining xom qiymatini bazada saqlash esa `token_hash` himoyasini buzardi — shuning uchun qilinmadi.
+
+### 2. Nima o'zgardi (Variant A)
+- `worker/src/lib.rs` `app_gate`: yo'l SESSIYALI bo'lsa (`anon_capable_path` ro'yxatida yo'q) va `Authorization: Bearer ...` bor bo'lsa — `X-App-Sig` talab qilinmaydi; handler `session_user` bilan o'zi tekshiradi (u o'zgarmadi). Versiya (`X-App-Version`) tekshiruvi hamma yo'lda qoladi.
+- Sessiyasiz bo'lishi mumkin yo'llar (`ANON_CAPABLE_PREFIXES`): `/api/auth/`, `/api/tg/config`, `/api/anime*`, `/api/seasons*`, `/api/epizods/`, `/api/translators*`, `/api/image/`, `/api/avatar/`, `/api/media/`, `/api/play/`, `/api/warm/`, `/api/vd/img*`, `/api/channels*`, `/api/stats*`, `/api/comments*`, `/api/live/`, `/api/packs/`, `/api/emojifont*`. Ularda `X-App-Sig` HAMON kerak — bu KUCHLI himoya emas (sir chiqarib olinadi).
+- Ilova (`Http.kt`): `SignInterceptor` sessiyali yo'llarda imzo yubormaydi; `AnonPaths` ro'yxati worker bilan bir xil (test: `AnonPathsTest`).
+- `APP_SIGN_SECRET` olib tashlanmadi: Rust yadrosi video/rasm so'rovlarini (Bearer'siz) hali imzolaydi, `?t=` pleyer tokeni ham shundan. To'liq yo'qotish uchun sessiyasiz yo'llarni Cloudflare'ga o'tkazish kerak (pastda).
+- Sessiyasiz yo'llar uchun ISH QOLDI (Cloudflare, dashboard'da qo'lda): 
+  1. **Rate Limiting** (Security -> WAF -> Rate limiting rules): `/api/seasons`, `/api/anime`, `/api/epizods/`, `/api/auth/` uchun IP bo'yicha, masalan 60 so'rov/10 soniya, so'ng "Block" yoki "Managed challenge". `/api/auth/` uchun qattiqroq (masalan 10 so'rov/daqiqa).
+  2. **Bot Fight Mode** (Security -> Bots): DIQQAT — mobil ilova JS-challenge'dan o'ta olmaydi; yoqsangiz ilova buzilishi mumkin. Avval faqat sinab ko'ring yoki ilova uchun WAF "Skip" qoidasi qo'ying.
+  3. Ikkalasi ham faqat o'z DOMENINGIZ (zone) ostida ishlaydi; worker `*.workers.dev` manzilida bo'lsa ular qo'llanmaydi — u holda worker ichidagi Rate Limiting binding (`wrangler.toml`) kerak bo'ladi (alohida vazifa, hozir qo'shilmadi).
+
+### 3. Pullik qism kaliti (C variant)
+- Server (`paid_episode_access`): pullik bo'limning bepul bo'lmagan qismi — obunasiz: `denied`; obunali: `gated`. `POST /api/vd/info` har fayl uchun `gated: true` qaytaradi, `POST /api/tg/deliver` javobida `gated` ro'yxati bor.
+- Ilova (`VdApi.kt`): `gated` qism kaliti diskka YOZILMAYDI, xotirada 10 daqiqa (`GATED_TTL_MS`), undan keyin har ochilganda serverdan qayta so'raladi — obuna tugasa yangi ochilish yopiladi. Eski ilovada diskka yozilgan `ep_`/`orig_` kalitlari bekor (yangi format `|1`).
+- Oqibat: pullik qismlar oflayn ochilmaydi (yuklab olingan bo'lsa ham internet va obuna kerak).
+- Qolgan bo'shliqlar: (a) shifrlangan baytlar (`/api/play/vd~...`) hamon sessiyasiz — kalitsiz foydasiz, shuning uchun alohida yopilmadi; (b) eski Telegram yo'li (`rust_tg_set_keys`) kalitlarni yadroda saqlashi mumkin — vd yo'li bo'lmagan fayllar uchungina ishlatiladi, tekshirilmadi; (c) bo'lim bepul bo'lgan paytda saqlangan kalit keyin bo'lim pulliga o'tganda telefonda qoladi; (d) obunali foydalanuvchi kalitni qo'lda olib ulashishi mumkin (har qanday tizimda shunday).

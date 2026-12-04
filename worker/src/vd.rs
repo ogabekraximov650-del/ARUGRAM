@@ -1190,14 +1190,20 @@ pub(crate) async fn info_for(env: &Env, user: &Value, me: i64, admin: bool, body
         names.retain(|n| !foreign.contains(n) || allowed.contains(n));
     }
     // HAQIQIY TO'SIQ: pullik bo'limning bepul bo'lmagan qismlari obunasiz ro'yxatga kirmaydi (kalit berilmaydi).
-    let denied = crate::paid_episode_denied(env, user, &names, None).await;
+    let access = crate::paid_episode_access(env, user, &names, None).await;
+    let (denied, gated) = (access.denied, access.gated);
     names.retain(|n| !denied.contains(n));
     if names.is_empty() {
         return ok_nostore(json!({"files": {}, "denied": denied}));
     }
     let m = meta_many(env, &names).await?;
     attach_sweep(env).await;
-    let files: serde_json::Map<String, Value> = m.iter().map(|(k, v)| (k.clone(), client_view(v))).collect();
+    // `gated`: obunali foydalanuvchiga beriladigan pullik qism — ilova kalitni diskka yozmaydi va har ochilganda qayta so'raydi.
+    let files: serde_json::Map<String, Value> = m.iter().map(|(k, v)| {
+        let mut cv = client_view(v);
+        if gated.contains(k) { cv["gated"] = json!(true); }
+        (k.clone(), cv)
+    }).collect();
     ok_nostore(json!({"files": files, "denied": denied}))
 }
 

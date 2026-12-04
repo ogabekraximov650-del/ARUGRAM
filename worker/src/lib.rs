@@ -6805,18 +6805,21 @@ fn name_in_free_set(name: &str, free_names: &[String], origin: &str) -> bool {
         || (!origin.is_empty() && origin_part_index(origin, name).is_some())
 }
 
-/// Berilgan fayl nomlaridan foydalanuvchi OLA OLMAYDIGANLARI (pullik bo'limning
-/// bepul bo'lmagan qismlari). `until` — obuna tugashi, ma'lum bo'lsa (yo'q bo'lsa
-/// bazadan o'qiladi). Qism bo'lmagan nomlar (rasm, yozishma) hech qachon rad etilmaydi.
-async fn paid_episode_denied(
-    env: &Env,
-    user: &Value,
-    names: &[String],
-    until: Option<i64>,
-) -> std::collections::HashSet<String> {
-    let mut denied = std::collections::HashSet::new();
+/// Pullik bo'limdagi qism fayllari bo'yicha ruxsat: `denied` — foydalanuvchi OLA OLMAYDIGANLAR
+/// (pullik bo'limning bepul bo'lmagan qismlari, obunasiz); `gated` — obunali foydalanuvchi oladigan,
+/// lekin KALITI telefonda doimiy saqlanmasligi kerak bo'lgan fayllar (ilova har ochilganda serverdan
+/// qayta so'raydi: obuna tugagach kalit ham, qism ham yopiladi). Qism bo'lmagan nomlar (rasm,
+/// yozishma) hech qachon rad etilmaydi. `until` — obuna tugashi, ma'lum bo'lsa.
+#[derive(Default)]
+struct EpisodeAccess {
+    denied: std::collections::HashSet<String>,
+    gated: std::collections::HashSet<String>,
+}
+
+async fn paid_episode_access(env: &Env, user: &Value, names: &[String], until: Option<i64>) -> EpisodeAccess {
+    let mut out = EpisodeAccess::default();
     if is_admin(user) {
-        return denied;
+        return out;
     }
     let mut by_season: std::collections::HashMap<(i64, i64), Vec<&String>> = std::collections::HashMap::new();
     for n in names {
@@ -6825,22 +6828,23 @@ async fn paid_episode_denied(
         }
     }
     if by_season.is_empty() {
-        return denied;
+        return out;
+    }
+    let paid = paid_seasons(env).await;
+    if !by_season.keys().any(|k| paid.contains(k)) {
+        return out;
     }
     let until = match until {
         Some(u) => u,
         None => sub_until(env, user["id"].as_i64().unwrap_or(0)).await,
     };
-    if until > now_ms() {
-        return denied;
-    }
-    let paid = paid_seasons(env).await;
+    let subscribed = until > now_ms();
     for (key, files) in by_season {
         if !paid.contains(&key) {
             continue;
         }
         // Bo'limning ko'rinadigan qismlari (ro'yxat bilan bir xil qoida: birinchi tayyor
-        // bo'lmaganda to'xtaydi). Bazaga javob bermasa — rad etiladi (xavfsiz tomon).
+        // bo'lmaganda to'xtaydi). Bazaga javob bermasa — bepul qism yo'q deb olinadi (xavfsiz tomon).
         let res = turso_exec(env,
             "SELECT * FROM epizod_db WHERE anime_id=? AND season_id=? ORDER BY epizod_number ASC",
             vec![TursoArg::int(key.0), TursoArg::int(key.1)]).await;
@@ -6871,12 +6875,17 @@ async fn paid_episode_denied(
             }
         }
         for f in files {
-            if !name_in_free_set(f, &free_names, &free_origin) {
-                denied.insert(f.clone());
+            if name_in_free_set(f, &free_names, &free_origin) {
+                continue;
+            }
+            if subscribed {
+                out.gated.insert(f.clone());
+            } else {
+                out.denied.insert(f.clone());
             }
         }
     }
-    denied
+    out
 }
 
 /// Obuna tugash vaqti (ms). Obunasi yo'q bo'lsa 0.
@@ -11712,6 +11721,38 @@ fn verify_play_token(secret: &str, token: &str, path: &str) -> bool {
     want.len() == mac.len() && want.eq_ignore_ascii_case(mac)
 }
 
+// ── SESSIYALI SO'ROVLARDA `X-App-Sig` KERAK EMAS (2026-12-04) ──
+//
+// TOPILGAN ZAIFLIK: `APP_SIGN_SECRET` APK ichidagi `.so` ga qo'yiladi va faqat XOR
+// niqob bilan yashirilgan; niqob formulasi ochiq kodda — bir necha qatorlik
+// skript bilan `.so` dan sir to'liq tiklandi (amalda sinalgan). Ya'ni `X-App-Sig`
+// "so'rov HAQIQIY ILOVADAN" deb ISBOTLAMAYDI: APK'ni olgan har kim shu imzoni
+// yasay oladi. Sirni sessiya tokeni bilan birga imzolash ham foyda bermaydi: sir
+// ochiq bo'lgach "sir + boshqa narsa" faqat sirning o'zicha kuchli.
+//
+// QAROR: kirgan foydalanuvchi uchun `Authorization: Bearer <sessiya>` allaqachon
+// yetarli (256 bit tasodifiy, TLS orqali, bazada faqat xeshi, istalgan payt
+// bekor qilinadi) — handlerlar uni `session_user` bilan tekshiradi. Shu yo'llarda
+// `X-App-Sig` endi talab qilinmaydi. Versiya tekshiruvi (`X-App-Version`) qoladi.
+//
+// `X-App-Sig` faqat SESSIYASIZ bo'lishi mumkin yo'llar (ro'yxat, rasm, kirish...)
+// uchun qoladi — bu KUCHLI himoya EMAS (sir chiqarib olinadi); ularning haqiqiy
+// himoyasi Cloudflare tomonida: Bot Fight Mode va Rate Limiting (KEYINGI_VAZIFA.md).
+// Ro'yxat xato bo'lsa ham xavfsiz: sessiyasiz yo'l ro'yxatda bo'lmasa, soxta
+// Bearer bilan faqat shu zaif imzo tekshiruvi aylanib o'tiladi.
+// DIQQAT: bu ro'yxat ilovadagi `AnonPaths` (`Http.kt`) bilan BIR XIL bo'lishi shart.
+const ANON_CAPABLE_PREFIXES: &[&str] = &[
+    "/api/auth/", "/api/tg/config", "/api/anime", "/api/seasons", "/api/epizods/",
+    "/api/translators", "/api/image/", "/api/avatar/", "/api/media/", "/api/play/",
+    "/api/warm/", "/api/vd/img", "/api/channels", "/api/stats", "/api/comments",
+    "/api/live/", "/api/packs/", "/api/emojifont",
+];
+
+/// Sessiyasiz ham ochiladigan yo'lmi (bunda `Authorization` `X-App-Sig` o'rnini bosmaydi).
+fn anon_capable_path(path: &str) -> bool {
+    ANON_CAPABLE_PREFIXES.iter().any(|p| path.starts_with(p))
+}
+
 /// So'rovni o'tkazamizmi. `None` — o'tadi, `Some(resp)` — rad.
 async fn app_gate(req: &Request, env: &Env, path: &str) -> Option<Response> {
     if !needs_app_check(path) {
@@ -11826,7 +11867,11 @@ async fn app_gate(req: &Request, env: &Env, path: &str) -> Option<Response> {
         }
     }
 
-    if !secret.is_empty() {
+    // Sessiyali yo'l: `Authorization` bor — imzo talab qilinmaydi (handler `session_user` bilan tekshiradi).
+    let session_path = !anon_capable_path(path) && !bearer(req).is_empty();
+    if session_path {
+        // imzo tekshirilmaydi; pastda faqat versiya
+    } else if !secret.is_empty() {
         if !verify_app_sig(&secret, &got, req.method().to_string().as_str(), path) {
             return Some(
                 json_resp(&json!({"error": "forbidden"}), 403)
@@ -15826,10 +15871,12 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
                 })
                 .unwrap_or_default();
             // HAQIQIY TO'SIQ: pullik bo'limning bepul bo'lmagan qismlari obunasiz BERILMAYDI
-            // (fayl ham, kalit ham) — `paid_episode_denied` izohiga qarang.
+            // (fayl ham, kalit ham) — `paid_episode_access` izohiga qarang.
             let until0 = res.get(1).and_then(first_row)
                 .and_then(|r| r["expires_at"].as_i64()).unwrap_or(0);
-            let denied = paid_episode_denied(env, &u, &names, Some(until0)).await;
+            let access = paid_episode_access(env, &u, &names, Some(until0)).await;
+            let denied = access.denied;
+            let gated = access.gated;
             let found = res.first().cloned().unwrap_or(json!({}));
             let cols = found["cols"].as_array().cloned().unwrap_or_default();
             let mut keys = serde_json::Map::new();
@@ -15867,7 +15914,7 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
             // rasmlar va yozishma fayllari obunasiz ham ko'rinadi.
             let until = res.get(1).and_then(first_row)
                 .and_then(|r| r["expires_at"].as_i64()).unwrap_or(0);
-            // Pullik bo'limlar qismlari yuqorida (`paid_episode_denied`) tekshirildi;
+            // Pullik bo'limlar qismlari yuqorida (`paid_episode_access`) tekshirildi;
             // emoji/GIF/stiker uchun obuna alohida (`needs_pack_sub`).
             let _ = until;
             // `keys_only`: faqat ochish kalitlari (fayl botga NUSXALANMAYDI). Web keshdagi
@@ -15933,6 +15980,8 @@ async fn tg_route(mut req: Request, env: &Env, path: &str, method: Method) -> Re
                 "files": delivered,
                 // Shifrlangan fayllarning ochish kalitlari (AES-128-CTR).
                 "keys": keys,
+                // Kaliti doimiy saqlanmasligi kerak bo'lgan (pullik bo'lim, obunali) fayllar.
+                "gated": gated,
             }))
         }
 
@@ -17308,5 +17357,22 @@ mod paid_gate_tests {
         assert_eq!(season_of_file("orig_bot_7_2_15_1.mp4"), Some((7, 2)));
         assert_eq!(season_of_file("avatar_5_abc.jpg"), None);
         assert_eq!(season_of_file("chat_5_abc.mp4"), None);
+    }
+}
+
+#[cfg(test)]
+mod app_gate_tests {
+    use super::*;
+
+    #[test]
+    fn anon_vs_session_paths() {
+        for p in ["/api/seasons", "/api/seasons/anime/3", "/api/anime", "/api/epizods/1/2", "/api/auth/phone/start",
+                  "/api/tg/config", "/api/image/x.jpg", "/api/play/vd~a", "/api/warm/vd~a", "/api/vd/imginfo", "/api/vd/img/x"] {
+            assert!(anon_capable_path(p), "{p} sessiyasiz bo'lishi kerak");
+        }
+        for p in ["/api/sync", "/api/tg/deliver", "/api/vd/info", "/api/billing/create", "/api/chat", "/api/me/stats",
+                  "/api/favorites", "/api/admin/users", "/api/history/x"] {
+            assert!(!anon_capable_path(p), "{p} sessiyali bo'lishi kerak");
+        }
     }
 }
