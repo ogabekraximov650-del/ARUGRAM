@@ -6661,7 +6661,7 @@ async fn free_seasons(env: &Env) -> std::collections::HashSet<(i64, i64)> {
         "SELECT anime_id, season_id FROM epizod_db
           WHERE COALESCE(url_360p,'')<>'' OR COALESCE(url_480p,'')<>''
              OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>''
-             OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,''))=32)
+             OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,'')) IN (32,64))
           GROUP BY anime_id, season_id
           ORDER BY MAX(COALESCE(created_at,0)) ASC, anime_id ASC, season_id ASC",
         vec![]).await;
@@ -6718,7 +6718,7 @@ async fn visible_episode_counts(env: &Env) -> Option<std::collections::HashMap<(
     let res = turso_exec(env,
         "SELECT anime_id, season_id,
                 (COALESCE(url_360p,'')<>'' OR COALESCE(url_480p,'')<>'' OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>''
-                 OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,''))=32)) AS ready
+                 OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,'')) IN (32,64))) AS ready
            FROM epizod_db ORDER BY anime_id, season_id, epizod_number ASC",
         vec![]).await.ok()?;
     let cols = res["cols"].as_array().cloned().unwrap_or_default();
@@ -10513,7 +10513,7 @@ async fn translator_page(env: &Env, origin: &str, id: i64) -> Result<Response> {
         ("SELECT * FROM translator_db WHERE id=?", a()),
         ("SELECT COUNT(*) AS n FROM anime_db WHERE translator_id=?", a()),
         (&format!("SELECT COUNT(*) AS n FROM epizod_db WHERE anime_id IN {own} AND (COALESCE(url_360p,'')<>'' OR COALESCE(url_480p,'')<>''
-                   OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>'' OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,''))=32))"), a()),
+                   OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>'' OR (COALESCE(origin_video,'')<>'' AND LENGTH(COALESCE(origin_key,'')) IN (32,64)))"), a()),
         (&format!("SELECT COALESCE(SUM(views_total),0) AS n FROM season_db WHERE anime_id IN {own}"), a()),
         (&format!("SELECT CASE WHEN SUM(rating_count)>0 THEN CAST(SUM(rating_sum) AS REAL)/SUM(rating_count) END AS n FROM season_db WHERE anime_id IN {own}"), a()),
         (&format!("SELECT * FROM season_db WHERE anime_id IN {own} ORDER BY MAX(COALESCE(last_ep_at,0), COALESCE(created_at,0)) DESC, anime_id DESC, season_id ASC LIMIT 200"), a()),
