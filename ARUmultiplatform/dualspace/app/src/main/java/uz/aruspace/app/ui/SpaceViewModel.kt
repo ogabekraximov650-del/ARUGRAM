@@ -106,6 +106,22 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Google xizmatlarini (GMS + GSF) telefondan makonga qo'shadi: virtual ilovalar Google bilan shu nusxa orqali gaplashadi. */
+    fun installGoogle() {
+        _state.update { it.copy(busy = it.busy + "google") }
+        viewModelScope.launch(Dispatchers.IO) {
+            val names = listOf("com.google.android.gms", "com.google.android.gsf")
+            val lines = names.map { n ->
+                when (val r = repo.installSystemPackage(n)) {
+                    is DsResult.Ok -> "OK: $n"
+                    is DsResult.Err -> "XATO: $n — ${r.message}"
+                }
+            }
+            _state.update { it.copy(busy = it.busy - "google", message = lines.joinToString("\n")) }
+            refresh()
+        }
+    }
+
     fun remove(pkg: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val r = repo.remove(pkg)

@@ -8067,3 +8067,17 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **Cheklov (aytilgan):** Android 10+; faqat activity; servis/provayder/broadcast/bildirishnoma/implicit intent YO'Q; telefonda hali sinalmagan (CI faqat kompilyatsiya + testlar).
 - **Foydalanuvchi talabi (3-bosqich):** Google xizmatlari orqa fonda ishlasin; "Google orqali kirish"da hisob yo'q bo'lsa — avtomatik hisob qo'shish sahifasiga yo'naltirish.
 - **Jurnal:** Sozlama > Jurnalni ulashish (`DSENG` tegi). Foydalanuvchi shu faylni yuboradi — har bir qadam (hidden-api, instrumentation, launch-swap, package-manager, ATM, AM) `[ok]`/`[XATO]` bilan yoziladi.
+
+## ARU Space: 3-bosqich (servis, provayder, bildirishnoma, virtual akkaunt, Google xizmatlari)
+
+Nima: virtual ilovalar uchun (1) servislar — har slotda 24 ta stub servis (`engine/svc/S<slot>x<k>`, manifestda `:p<slot>` jarayonida),
+`LaunchSwap` CREATE_SERVICE(114)/SERVICE_ARGS(115)/BIND(121)/UNBIND(122) da stub'ni virtual servisga almashtiradi, `AmHandler`
+startService/stopService/bindService/bindIsolatedService intentlarini `Router.serviceStub` orqali yo'naltiradi (action saqlanadi —
+GMS action bilan API tanlaydi); (2) provayderlar — `GuestProviders` ularni `installContentProviders` bilan shu jarayonda o'rnatadi
+(boshqa jarayondan murojaat hali yo'q); (3) bildirishnoma — `NotificationFix` resurs belgilarni asosiy ilova belgisiga almashtiradi,
+PendingIntent'lar stubga o'giriladi; (4) `ManifestIndex` — intent-filter'lar (yashirin intentlar, autentifikatorlar);
+(5) virtual `AccountManager` — `ServiceManager.sCache["account"]` ga soxta Binder (`AccountsHook`), akkauntlar `space/accounts.json`,
+addAccount/getAuthToken virtual autentifikator servisiga (`IAccountAuthenticator`) uzatiladi — hisob bo'lmasa virtual GMS o'zining
+"hisob qo'shish" sahifasini ochadi; (6) Sozlamada "Google xizmatlarini qo'shish" (GMS + GSF telefondan makonga nusxalanadi).
+Cheklov: GMS ning barcha jarayonlari bitta slot jarayonida; 2 GB xotirada xavf; boshqa jarayondagi provayderlar, statik receiverlar yo'q.
+Fayllar: `engine/{Router,ServiceStubs,StubService,ManifestIndex,GuestProviders,NotificationFix,VirtualAccounts,AccountsHook}.kt`, `engine/svc/StubServices.kt`.

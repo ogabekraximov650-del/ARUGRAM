@@ -10,17 +10,24 @@ import android.os.Handler
  */
 object LaunchSwap {
     private const val EXECUTE_TRANSACTION = 159
+    private const val CREATE_SERVICE = 114
+    private const val SERVICE_ARGS = 115
+    private const val BIND_SERVICE = 121
+    private const val UNBIND_SERVICE = 122
 
     fun install(activityThread: Any) {
         val h = Refl.get(activityThread, "mH") as Handler
         val old = Refl.field(Handler::class.java, "mCallback").get(h) as? Handler.Callback
         val cb = Handler.Callback { msg ->
-            if (msg.what == EXECUTE_TRANSACTION) {
-                try {
-                    swap(msg.obj)
-                } catch (t: Throwable) {
-                    ELog.e("LaunchSwap xatosi", t)
+            try {
+                when (msg.what) {
+                    EXECUTE_TRANSACTION -> swap(msg.obj)
+                    CREATE_SERVICE -> swapCreateService(msg.obj)
+                    SERVICE_ARGS -> swapIntent(msg.obj, "args")
+                    BIND_SERVICE, UNBIND_SERVICE -> swapIntent(msg.obj, "intent")
                 }
+            } catch (t: Throwable) {
+                ELog.e("LaunchSwap xatosi (what=${msg.what})", t)
             }
             old?.handleMessage(msg) ?: false
         }
@@ -55,5 +62,36 @@ object LaunchSwap {
             Refl.set(item, "mIntent", real)
             ELog.i("almashtirildi: ${stub.component?.shortClassName} -> $pkg/$activity")
         }
+    }
+
+    /** `CreateServiceData.info` (stub servis) -> virtual servisning `ServiceInfo`si. */
+    private fun swapCreateService(data: Any?) {
+        if (data == null) return
+        val info = Refl.get(data, "info") as? android.content.pm.ServiceInfo ?: return
+        val (pkg, cls) = ServiceStubs.resolve(info.name) ?: return
+        val current = Engine.guestPkg
+        if (current != null && current != pkg) {
+            ELog.e("bu jarayon $current uchun band, servis $pkg/$cls yuklanmadi")
+            return
+        }
+        val si = GuestPackages.info(pkg)?.pi?.services?.firstOrNull { it.name == cls }
+        if (si == null) {
+            ELog.e("servis topilmadi: $pkg/$cls")
+            return
+        }
+        Engine.guestPkg = pkg
+        Engine.markRunning(GuestProcess.app, GuestProcess.slot, pkg)
+        Refl.set(data, "info", si)
+        ELog.i("servis almashtirildi: ${info.name.substringAfterLast('.')} -> $pkg/$cls")
+    }
+
+    /** Servis chaqiruvlaridagi stub Intent'ni virtual (haqiqiy) Intent'ga qaytaradi. */
+    private fun swapIntent(data: Any?, field: String) {
+        if (data == null) return
+        val stub = Refl.get(data, field) as? Intent ?: return
+        stub.setExtrasClassLoader(Engine::class.java.classLoader)
+        @Suppress("DEPRECATION")
+        val real = stub.getParcelableExtra<Intent>(Engine.EXTRA_INTENT) ?: return
+        Refl.set(data, field, real)
     }
 }

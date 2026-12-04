@@ -23,6 +23,13 @@ object GuestPackages {
 
     fun exists(pkg: String): Boolean = File(pkgDir(pkg), "base.apk").exists()
 
+    fun apkPath(pkg: String): String? = File(pkgDir(pkg), "base.apk").takeIf { it.exists() }?.path
+
+    /** Virtual omborda o'rnatilgan barcha paket nomlari. */
+    fun installed(): List<String> =
+        File(Engine.root(GuestProcess.app), "packages").listFiles().orEmpty()
+            .filter { File(it, "base.apk").exists() }.map { it.name }
+
     @Synchronized
     fun info(pkg: String): Info? {
         cache[pkg]?.let { return it }

@@ -79,11 +79,21 @@ internal object Hooks {
 }
 
 /**
- * IActivityManager: paket nomini almashtiradi; `getContentProvider` qaytargan `IContentProvider`ni ham o'raydi —
- * shunda provayder chaqiruvlaridagi (`call/query/...`) chaqiruvchi paket nomi (masalan, Settings'ni o'qishda) asosiy ilovaniki bo'ladi.
+ * IActivityManager: paket nomini almashtiradi; virtual servislarni stub servislarga yo'naltiradi; `getContentProvider`
+ * qaytargan `IContentProvider`ni o'raydi; PendingIntent'lardagi virtual intentlarni stubga o'giradi.
  */
 internal class AmHandler(private val real: Any) : InvocationHandler {
     override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+        try {
+            when (method.name) {
+                "startService", "stopService", "bindService", "bindIsolatedService" -> redirectIntent(args) { Router.serviceStub(it) }
+                "setServiceForeground" -> args?.forEach { if (it is android.app.Notification) NotificationFix.fix(it) }
+                "getIntentSender", "getIntentSenderWithFeature" -> redirectSender(args)
+                "checkPermission" -> if (args != null && args.size >= 3 && args[0] in VIRTUAL_PERMS && args[2] == android.os.Process.myUid()) return 0
+            }
+        } catch (t: Throwable) {
+            ELog.e("AmHandler.${method.name}", t)
+        }
         Hooks.rewrite(args)
         val result = Hooks.invokeReal(real, method, args)
         if (method.name == "getContentProvider" && result != null) {
@@ -94,6 +104,44 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
             }
         }
         return result
+    }
+
+    private fun redirectIntent(args: Array<Any?>?, make: (Intent) -> Intent?) {
+        if (args == null) return
+        val idx = args.indexOfFirst { it is Intent }
+        if (idx < 0) return
+        val orig = args[idx] as Intent
+        make(orig)?.let {
+            ELog.i("servis -> stub: ${orig.component?.flattenToShortString() ?: orig.action} => ${it.component?.shortClassName}")
+            args[idx] = it
+        }
+    }
+
+    private fun redirectSender(args: Array<Any?>?) {
+        if (args == null) return
+        val type = args.firstOrNull { it is Int } as? Int ?: return
+        val i = args.indexOfFirst { it is Array<*> && it.isArrayOf<Intent>() }
+        if (i < 0) return
+        @Suppress("UNCHECKED_CAST")
+        val arr = args[i] as Array<Intent?>
+        for (j in arr.indices) {
+            val it = arr[j] ?: continue
+            val stub = when (type) {
+                2 -> Router.activityStub(it)
+                4, 5 -> Router.serviceStub(it)
+                else -> null
+            }
+            if (stub != null) arr[j] = stub
+        }
+    }
+
+    companion object {
+        private val VIRTUAL_PERMS = setOf(
+            "android.permission.ACCOUNT_MANAGER",
+            "android.permission.GET_ACCOUNTS_PRIVILEGED",
+            "android.permission.AUTHENTICATE_ACCOUNTS",
+            "android.permission.MANAGE_ACCOUNTS",
+        )
     }
 }
 
@@ -150,19 +198,5 @@ internal class AtmHandler(private val real: Any) : InvocationHandler {
         return Hooks.invokeReal(real, method, args)
     }
 
-    private fun redirect(intent: Intent): Intent? {
-        val cn = intent.component ?: return null
-        val pkg = cn.packageName
-        if (!GuestPackages.exists(pkg)) return null
-        val host = GuestProcess.hostPkg
-        val slot = SlotStore(File(Engine.root(GuestProcess.app), "slots")).slotFor(pkg)
-        val stub = Intent()
-            .setComponent(ComponentName(host, Engine.stubClassName(host, slot)))
-            .putExtra(Engine.EXTRA_INTENT, Intent(intent))
-            .putExtra(Engine.EXTRA_PKG, pkg)
-            .putExtra(Engine.EXTRA_ACTIVITY, cn.className)
-        stub.flags = intent.flags
-        if (slot != GuestProcess.slot) stub.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return stub
-    }
+    private fun redirect(intent: Intent): Intent? = Router.activityStub(intent)
 }

@@ -31,7 +31,6 @@ object Uz {
     const val STATUS_TITLE = "Hozirgi holat"
     const val STATUS_BODY =
         "Ishlaydi: ilovani tahlil qilish, makonga qo'shish/olib tashlash/tozalash, native kutubxonalarni ajratish.\n\n" +
-            "2-bosqich (YANGI, sinov): virtual ISHGA TUSHIRISH — har bir ilova alohida jarayonda, asosiy activity ochiladi. " +
-            "Oddiy ilovalar bilan sinab ko'ring; murakkab ilovalar (servis, provayder, bildirishnoma, Google) hali to'liq emas.\n\n" +
+            "2-bosqich: virtual ISHGA TUSHIRISH. 3-bosqich (YANGI, sinov): servis, provayder, bildirishnoma, virtual akkaunt va Google xizmatlari (Sozlamadan qo'shiladi).\n\n" +
             "Muammo bo'lsa: Sozlama > Jurnalni ulashish."
 }

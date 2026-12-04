@@ -269,6 +269,9 @@ fun SettingsScreen(
     engineSupported: Boolean,
     sdk: Int,
     onShareLog: () -> Unit,
+    googleAdded: Boolean,
+    googleBusy: Boolean,
+    onInstallGoogle: () -> Unit,
 ) {
     // Ekran sig'masa aylantiriladi (pastdagi "Jurnalni ulashish" tugmasi ko'rinib qolsin).
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -290,6 +293,14 @@ fun SettingsScreen(
             InfoCard(Uz.DEVICE, "ABI: ${deviceAbis.joinToString(", ")}")
             InfoCard(Uz.STORAGE, rootPath)
             InfoCard(Uz.STATUS_TITLE, Uz.STATUS_BODY)
+            InfoCard(
+                "Google xizmatlari",
+                if (googleAdded) "Makonga qo'shilgan. Ilovada \"Google orqali kirish\" bosilsa, hisob yo'q bo'lsa hisob qo'shish sahifasi ochiladi."
+                else "Qo'shilmagan. \"Google orqali kirish\" ishlashi uchun telefondagi Google xizmatlari makonga nusxalanadi (xotira ko'p ketadi).",
+            )
+            OutlinedButton(onClick = onInstallGoogle, enabled = !googleBusy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (googleBusy) "Qo'shilmoqda…" else if (googleAdded) "Google xizmatlarini qayta qo'shish" else "Google xizmatlarini qo'shish")
+            }
             OutlinedButton(onClick = onShareLog, modifier = Modifier.fillMaxWidth()) { Text(Uz.SHARE_LOG) }
             Spacer(Modifier.height(24.dp))
         }

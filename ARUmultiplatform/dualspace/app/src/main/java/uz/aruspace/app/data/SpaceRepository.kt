@@ -98,6 +98,15 @@ class SpaceRepository(private val context: Context) {
         }
     }
 
+    /** Telefonda tizim sifatida o'rnatilgan paketni (masalan, Google xizmatlari) makonga nusxalaydi. */
+    @Suppress("DEPRECATION")
+    fun installSystemPackage(pkg: String): DsResult<InstalledPackage> =
+        try {
+            install(pm.getApplicationInfo(pkg, 0).sourceDir)
+        } catch (t: Throwable) {
+            DsResult.Err("$pkg telefonda topilmadi: ${t.message ?: t.javaClass.simpleName}")
+        }
+
     fun remove(pkg: String): DsResult<Unit> = DsCore.remove(root.absolutePath, pkg)
 
     fun clearData(pkg: String): DsResult<Unit> = DsCore.clearData(root.absolutePath, pkg)

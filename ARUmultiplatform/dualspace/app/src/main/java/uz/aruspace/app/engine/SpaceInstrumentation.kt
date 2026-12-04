@@ -20,7 +20,10 @@ class SpaceInstrumentation : Instrumentation() {
     }
 
     override fun callApplicationOnCreate(app: Application) {
-        if (isGuest(app)) ContextPatcher.patch(app)
+        if (isGuest(app)) {
+            ContextPatcher.patch(app)
+            Engine.guestPkg?.let { GuestProviders.install(app, it) }
+        }
         super.callApplicationOnCreate(app)
     }
 

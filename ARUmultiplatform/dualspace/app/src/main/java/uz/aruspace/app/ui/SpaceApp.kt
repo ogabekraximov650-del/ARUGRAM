@@ -98,6 +98,9 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
                     engineSupported = Engine.supported,
                     sdk = android.os.Build.VERSION.SDK_INT,
                     onShareLog = { vm.shareLog(ctx) },
+                    googleAdded = state.apps.any { it.info.packageName == "com.google.android.gms" },
+                    googleBusy = "google" in state.busy,
+                    onInstallGoogle = vm::installGoogle,
                 )
             }
         }
