@@ -75,7 +75,7 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
     fun install(host: HostApp) {
         _state.update { it.copy(busy = it.busy + host.packageName) }
         viewModelScope.launch(Dispatchers.IO) {
-            val r = repo.install(host.apkPath)
+            val r = repo.install(host.apkPath, host.splits)
             _state.update { s ->
                 s.copy(
                     busy = s.busy - host.packageName,

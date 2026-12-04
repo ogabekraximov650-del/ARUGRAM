@@ -19,7 +19,7 @@ import uz.aruspace.app.core.InstalledPackage
 data class VirtualApp(val info: InstalledPackage, val label: String, val icon: ImageBitmap?)
 
 /** Telefonda o'rnatilgan, virtual makonga qo'shish mumkin bo'lgan ilova. */
-data class HostApp(val packageName: String, val label: String, val apkPath: String, val icon: ImageBitmap?)
+data class HostApp(val packageName: String, val label: String, val apkPath: String, val icon: ImageBitmap?, val splits: List<String> = emptyList())
 
 class SpaceRepository(private val context: Context) {
     private val pm: PackageManager = context.packageManager
@@ -72,7 +72,7 @@ class SpaceRepository(private val context: Context) {
             .mapNotNull { pkg ->
                 try {
                     val ai: ApplicationInfo = pm.getApplicationInfo(pkg, 0)
-                    HostApp(pkg, ai.loadLabel(pm).toString(), ai.sourceDir, iconOf(ai.loadIcon(pm)))
+                    HostApp(pkg, ai.loadLabel(pm).toString(), ai.sourceDir, iconOf(ai.loadIcon(pm)), ai.splitSourceDirs?.toList().orEmpty())
                 } catch (_: Throwable) {
                     null
                 }
@@ -80,7 +80,17 @@ class SpaceRepository(private val context: Context) {
             .sortedBy { it.label.lowercase() }
     }
 
-    fun install(apkPath: String): DsResult<InstalledPackage> = DsCore.install(apkPath, root.absolutePath, deviceAbis)
+    fun install(apkPath: String, splits: List<String> = emptyList()): DsResult<InstalledPackage> {
+        val r = DsCore.install(apkPath, root.absolutePath, deviceAbis)
+        if (r is DsResult.Ok && splits.isNotEmpty()) {
+            try {
+                SplitInstaller.add(root, r.value.packageName, splits, deviceAbis)
+            } catch (t: Throwable) {
+                uz.aruspace.app.engine.ELog.w("split'larni qo'shib bo'lmadi: ${t.message}")
+            }
+        }
+        return r
+    }
 
     /** Tanlangan APK faylni (SAF) vaqtinchalik nusxaga ko'chirib o'rnatadi. */
     fun installFromUri(uri: Uri): DsResult<InstalledPackage> {
@@ -102,7 +112,7 @@ class SpaceRepository(private val context: Context) {
     @Suppress("DEPRECATION")
     fun installSystemPackage(pkg: String): DsResult<InstalledPackage> =
         try {
-            install(pm.getApplicationInfo(pkg, 0).sourceDir)
+            pm.getApplicationInfo(pkg, 0).let { install(it.sourceDir, it.splitSourceDirs?.toList().orEmpty()) }
         } catch (t: Throwable) {
             DsResult.Err("$pkg telefonda topilmadi: ${t.message ?: t.javaClass.simpleName}")
         }

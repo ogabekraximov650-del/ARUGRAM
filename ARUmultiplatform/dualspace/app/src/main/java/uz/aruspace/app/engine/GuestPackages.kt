@@ -113,8 +113,16 @@ object GuestPackages {
         val data = File(Engine.root(GuestProcess.app), "data/${ai.packageName}").path
         ai.sourceDir = apk
         ai.publicSourceDir = apk
-        ai.splitSourceDirs = null
-        ai.splitPublicSourceDirs = null
+        val splits = File(dir, "splits").listFiles().orEmpty().filter { it.name.endsWith(".apk") }.sortedBy { it.name }
+        if (splits.isEmpty()) {
+            ai.splitSourceDirs = null
+            ai.splitPublicSourceDirs = null
+        } else {
+            val paths = splits.map { it.path }.toTypedArray()
+            ai.splitSourceDirs = paths
+            ai.splitPublicSourceDirs = paths
+            Refl.trySet(ai, "splitNames", splits.map { it.name.removeSuffix(".apk").removePrefix("split_") }.toTypedArray())
+        }
         ai.nativeLibraryDir = syncLibs(ai.packageName, File(dir, "lib")).path
         ai.dataDir = data
         Refl.trySet(ai, "deviceProtectedDataDir", data)
