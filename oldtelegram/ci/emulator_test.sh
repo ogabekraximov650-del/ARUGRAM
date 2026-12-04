@@ -7,6 +7,8 @@ mkdir -p "$OUT"
   echo "== aapt2 badging"
   AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
   "$AAPT2" dump badging "$APK" 2>&1 | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission: name='android.permission.(READ|WRITE)_EXT" | head -10
+  echo "== e'lon qilingan ruxsatlar (permission:) va provider/authority"
+  "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" 2>&1 | grep -E "E: permission |E: provider|authorities|sharedUserId|A: android:name=\"org.telegram" | head -20
   echo "== install"
   adb install -r "$APK" 2>&1
   echo "== paket"
