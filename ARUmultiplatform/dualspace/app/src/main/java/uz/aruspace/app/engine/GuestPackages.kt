@@ -47,7 +47,7 @@ object GuestPackages {
         if (!apk.exists()) return null
         val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or
             PackageManager.GET_PROVIDERS or PackageManager.GET_META_DATA or PackageManager.GET_PERMISSIONS or
-            PackageManager.GET_CONFIGURATIONS or PackageManager.GET_SHARED_LIBRARY_FILES
+            PackageManager.GET_CONFIGURATIONS or PackageManager.GET_SHARED_LIBRARY_FILES or PackageManager.MATCH_DISABLED_COMPONENTS
         val withSig = flags or PackageManager.GET_SIGNATURES or
             (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
         val pm = GuestProcess.app.packageManager
@@ -69,6 +69,7 @@ object GuestPackages {
             if (c != null) {
                 c.applicationInfo = ai
                 c.processName = ai.processName
+                c.enabled = true
             }
         }
         pi.activities?.forEach { fix(it) }
