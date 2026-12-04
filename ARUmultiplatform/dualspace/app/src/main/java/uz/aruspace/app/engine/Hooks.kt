@@ -1,0 +1,110 @@
+package uz.aruspace.app.engine
+
+import android.content.ComponentName
+import android.content.Intent
+import java.io.File
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+
+/** Tizim xizmatlari (Binder) ustidan dinamik proksi. Interfeyslar yashirin, shuning uchun hammasi satr nomlari bilan. */
+internal object Hooks {
+    fun invokeReal(real: Any, m: Method, args: Array<Any?>?): Any? =
+        try {
+            m.invoke(real, *(args ?: emptyArray()))
+        } catch (e: InvocationTargetException) {
+            throw e.targetException ?: e
+        }
+
+    /** Argumentlardagi virtual paket nomini asosiy ilova nomiga almashtiradi. */
+    fun rewrite(args: Array<Any?>?) {
+        val guest = Engine.guestPkg ?: return
+        if (args == null) return
+        val host = GuestProcess.hostPkg
+        for (i in args.indices) if (args[i] == guest) args[i] = host
+    }
+
+    fun proxy(ifaceName: String, handler: InvocationHandler): Any {
+        val iface = Refl.cls(ifaceName)
+        return Proxy.newProxyInstance(iface.classLoader ?: ClassLoader.getSystemClassLoader(), arrayOf(iface), handler)
+    }
+
+    /** `android.util.Singleton` ichidagi nusxani almashtiradi; eski (haqiqiy) nusxani qaytaradi. */
+    fun replaceSingleton(owner: Class<*>, fieldName: String, make: (Any) -> Any): Any {
+        val singleton = Refl.getStatic(owner, fieldName) ?: error("$fieldName yo'q")
+        val real = Refl.method(singleton.javaClass, "get").invoke(singleton) ?: error("$fieldName.get() null")
+        Refl.set(singleton, "mInstance", make(real))
+        return real
+    }
+}
+
+/** Faqat paket nomini almashtiradi, qolgan hamma narsa — o'zgarishsiz. */
+internal class RewriteHandler(private val real: Any) : InvocationHandler {
+    override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+        Hooks.rewrite(args)
+        return Hooks.invokeReal(real, method, args)
+    }
+}
+
+/** IPackageManager: virtual paketlar haqidagi so'rovlarga ombordan javob beradi, qolganlarini tizimga o'tkazadi. */
+internal class PmHandler(private val real: Any) : InvocationHandler {
+    override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+        val a = args
+        try {
+            when (method.name) {
+                "getPackageInfo" -> (a?.getOrNull(0) as? String)?.let { n -> GuestPackages.info(n)?.let { return it.pi } }
+                "getApplicationInfo" -> (a?.getOrNull(0) as? String)?.let { n -> GuestPackages.info(n)?.let { return it.ai } }
+                "getActivityInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.activities?.firstOrNull { it.name == c.className }?.let { return it } }
+                "getServiceInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.services?.firstOrNull { it.name == c.className }?.let { return it } }
+                "getReceiverInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.receivers?.firstOrNull { it.name == c.className }?.let { return it } }
+                "getProviderInfo" -> component(a)?.let { c -> GuestPackages.info(c.packageName)?.pi?.providers?.firstOrNull { it.name == c.className }?.let { return it } }
+            }
+        } catch (t: Throwable) {
+            ELog.w("PmHandler.${method.name}: ${t.message}")
+        }
+        Hooks.rewrite(a)
+        return Hooks.invokeReal(real, method, a)
+    }
+
+    private fun component(a: Array<Any?>?): ComponentName? = a?.getOrNull(0) as? ComponentName
+}
+
+/** IActivityTaskManager: virtual ilova activity'si ochilsa — stub orqali; tashqi bo'lsa — paket nomini almashtirib. */
+internal class AtmHandler(private val real: Any) : InvocationHandler {
+    override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+        if (args != null && method.name == "startActivity") {
+            Hooks.rewrite(args)
+            val idx = args.indexOfFirst { it is Intent }
+            if (idx >= 0) {
+                try {
+                    redirect(args[idx] as Intent)?.let {
+                        ELog.i("startActivity -> stub: ${(args[idx] as Intent).component?.flattenToShortString()}")
+                        args[idx] = it
+                    }
+                } catch (t: Throwable) {
+                    ELog.e("startActivity yo'naltirish xatosi", t)
+                }
+            }
+            return Hooks.invokeReal(real, method, args)
+        }
+        Hooks.rewrite(args)
+        return Hooks.invokeReal(real, method, args)
+    }
+
+    private fun redirect(intent: Intent): Intent? {
+        val cn = intent.component ?: return null
+        val pkg = cn.packageName
+        if (!GuestPackages.exists(pkg)) return null
+        val host = GuestProcess.hostPkg
+        val slot = SlotStore(File(Engine.root(GuestProcess.app), "slots")).slotFor(pkg)
+        val stub = Intent()
+            .setComponent(ComponentName(host, Engine.stubClassName(host, slot)))
+            .putExtra(Engine.EXTRA_INTENT, Intent(intent))
+            .putExtra(Engine.EXTRA_PKG, pkg)
+            .putExtra(Engine.EXTRA_ACTIVITY, cn.className)
+        stub.flags = intent.flags
+        if (slot != GuestProcess.slot) stub.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return stub
+    }
+}

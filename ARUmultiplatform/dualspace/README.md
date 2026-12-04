@@ -22,13 +22,18 @@ Noldan yoziladigan "ikki makon" ilovasi: boshqa ilovalarni alohida makonga qo'sh
 
 ## Bosqichlar (halol holat)
 
-1. **Poydevor (HOZIR TAYYOR):** ilovani tahlil qilish, makonga qo'shish/olib tashlash/tozalash, ro'yxat, Compose interfeysi.
-   Rust tomoni 29 ta testdan o'tadi va haqiqiy 21 MB APK (`com.ludashi.superboost`) bo'yicha `androguard` bilan solishtirilgan:
-   paket, versiya, 212 ruxsat, 375 activity, 119 servis, 19 receiver, 111 provayder, sertifikat SHA-1 — hammasi bir xil.
-2. **Dvigatel (HALI YO'Q):** virtual ISHGA TUSHIRISH — stub activity/servis/provayderlar, ilova jarayonini yaratish, `ActivityThread`/Binder
-   xizmatlarini (ActivityManager, PackageManager, AccountManager ...) almashtirish, fayl yo'llarini yo'naltirish (Rust). "Ochish" tugmasi
-   shu bosqichgacha tushuntirish ko'rsatadi.
-3. **Google xizmatlari (2-bosqichdan keyin):** GMS bilan ishlash.
+1. **Poydevor (TAYYOR, telefonda tekshirilgan):** ilovani tahlil qilish, makonga qo'shish/olib tashlash/tozalash, Compose interfeysi.
+   Rust tomoni 30 ta testdan o'tadi va haqiqiy 21 MB APK bo'yicha `androguard` bilan solishtirilgan (paket, versiya, 212 ruxsat, komponentlar, sertifikat SHA-1).
+2. **Virtual ishga tushirish (YOZILDI, telefonda hali SINALMAGAN):** `engine/` — har bir virtual ilova alohida stub jarayonda (`:p0..:p9`).
+   - `Engine.launch` stub activity'ni ochadi; ilova jarayonida `HiddenApi` (meta-reflection) -> `SpaceInstrumentation` -> `LaunchSwap`
+     (`ActivityThread.mH` callback: `EXECUTE_TRANSACTION`dagi `LaunchActivityItem.mInfo/mIntent` virtual activity'ga almashtiriladi) ->
+     `Hooks` (IPackageManager, IActivityTaskManager, IActivityManager proksilari) -> `ContextPatcher` (`mBasePackageName/mOpPackageName` = asosiy ilova).
+   - Virtual paketning `ApplicationInfo`si tizimning o'z `getPackageArchiveInfo`sidan olinib, yo'llar (APK, native, ma'lumot papkasi) ombor yo'llariga almashtiriladi.
+   - Hozircha: **Android 10+**, **faqat asosiy (launcher) activity va undan ochiladigan ichki activity'lar**. Servis, provayder, broadcast, bildirishnoma, implicit intent — YO'Q.
+   - Muammo bo'lsa: Sozlama > **Jurnalni ulashish** (`DSENG` tegi dvigatel qadamlarini ko'rsatadi).
+3. **Google xizmatlari (REJA, foydalanuvchi talabi):** Google xizmatlari (GMS) ORQA FONDA ishlashi kerak; virtual ilovada "Google orqali kirish" bosilganda
+   Google hisob yo'q bo'lsa avtomatik hisob qo'shish sahifasiga yo'naltirilishi kerak. Bu 2-bosqich barqaror bo'lgandan keyin: servis/provayder virtualizatsiyasi,
+   AccountManager ilgagi (hisob so'rovi bo'sh bo'lsa `addAccount` oynasi), GMS jarayonlarini orqa fonda saqlash. Oldingi tajriba: Redmi 9A (2 GB) da xotira yetishmaydi.
 
 ## Mahalliy tekshiruv (yig'ishsiz)
 
@@ -41,4 +46,5 @@ cargo run --example parse_apk -- <apk> [<ombor_papkasi>]
 ## Xavfsizlik
 
 - Virtual omborga faqat tekshirilgan paket nomlari (`[A-Za-z0-9._]`, `..` yo'q) qabul qilinadi; ZIP ichidagi `..` bor `.so` nomlari tashlab ketiladi.
-- Tarmoq ruxsati yo'q (`INTERNET` so'ralmaydi). `QUERY_ALL_PACKAGES` faqat o'rnatilgan ilovalar ro'yxati uchun.
+- Virtual ilovalar ASOSIY ilovaning UID'ida ishlaydi, shuning uchun manifestda ular ishlata oladigan ruxsatlar (INTERNET, CAMERA, ...) e'lon qilingan; `QUERY_ALL_PACKAGES` — o'rnatilgan ilovalar ro'yxati uchun.
+- Dvigatel (2-bosqich) tizim ichki (hidden) API'laridan reflection orqali foydalanadi: Android versiyasiga bog'liq, hozir Android 10 uchun yozilgan.

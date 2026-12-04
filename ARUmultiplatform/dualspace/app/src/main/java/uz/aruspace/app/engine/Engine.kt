@@ -1,0 +1,108 @@
+package uz.aruspace.app.engine
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Process
+import java.io.File
+
+/**
+ * Virtual ishga tushirish dvigateli (2-bosqich). UI jarayoni (`launch`) ilovani boshlaydi; har bir ilova alohida
+ * stub jarayonda (`uz.aruspace.app:p<N>`) ishlaydi. Stub activity tizim tomonidan ochiladi, keyin ilova jarayoni uni
+ * virtual ilovaning haqiqiy activity'siga ALMASHTIRADI (`LaunchSwap`).
+ */
+object Engine {
+    const val SLOTS = 10
+    const val EXTRA_INTENT = "ds.intent"
+    const val EXTRA_PKG = "ds.pkg"
+    const val EXTRA_ACTIVITY = "ds.activity"
+
+    /** Stub jarayonda: hozir yuklangan virtual ilova (bitta jarayon — bitta ilova). */
+    @Volatile
+    var guestPkg: String? = null
+
+    /** Dvigatel ishlashi uchun minimal Android versiyasi (ATM/ClientTransaction: Android 10). */
+    val supported: Boolean get() = Build.VERSION.SDK_INT >= 29
+
+    fun root(ctx: Context): File = File(ctx.filesDir, "space")
+
+    fun processName(): String =
+        try {
+            File("/proc/self/cmdline").readText().trim { it == '\u0000' || it == ' ' }
+        } catch (_: Throwable) {
+            ""
+        }
+
+    /** `uz.aruspace.app:p3` -> 3; boshqa jarayon (UI) -> null. */
+    fun slotOf(processName: String): Int? = Regex(":p(\\d+)$").find(processName)?.groupValues?.get(1)?.toIntOrNull()
+
+    fun stubClassName(hostPkg: String, slot: Int): String = "uz.aruspace.app.engine.StubP$slot".also { check(hostPkg.isNotEmpty()) }
+
+    fun isAlive(pid: Int, name: String): Boolean =
+        try {
+            File("/proc/$pid/cmdline").readText().trim { it == '\u0000' || it == ' ' } == name
+        } catch (_: Throwable) {
+            false
+        }
+
+    private fun runFile(ctx: Context, slot: Int) = File(root(ctx), "run/p$slot")
+
+    /** Stub jarayon virtual ilovani yuklaganda yozadi: "pid paket". */
+    fun markRunning(ctx: Context, slot: Int, pkg: String) {
+        try {
+            runFile(ctx, slot).apply { parentFile?.mkdirs() }.writeText("${Process.myPid()} $pkg")
+        } catch (t: Throwable) {
+            ELog.w("run belgisi yozilmadi: ${t.message}")
+        }
+    }
+
+    /** Slot boshqa ilova bilan band bo'lsa, o'sha jarayonni to'xtatadi. */
+    private fun freeSlotFor(ctx: Context, slot: Int, pkg: String) {
+        try {
+            val f = runFile(ctx, slot)
+            if (!f.exists()) return
+            val parts = f.readText().trim().split(" ")
+            val pid = parts.getOrNull(0)?.toIntOrNull() ?: return
+            val owner = parts.getOrNull(1) ?: return
+            if (owner != pkg && isAlive(pid, "${ctx.packageName}:p$slot")) {
+                ELog.i("slot p$slot band ($owner), to'xtatilmoqda")
+                Process.killProcess(pid)
+            }
+        } catch (t: Throwable) {
+            ELog.w("slotni bo'shatib bo'lmadi: ${t.message}")
+        }
+    }
+
+    /** Virtual ilovaning asosiy (launcher) activity'sini stub orqali ochadi. Xato bo'lsa — matn, bo'lmasa null. */
+    fun launch(ctx: Context, pkg: String, launcherActivity: String?): String? {
+        if (!supported) return "Dvigatel Android 10 va undan yuqorisini talab qiladi (sizda ${Build.VERSION.SDK_INT})."
+        val activity = launcherActivity ?: return "Bu ilovada ishga tushirish activity'si topilmadi."
+        val slot = SlotStore(File(root(ctx), "slots")).slotFor(pkg)
+        freeSlotFor(ctx, slot, pkg)
+        val real = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName(pkg, activity))
+        val stub = Intent()
+            .setComponent(ComponentName(ctx.packageName, stubClassName(ctx.packageName, slot)))
+            .putExtra(EXTRA_INTENT, real)
+            .putExtra(EXTRA_PKG, pkg)
+            .putExtra(EXTRA_ACTIVITY, activity)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return try {
+            ELog.i("launch $pkg/$activity -> slot p$slot")
+            ctx.startActivity(stub)
+            null
+        } catch (t: Throwable) {
+            ELog.e("launch xatosi", t)
+            "Ishga tushirib bo'lmadi: ${t.message ?: t.javaClass.simpleName}"
+        }
+    }
+
+    /** `Application.attachBaseContext` da chaqiriladi: faqat stub jarayonlarda (`:p<N>`) ilgaklar o'rnatiladi. */
+    fun onAttach(app: Context) {
+        val name = processName()
+        val slot = slotOf(name) ?: return
+        GuestProcess.install(app, slot)
+    }
+}

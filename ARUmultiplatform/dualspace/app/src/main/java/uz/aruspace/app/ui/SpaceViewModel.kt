@@ -1,6 +1,7 @@
 package uz.aruspace.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import uz.aruspace.app.core.InstalledPackage
 import uz.aruspace.app.data.HostApp
 import uz.aruspace.app.data.SpaceRepository
 import uz.aruspace.app.data.VirtualApp
+import uz.aruspace.app.engine.Engine
 
 data class SpaceUiState(
     val loading: Boolean = true,
@@ -130,6 +132,18 @@ class SpaceViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 )
             }
+        }
+    }
+
+    /** Virtual ilovani ochadi (stub activity orqali). */
+    fun open(ctx: Context, p: InstalledPackage) {
+        val err = Engine.launch(ctx, p.packageName, p.launcherActivity)
+        if (err != null) showMessage(err)
+    }
+
+    fun shareLog(ctx: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            LogShare.share(ctx)?.let { showMessage(it) }
         }
     }
 

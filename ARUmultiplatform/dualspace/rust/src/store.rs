@@ -88,6 +88,23 @@ fn hash_file(path: &Path) -> Result<(u64, String), String> {
     Ok((total, hex_upper(&h.finish())))
 }
 
+/// Faylni faqat-o'qish qiladi: Android 14+ (target 34+) yozish mumkin bo'lgan dex/native fayllarni yuklashni rad etadi.
+fn make_readonly(p: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o444));
+    }
+    #[cfg(not(unix))]
+    {
+        if let Ok(m) = fs::metadata(p) {
+            let mut perm = m.permissions();
+            perm.set_readonly(true);
+            let _ = fs::set_permissions(p, perm);
+        }
+    }
+}
+
 pub fn parse_apk(path: &Path) -> Result<ApkInfo, String> {
     let mut zip = Zip::open(path)?;
     let manifest_bytes = zip.read_by_name("AndroidManifest.xml").map_err(|e| format!("APK emas: {e}"))?;
@@ -125,6 +142,7 @@ pub fn install(apk: &Path, root: &Path, device_abis: &[String]) -> Result<Instal
     let result = (|| -> Result<InstalledPackage, String> {
         // 1) APK nusxasi
         fs::copy(apk, stage.join("base.apk")).map_err(|e| format!("APK nusxasi: {e}"))?;
+        make_readonly(&stage.join("base.apk"));
 
         // 2) native kutubxonalar (tanlangan ABI uchun, tekis papkaga)
         let abi = choose_abi(device_abis, &info.available_abis);
@@ -139,6 +157,7 @@ pub fn install(apk: &Path, root: &Path, device_abis: &[String]) -> Result<Instal
                     continue;
                 }
                 zip.extract(&e, &stage.join("lib").join(file))?;
+                make_readonly(&stage.join("lib").join(file));
                 native_libs.push(file.to_string());
             }
             native_libs.sort();
@@ -353,6 +372,24 @@ mod tests {
         let l = list(&root);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0], rec);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn apk_va_kutubxonalar_faqat_oqish() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tmp("ro");
+        let root = d.join("space");
+        let apk = make_apk(&d, "com.example.app", 1);
+        install(&apk, &root, &abis(&["armeabi-v7a"])).unwrap();
+        for f in ["packages/com.example.app/base.apk", "packages/com.example.app/lib/libnative.so"] {
+            let mode = fs::metadata(root.join(f)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o222, 0, "{f} yozilishi mumkin");
+        }
+        // faqat-o'qish fayllar qayta o'rnatish va olib tashlashga xalaqit bermaydi
+        install(&apk, &root, &abis(&["armeabi-v7a"])).unwrap();
+        remove(&root, "com.example.app").unwrap();
+        assert!(list(&root).is_empty());
     }
 
     #[test]

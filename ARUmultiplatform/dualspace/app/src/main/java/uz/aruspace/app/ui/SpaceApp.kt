@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import uz.aruspace.app.engine.Engine
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -30,6 +32,7 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    val ctx = LocalContext.current
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -73,7 +76,7 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
                 0 -> HomeScreen(
                     apps = state.apps,
                     loading = state.loading,
-                    onOpen = { vm.showMessage(Uz.ENGINE_NOT_YET) },
+                    onOpen = { app -> vm.open(ctx, app.info) },
                     onClear = vm::clearData,
                     onRemove = vm::remove,
                 )
@@ -92,6 +95,9 @@ fun SpaceApp(vm: SpaceViewModel = viewModel()) {
                     engineError = state.engineError,
                     deviceAbis = vm.deviceAbis,
                     rootPath = vm.rootPath,
+                    engineSupported = Engine.supported,
+                    sdk = android.os.Build.VERSION.SDK_INT,
+                    onShareLog = { vm.shareLog(ctx) },
                 )
             }
         }

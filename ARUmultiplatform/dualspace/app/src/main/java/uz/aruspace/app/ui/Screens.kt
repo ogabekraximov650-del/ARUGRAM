@@ -80,7 +80,7 @@ private fun AppIcon(icon: androidx.compose.ui.graphics.ImageBitmap?, size: Int) 
 fun HomeScreen(
     apps: List<VirtualApp>,
     loading: Boolean,
-    onOpen: () -> Unit,
+    onOpen: (VirtualApp) -> Unit,
     onClear: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
@@ -133,7 +133,7 @@ fun HomeScreen(
             onDismiss = { selected = null },
             onOpen = {
                 selected = null
-                onOpen()
+                onOpen(app)
             },
             onClear = {
                 selected = null
@@ -259,7 +259,15 @@ fun AddScreen(
 // ───────────────────────── Sozlama ─────────────────────────
 
 @Composable
-fun SettingsScreen(engineVersion: String, engineError: String?, deviceAbis: List<String>, rootPath: String) {
+fun SettingsScreen(
+    engineVersion: String,
+    engineError: String?,
+    deviceAbis: List<String>,
+    rootPath: String,
+    engineSupported: Boolean,
+    sdk: Int,
+    onShareLog: () -> Unit,
+) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle(Uz.SETTINGS_TITLE)
         Column(
@@ -271,9 +279,15 @@ fun SettingsScreen(engineVersion: String, engineError: String?, deviceAbis: List
                 if (engineError == null) "versiya $engineVersion — ishlayapti" else "YUKLANMADI: $engineError",
                 isError = engineError != null,
             )
+            InfoCard(
+                Uz.ENGINE_TITLE,
+                if (engineSupported) "Android $sdk — ishga tushirish qo'llanadi (sinov)" else "Android $sdk — ishga tushirish uchun Android 10+ kerak",
+                isError = !engineSupported,
+            )
             InfoCard(Uz.DEVICE, "ABI: ${deviceAbis.joinToString(", ")}")
             InfoCard(Uz.STORAGE, rootPath)
             InfoCard(Uz.STATUS_TITLE, Uz.STATUS_BODY)
+            OutlinedButton(onClick = onShareLog, modifier = Modifier.fillMaxWidth()) { Text(Uz.SHARE_LOG) }
         }
     }
 }

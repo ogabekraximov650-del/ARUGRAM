@@ -20,8 +20,9 @@ object Uz {
     const val CLOSE = "Yopish"
     const val CLEAR_DATA = "Ma'lumotni tozalash"
     const val REMOVE = "Makondan olib tashlash"
-    const val ENGINE_NOT_YET =
-        "Ilovani virtual ishga tushirish dvigateli hali yozilmagan (2-bosqich). Hozir ilova makonga qo'shiladi, tahlil qilinadi va saqlanadi."
+    const val OPENING = "Ochilmoqda…"
+    const val ENGINE_TITLE = "Virtual dvigatel"
+    const val SHARE_LOG = "Jurnalni ulashish"
 
     const val SETTINGS_TITLE = "Sozlama va holat"
     const val ENGINE = "Yadro (Rust)"
@@ -29,8 +30,8 @@ object Uz {
     const val STORAGE = "Makon papkasi"
     const val STATUS_TITLE = "Hozirgi holat"
     const val STATUS_BODY =
-        "Ishlaydi: ilovani tahlil qilish (paket, versiya, ruxsatlar, komponentlar, sertifikat izi), makonga nusxalash, " +
-            "mos ABI uchun native kutubxonalarni ajratish, ro'yxat, tozalash, olib tashlash.\n\n" +
-            "Hali yo'q: virtual ishga tushirish (jarayon/activity virtualizatsiyasi), Google hisob va tizim xizmatlari. " +
-            "Bular dvigatelning 2-bosqichi."
+        "Ishlaydi: ilovani tahlil qilish, makonga qo'shish/olib tashlash/tozalash, native kutubxonalarni ajratish.\n\n" +
+            "2-bosqich (YANGI, sinov): virtual ISHGA TUSHIRISH — har bir ilova alohida jarayonda, asosiy activity ochiladi. " +
+            "Oddiy ilovalar bilan sinab ko'ring; murakkab ilovalar (servis, provayder, bildirishnoma, Google) hali to'liq emas.\n\n" +
+            "Muammo bo'lsa: Sozlama > Jurnalni ulashish."
 }

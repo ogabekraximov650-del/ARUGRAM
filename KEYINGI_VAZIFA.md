@@ -8058,3 +8058,12 @@ Foydalanuvchi talabi bilan: qismdan 8 soniyalik lavha kesib `/start` kartasida r
 - **CI:** `.github/workflows/dualspace-android.yml` (`ARUmultiplatform/dualspace/**` o'zgarsa): `cargo test` -> `cargo ndk` (armeabi-v7a + arm64-v8a, 16 KB tekislash)
   -> Kotlin testlari -> `assembleRelease` (imzo `ci/release.keystore`) -> `tool/notify/send_apk.py` bilan Telegram "Saqlangan xabarlar" (`continue-on-error`).
 - **Golden JSON:** `app/src/test/resources/golden_*.json` — Rust bilan Kotlin JSON mosligi. Rust tomoni o'zgarsa: `DS_UPDATE_GOLDEN=1 cargo test golden`.
+
+## ARU Space: 2-bosqich — virtual ishga tushirish dvigateli (2026-12)
+
+- **Nima:** `ARUmultiplatform/dualspace/app/.../engine/` — stub jarayonlar (`:p0..:p9`), `LaunchSwap` (stub activity -> virtual activity), `Hooks` (IPackageManager/IActivityTaskManager/IActivityManager proksilari),
+  `ContextPatcher`, `GuestPackages` (`getPackageArchiveInfo` + yo'l almashtirish), `SlotStore` (fayl asosidagi slotlar). Rust: `base.apk` va `.so` fayllar faqat-o'qish (Android 14+ talabi).
+- **Nega shunday:** virtual `LoadedApk` ni tizimning o'zi yaratsin (`ApplicationInfo` ombor yo'llari bilan) — resurslar, dex, native kutubxonalar tayyor ishlaydi; biz faqat kirish nuqtalarini almashtiramiz.
+- **Cheklov (aytilgan):** Android 10+; faqat activity; servis/provayder/broadcast/bildirishnoma/implicit intent YO'Q; telefonda hali sinalmagan (CI faqat kompilyatsiya + testlar).
+- **Foydalanuvchi talabi (3-bosqich):** Google xizmatlari orqa fonda ishlasin; "Google orqali kirish"da hisob yo'q bo'lsa — avtomatik hisob qo'shish sahifasiga yo'naltirish.
+- **Jurnal:** Sozlama > Jurnalni ulashish (`DSENG` tegi). Foydalanuvchi shu faylni yuboradi — har bir qadam (hidden-api, instrumentation, launch-swap, package-manager, ATM, AM) `[ok]`/`[XATO]` bilan yoziladi.
