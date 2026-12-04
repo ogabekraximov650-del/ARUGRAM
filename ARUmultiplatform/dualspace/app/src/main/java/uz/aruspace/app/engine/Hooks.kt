@@ -86,7 +86,10 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
     override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
         try {
             when (method.name) {
-                "startService", "stopService", "bindService", "bindIsolatedService" -> redirectIntent(args) { Router.serviceStub(it) }
+                "startService", "stopService", "bindService", "bindIsolatedService" -> {
+                    if (method.name.startsWith("bind")) (args?.firstOrNull { it is Intent } as? Intent)?.let { SignInWatcher.onBind(it) }
+                    redirectIntent(args) { Router.serviceStub(it) }
+                }
                 "setServiceForeground" -> args?.forEach { if (it is android.app.Notification) NotificationFix.fix(it) }
                 "getIntentSender", "getIntentSenderWithFeature" -> redirectSender(args)
                 "checkPermission" -> if (args != null && args.size >= 3 && args[2] == android.os.Process.myUid() && virtualPermission(args[0] as? String)) return 0

@@ -7,8 +7,12 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <!-- Stub activity: virtual ilova oynasi chiqquncha ko'rinadigan fon (matn/animatsiyasiz). -->
+    <!-- Shaffof: virtual ilovaning shaffof activity'lari (masalan, Google kirish oynasi HiddenActivity) qora ekran bo'lib qolmasin.
+         Shaffof bo'lmagan virtual activity'lar o'z fonini o'zi chizadi. -->
     <style name="Theme.ARUSpace.Stub" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/space_bg</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentTransitions">false</item>
     </style>
     <color name="space_bg">#0B1020</color>
     <color name="ic_launcher_background">#0B1020</color>
