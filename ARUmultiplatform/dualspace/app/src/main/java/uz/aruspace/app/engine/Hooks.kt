@@ -89,7 +89,7 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
                 "startService", "stopService", "bindService", "bindIsolatedService" -> redirectIntent(args) { Router.serviceStub(it) }
                 "setServiceForeground" -> args?.forEach { if (it is android.app.Notification) NotificationFix.fix(it) }
                 "getIntentSender", "getIntentSenderWithFeature" -> redirectSender(args)
-                "checkPermission" -> if (args != null && args.size >= 3 && args[0] in VIRTUAL_PERMS && args[2] == android.os.Process.myUid()) return 0
+                "checkPermission" -> if (args != null && args.size >= 3 && args[2] == android.os.Process.myUid() && virtualPermission(args[0] as? String)) return 0
             }
         } catch (t: Throwable) {
             ELog.e("AmHandler.${method.name}", t)
@@ -133,6 +133,17 @@ internal class AmHandler(private val real: Any) : InvocationHandler {
             }
             if (stub != null) arr[j] = stub
         }
+    }
+
+    /**
+     * Virtual ilovaning o'z ruxsatlari (`<paket>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` va h.k.) asosiy ilovada e'lon qilinmagan,
+     * shuning uchun tizim ularni rad etadi (androidx `registerReceiver` shunda qulaydi). Ularni berilgan deb hisoblaymiz.
+     */
+    private fun virtualPermission(p: String?): Boolean {
+        if (p == null) return false
+        if (p in VIRTUAL_PERMS || p.endsWith(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")) return true
+        val g = Engine.guestPkg ?: return false
+        return p.startsWith("$g.")
     }
 
     companion object {
