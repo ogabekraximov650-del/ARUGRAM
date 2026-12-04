@@ -101,6 +101,7 @@ object Engine {
 
     /** `Application.attachBaseContext` da chaqiriladi: faqat stub jarayonlarda (`:p<N>`) ilgaklar o'rnatiladi. */
     fun onAttach(app: Context) {
+        ELog.attach(app)
         val name = processName()
         val slot = slotOf(name) ?: return
         GuestProcess.install(app, slot)

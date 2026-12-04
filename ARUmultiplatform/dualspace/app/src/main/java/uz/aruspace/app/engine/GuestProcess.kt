@@ -57,8 +57,9 @@ object GuestProcess {
         }
         step("activity-manager") {
             Hooks.replaceSingleton(Refl.cls("android.app.ActivityManager"), "IActivityManagerSingleton") {
-                Hooks.proxy("android.app.IActivityManager", RewriteHandler(it))
+                Hooks.proxy("android.app.IActivityManager", AmHandler(it))
             }
         }
+        step("cached-providers") { Hooks.wrapCachedProviders(at) }
     }
 }

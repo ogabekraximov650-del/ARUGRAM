@@ -20,6 +20,11 @@ object ContextPatcher {
             val host = GuestProcess.hostPkg
             Refl.trySet(c, "mBasePackageName", host)
             Refl.trySet(c, "mOpPackageName", host)
+            // ContentResolver paket nomini konstruktorda eslab qoladi (`mPackageName`) — uni ham almashtiramiz.
+            try {
+                c.contentResolver?.let { Refl.trySet(it, "mPackageName", host) }
+            } catch (_: Throwable) {
+            }
         } catch (t: Throwable) {
             ELog.w("Context patch xatosi: ${t.message}")
         }

@@ -30,12 +30,70 @@ internal object Hooks {
         return Proxy.newProxyInstance(iface.classLoader ?: ClassLoader.getSystemClassLoader(), arrayOf(iface), handler)
     }
 
+    private fun wrapProvider(p: Any): Any =
+        if (Proxy.isProxyClass(p.javaClass)) p else proxy("android.content.IContentProvider", RewriteHandler(p))
+
+    /** `ContentProviderHolder.provider` ni paket nomini almashtiruvchi proksi bilan almashtiradi. */
+    fun wrapHolder(holder: Any) {
+        val p = Refl.get(holder, "provider") ?: return
+        Refl.set(holder, "provider", wrapProvider(p))
+    }
+
+    /**
+     * Jarayonda ilgaklardan OLDIN olingan provayderlarni ham o'raydi (`ActivityThread.mProviderMap`) va `Settings`ning
+     * statik keshlarini tozalaydi (keyingi o'qishda yangidan, o'ralgan provayder orqali olinadi).
+     */
+    fun wrapCachedProviders(activityThread: Any) {
+        try {
+            val map = Refl.get(activityThread, "mProviderMap") as? Map<*, *>
+            var n = 0
+            map?.values?.forEach { rec ->
+                if (rec != null) {
+                    val p = Refl.get(rec, "mProvider")
+                    if (p != null && !Proxy.isProxyClass(p.javaClass)) {
+                        Refl.set(rec, "mProvider", wrapProvider(p))
+                        n++
+                    }
+                }
+            }
+            ELog.i("keshdagi provayderlar o'raldi: $n")
+        } catch (t: Throwable) {
+            ELog.w("mProviderMap: ${t.message}")
+        }
+        for (cn in listOf("android.provider.Settings\$Global", "android.provider.Settings\$Secure", "android.provider.Settings\$System")) {
+            try {
+                val holder = Refl.getStatic(Refl.cls(cn), "sProviderHolder") ?: continue
+                Refl.set(holder, "mContentProvider", null)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     /** `android.util.Singleton` ichidagi nusxani almashtiradi; eski (haqiqiy) nusxani qaytaradi. */
     fun replaceSingleton(owner: Class<*>, fieldName: String, make: (Any) -> Any): Any {
         val singleton = Refl.getStatic(owner, fieldName) ?: error("$fieldName yo'q")
         val real = Refl.method(singleton.javaClass, "get").invoke(singleton) ?: error("$fieldName.get() null")
         Refl.set(singleton, "mInstance", make(real))
         return real
+    }
+}
+
+/**
+ * IActivityManager: paket nomini almashtiradi; `getContentProvider` qaytargan `IContentProvider`ni ham o'raydi —
+ * shunda provayder chaqiruvlaridagi (`call/query/...`) chaqiruvchi paket nomi (masalan, Settings'ni o'qishda) asosiy ilovaniki bo'ladi.
+ */
+internal class AmHandler(private val real: Any) : InvocationHandler {
+    override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+        Hooks.rewrite(args)
+        val result = Hooks.invokeReal(real, method, args)
+        if (method.name == "getContentProvider" && result != null) {
+            try {
+                Hooks.wrapHolder(result)
+            } catch (t: Throwable) {
+                ELog.w("provayderni o'rab bo'lmadi: ${t.message}")
+            }
+        }
+        return result
     }
 }
 

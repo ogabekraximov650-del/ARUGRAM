@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
+import uz.aruspace.app.engine.ELog
 import uz.aruspace.app.engine.Engine
 
 /** Jurnalni (`logcat`, faqat shu ilova UID'i) faylga yozib, tizim "ulashish" oynasi orqali yuboradi. */
@@ -23,7 +24,12 @@ object LogShare {
                 appendLine("dvigatel qo'llanadi: ${Engine.supported}")
                 appendLine("----")
             }
-            f.writeText(header + text)
+            val engineLog = try {
+                ELog.logFile(ctx).takeIf { it.exists() }?.readText()?.takeLast(200_000) ?: "(engine.log yo'q)"
+            } catch (_: Throwable) {
+                "(engine.log o'qilmadi)"
+            }
+            f.writeText(header + "==== engine.log (DSENG) ====\n" + engineLog + "\n==== logcat ====\n" + text)
             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
