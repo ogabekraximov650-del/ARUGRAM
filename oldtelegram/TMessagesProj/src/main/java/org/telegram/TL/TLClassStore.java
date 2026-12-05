@@ -418,7 +418,7 @@ public class TLClassStore {
             try {
                 return org.telegram.tl2.Compat.readPush(stream, constructor);
             } catch (Throwable e) {
-                Log.e("tmessages", "zamonaviy yangilanishni o'qishda xato: " + e);
+                android.util.Log.e("tmessages", "zamonaviy yangilanishni o'qishda xato: " + e);
                 return null;
             }
         }
