@@ -23,18 +23,14 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.telegram.messenger.R;
-
-import java.util.Locale;
+import org.telegram.messenger.Utilities;
 
 public class IntroActivity extends ActionBarActivity {
     private ViewPager viewPager;
     private ImageView topImage1;
     private ImageView topImage2;
-    private TextView startMessagingButton;
     private ViewGroup bottomPages;
     private int lastPage = 0;
-    private float density = 1;
-    private boolean isRTL = false;
     private boolean justCreated = false;
     private boolean startPressed = false;
     private int[] icons;
@@ -47,10 +43,7 @@ public class IntroActivity extends ActionBarActivity {
 
         setContentView(R.layout.intro_layout);
 
-        Locale locale = Locale.getDefault();
-        String lang = locale.getLanguage();
-        if (lang != null && lang.toLowerCase().equals("ar")) {
-            isRTL = true;
+        if (Utilities.isRTL) {
             icons = new int[] {
                     R.drawable.intro7,
                     R.drawable.intro6,
@@ -107,9 +100,8 @@ public class IntroActivity extends ActionBarActivity {
                     R.string.Page7Message
             };
         }
-        density = getResources().getDisplayMetrics().density;
         viewPager = (ViewPager)findViewById(R.id.intro_view_pager);
-        startMessagingButton = (TextView)findViewById(R.id.start_messaging_button);
+        TextView startMessagingButton = (TextView) findViewById(R.id.start_messaging_button);
         topImage1 = (ImageView)findViewById(R.id.icon_image1);
         topImage2 = (ImageView)findViewById(R.id.icon_image2);
         bottomPages = (ViewGroup)findViewById(R.id.bottom_pages);
@@ -132,7 +124,6 @@ public class IntroActivity extends ActionBarActivity {
             public void onPageScrollStateChanged(int i) {
                 if (i == ViewPager.SCROLL_STATE_IDLE || i == ViewPager.SCROLL_STATE_SETTLING) {
                     if (lastPage != viewPager.getCurrentItem()) {
-                        int prevPage = lastPage;
                         lastPage = viewPager.getCurrentItem();
 
                         final ImageView fadeoutImage;
@@ -216,7 +207,7 @@ public class IntroActivity extends ActionBarActivity {
     protected void onResume() {
         super.onResume();
         if (justCreated) {
-            if (isRTL) {
+            if (Utilities.isRTL) {
                 viewPager.setCurrentItem(6);
                 lastPage = 6;
             } else {

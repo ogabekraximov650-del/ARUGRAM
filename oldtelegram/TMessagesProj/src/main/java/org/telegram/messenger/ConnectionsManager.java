@@ -15,6 +15,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Build;
 import android.util.Base64;
+import android.util.Log;
 
 import org.telegram.TL.TLClassStore;
 import org.telegram.TL.TLObject;
@@ -101,35 +102,55 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     public void run() {
                         long currentTime = System.currentTimeMillis();
                         if (ApplicationLoader.lastPauseTime != 0 && ApplicationLoader.lastPauseTime < currentTime - nextSleepTimeout) {
-                            if (!paused) {
-                                FileLog.e("tmessages", "pausing network and timers by sleep time = " + nextSleepTimeout);
-                                for (Datacenter datacenter : datacenters.values()) {
-                                    if (datacenter.connection != null) {
-                                        datacenter.connection.suspendConnection(true);
-                                    }
-                                    if (datacenter.uploadConnection != null) {
-                                        datacenter.uploadConnection.suspendConnection(true);
-                                    }
-                                    if (datacenter.downloadConnection != null) {
-                                        datacenter.downloadConnection.suspendConnection(true);
+                            boolean dontSleep = false;
+                            for (RPCRequest request : runningRequests) {
+                                if (request.retryCount < 10 && (request.runningStartTime + 60 > (int)(currentTime / 1000)) && ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0 || (request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0)) {
+                                    dontSleep = true;
+                                    break;
+                                }
+                            }
+                            if (!dontSleep) {
+                                for (RPCRequest request : requestQueue) {
+                                    if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0 || (request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0) {
+                                        dontSleep = true;
+                                        break;
                                     }
                                 }
                             }
-                            try {
-                                paused = true;
-                                if (ApplicationLoader.lastPauseTime < currentTime - nextSleepTimeout - nextWakeUpTimeout) {
-                                    ApplicationLoader.lastPauseTime = currentTime;
-                                    nextSleepTimeout = 30000;
-                                    FileLog.e("tmessages", "wakeup network in background by wakeup time = " + nextWakeUpTimeout);
-                                    if (nextWakeUpTimeout < 30 * 60 * 1000) {
-                                        nextWakeUpTimeout *= 2;
+                            if (!dontSleep) {
+                                if (!paused) {
+                                    FileLog.e("tmessages", "pausing network and timers by sleep time = " + nextSleepTimeout);
+                                    for (Datacenter datacenter : datacenters.values()) {
+                                        if (datacenter.connection != null) {
+                                            datacenter.connection.suspendConnection(true);
+                                        }
+                                        if (datacenter.uploadConnection != null) {
+                                            datacenter.uploadConnection.suspendConnection(true);
+                                        }
+                                        if (datacenter.downloadConnection != null) {
+                                            datacenter.downloadConnection.suspendConnection(true);
+                                        }
                                     }
-                                } else {
-                                    Thread.sleep(500);
-                                    return;
                                 }
-                            } catch (Exception e) {
-                                FileLog.e("tmessages", e);
+                                try {
+                                    paused = true;
+                                    if (ApplicationLoader.lastPauseTime < currentTime - nextSleepTimeout - nextWakeUpTimeout) {
+                                        ApplicationLoader.lastPauseTime = currentTime;
+                                        nextSleepTimeout = 30000;
+                                        FileLog.e("tmessages", "wakeup network in background by wakeup time = " + nextWakeUpTimeout);
+                                        if (nextWakeUpTimeout < 30 * 60 * 1000) {
+                                            nextWakeUpTimeout *= 2;
+                                        }
+                                    } else {
+                                        Thread.sleep(500);
+                                        return;
+                                    }
+                                } catch (Exception e) {
+                                    FileLog.e("tmessages", e);
+                                }
+                            } else {
+                                ApplicationLoader.lastPauseTime += 30 * 1000;
+                                FileLog.e("tmessages", "don't sleep 30 seconds because of upload or download request");
                             }
                         }
                         if (paused) {
@@ -241,8 +262,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     if (datacenterSetId == useDifferentBackend) {
                         currentDatacenterId = preferences.getInt("currentDatacenterId", 0);
                         timeDifference = preferences.getInt("timeDifference", 0);
-                        lastDcUpdateTime = preferences.getInt("lastDcUpdateTime", 0); //TODO uncomment
-                        //lastDcUpdateTime = 0;
+                        lastDcUpdateTime = preferences.getInt("lastDcUpdateTime", 0);
                         try {
                             sessionsToDestroy.clear();
                             String sessionsString = preferences.getString("sessionsToDestroy", null);
@@ -634,6 +654,12 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                 requestQueue.add(request);
 
+                if (paused && ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0 || (request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0)) {
+                    ApplicationLoader.lastPauseTime = System.currentTimeMillis();
+                    nextSleepTimeout = 30000;
+                    FileLog.e("tmessages", "wakeup by download or upload request");
+                }
+
                 processRequestQueue(0, 0);
             }
         });
@@ -871,6 +897,12 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             Integer tokenIt = activeTransportTokens.get(requestDatacenter.datacenterId);
             int datacenterTransportToken = tokenIt != null ? tokenIt : 0;
 
+            Integer uploadTokenIt = activeUploadTransportTokens.get(requestDatacenter.datacenterId);
+            int datacenterUploadTransportToken = uploadTokenIt != null ? uploadTokenIt : 0;
+
+            Integer downloadTokenIt = activeDownloadTransportTokens.get(requestDatacenter.datacenterId);
+            int datacenterDownloadTransportToken = downloadTokenIt != null ? downloadTokenIt : 0;
+
             double maxTimeout = 8.0;
 
             if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0) {
@@ -882,10 +914,16 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     FileLog.d("tmessages", "Don't have any network connection, skipping download request");
                     continue;
                 }
+                if (datacenterDownloadTransportToken == 0) {
+                    continue;
+                }
                 maxTimeout = 40.0;
             } else if ((request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0) {
                 if (!haveNetwork) {
                     FileLog.d("tmessages", "Don't have any network connection, skipping upload request");
+                    continue;
+                }
+                if (datacenterUploadTransportToken == 0) {
                     continue;
                 }
                 maxTimeout = 30.0;
@@ -918,20 +956,19 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         FileLog.d("tmessages", "Request token is valid, not retrying " + request.rawRequest);
                         continue;
                     } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
-                        int downloadToken = requestDatacenter.downloadConnection.channelToken;
-                        if (downloadToken != 0 && request.transportChannelToken == downloadToken) {
+                        if (datacenterDownloadTransportToken != 0 && request.transportChannelToken == datacenterDownloadTransportToken) {
                             FileLog.d("tmessages", "Request download token is valid, not retrying " + request.rawRequest);
                             continue;
                         }
                     } else if ((request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0) {
-                        int uploadToken = requestDatacenter.uploadConnection.channelToken;
-                        if (uploadToken != 0 && request.transportChannelToken == uploadToken) {
+                        if (datacenterUploadTransportToken != 0 && request.transportChannelToken == datacenterUploadTransportToken) {
                             FileLog.d("tmessages", "Request upload token is valid, not retrying " + request.rawRequest);
                             continue;
                         }
                     }
                 }
 
+                request.retryCount++;
                 NetworkMessage networkMessage = new NetworkMessage();
                 networkMessage.protoMessage = new TLRPC.TL_protoMessage();
 
@@ -952,10 +989,12 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     request.transportChannelToken = datacenterTransportToken;
                     addMessageToDatacenter(genericMessagesToDatacenters, requestDatacenter.datacenterId, networkMessage);
                 } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
+                    request.transportChannelToken = datacenterDownloadTransportToken;
                     ArrayList<NetworkMessage> arr = new ArrayList<NetworkMessage>();
                     arr.add(networkMessage);
                     proceedToSendingMessages(arr, sessionId, requestDatacenter.downloadConnection, false, false);
                 } else if ((request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0) {
+                    request.transportChannelToken = datacenterUploadTransportToken;
                     ArrayList<NetworkMessage> arr = new ArrayList<NetworkMessage>();
                     arr.add(networkMessage);
                     proceedToSendingMessages(arr, sessionId, requestDatacenter.uploadConnection, false, false);
@@ -1077,6 +1116,9 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         continue;
                     }
 
+                    Integer uploadTokenIt = activeUploadTransportTokens.get(requestDatacenter.datacenterId);
+                    request.transportChannelToken = uploadTokenIt != null ? uploadTokenIt : 0;
+
                     uploadRunningRequestCount++;
                 } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
                     if (!haveNetwork) {
@@ -1088,6 +1130,9 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         continue;
                     }
 
+                    Integer downloadTokenIt = activeDownloadTransportTokens.get(requestDatacenter.datacenterId);
+                    request.transportChannelToken = downloadTokenIt != null ? downloadTokenIt : 0;
+
                     downloadRunningRequestCount++;
                 }
             }
@@ -1096,8 +1141,9 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
             SerializedData os = new SerializedData();
             request.rpcRequest.serializeToStream(os);
+            int requestLength = os.length();
 
-            if (os.length() != 0) {
+            if (requestLength != 0) {
                 long sessionId = 0;
                 if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0) {
                     sessionId = requestDatacenter.authSessionId;
@@ -1107,18 +1153,31 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     sessionId = requestDatacenter.authUploadSessionId;
                 }
 
+                if ((request.flags & RPCRequest.RPCRequestClassCanCompress) != 0) {
+                    try {
+                        byte[] data = Utilities.compress(os.toByteArray());
+                        if (data.length < requestLength) {
+                            TLRPC.TL_gzip_packed packed = new TLRPC.TL_gzip_packed();
+                            packed.packed_data = data;
+                            request.rpcRequest = packed;
+                        }
+                    } catch (Exception e) {
+                        FileLog.e("tmessages", e);
+                    }
+                }
+
                 NetworkMessage networkMessage = new NetworkMessage();
                 networkMessage.protoMessage = new TLRPC.TL_protoMessage();
                 networkMessage.protoMessage.msg_id = messageId;
                 networkMessage.protoMessage.seqno = generateMessageSeqNo(sessionId, true);
-                networkMessage.protoMessage.bytes = os.length();
+                networkMessage.protoMessage.bytes = requestLength;
                 networkMessage.protoMessage.body = request.rpcRequest;
                 networkMessage.rawRequest = request.rawRequest;
                 networkMessage.requestId = request.token;
 
                 request.runningMessageId = messageId;
                 request.runningMessageSeqNo = networkMessage.protoMessage.seqno;
-                request.serializedLength = os.length();
+                request.serializedLength = requestLength;
                 request.runningStartTime = (int)(System.currentTimeMillis() / 1000);
                 if (request.requiresCompletion) {
                     runningRequests.add(request);
@@ -1384,8 +1443,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 byte[] transportData = createConnectionData(currentMessages, sessionId, quickAckId, connection);
 
                 if (transportData != null) {
-                    if (reportAck && quickAckId.size() != 0)
-                    {
+                    if (reportAck && quickAckId.size() != 0) {
                         ArrayList<Long> requestIds = new ArrayList<Long>();
 
                         for (NetworkMessage message : messagesToSend) {
@@ -1872,13 +1930,15 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                                 isError = true;
                                 if (datacenter.datacenterId == currentDatacenterId || datacenter.datacenterId == movingToDatacenterId) {
                                     if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0) {
-                                        Utilities.RunOnUIThread(new Runnable() {
-                                            @Override
-                                            public void run() {
-                                                NotificationCenter.Instance.postNotificationName(1234);
-                                                UserConfig.clearConfig();
-                                            }
-                                        });
+                                        if (UserConfig.clientActivated) {
+                                            UserConfig.clearConfig();
+                                            Utilities.RunOnUIThread(new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    NotificationCenter.Instance.postNotificationName(1234);
+                                                }
+                                            });
+                                        }
                                     }
                                 } else {
                                     datacenter.authorized = false;
@@ -2017,7 +2077,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             TLObject result = Utilities.decompress(packet.packed_data, getRequestWithMessageId(messageId));
             processMessage(result, messageId, messageSeqNo, messageSalt, connection, sessionId, innerMsgId, containerMessageId);
         } else if (message instanceof TLRPC.Updates) {
-            MessagesController.Instance.processUpdates((TLRPC.Updates)message);
+            MessagesController.Instance.processUpdates((TLRPC.Updates)message, false);
         } else {
             FileLog.e("tmessages", "***** Error: unknown message class " + message);
         }
@@ -2213,6 +2273,20 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 connectionState = 2;
             } else {
                 connectionState = 1;
+            }
+            if (DEBUG_VERSION) {
+                try {
+                    ConnectivityManager cm = (ConnectivityManager)ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                    NetworkInfo[] networkInfos = cm.getAllNetworkInfo();
+                    for (NetworkInfo info : networkInfos) {
+                        FileLog.e("tmessages", "Network: " + info.getTypeName() + " status: " + info.getState() + " info: " + info.getExtraInfo() + " object: " + info.getDetailedState() + " other: " + info);
+                    }
+                    if (networkInfos.length == 0) {
+                        FileLog.e("tmessages", "no network available");
+                    }
+                } catch (Exception e) {
+                    FileLog.e("tmessages", "NETWORK STATE GET ERROR");
+                }
             }
             final int stateCopy = connectionState;
             Utilities.RunOnUIThread(new Runnable() {
@@ -2423,7 +2497,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                             public void run() {
                                 moveToDatacenter(datacenterId);
                             }
-                        }, 1000);
+                        }, 1000, false);
                     }
                 }
             }, null, true, RPCRequest.RPCRequestClassGeneric, currentDatacenterId);

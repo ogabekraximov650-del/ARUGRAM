@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import org.telegram.messenger.ConnectionsManager;
@@ -199,7 +200,7 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
                 method.invoke(field.get(getSupportActionBar()), false);
             }
         } catch (Exception e) {
-            FileLog.e("tmessages", e);
+            e.printStackTrace();
         }
     }
 
@@ -336,6 +337,10 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
         if (notificationView != null) {
             notificationView.hide(false);
         }
+        View focusView = getCurrentFocus();
+        if (focusView instanceof EditText) {
+            focusView.clearFocus();
+        }
     }
 
     @Override
@@ -396,21 +401,20 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
                 public void onGlobalLayout() {
                     WindowManager manager = (WindowManager) getSystemService(WINDOW_SERVICE);
                     int rotation = manager.getDefaultDisplay().getRotation();
-                    float density = ApplicationLoader.applicationContext.getResources().getDisplayMetrics().density;
 
                     int height;
                     int currentActionBarHeight = getSupportActionBar().getHeight();
-                    if (currentActionBarHeight != 48 * density && currentActionBarHeight != 40 * density) {
+                    if (currentActionBarHeight != Utilities.dp(48) && currentActionBarHeight != Utilities.dp(40)) {
                         height = currentActionBarHeight;
                     } else {
-                        height = (int) (48.0f * density);
+                        height = Utilities.dp(48);
                         if (rotation == Surface.ROTATION_270 || rotation == Surface.ROTATION_90) {
-                            height = (int) (40.0f * density);
+                            height = Utilities.dp(40);
                         }
                     }
 
                     if (notificationView != null) {
-                        notificationView.applyOrientationPaddings(rotation == Surface.ROTATION_270 || rotation == Surface.ROTATION_90, density, height);
+                        notificationView.applyOrientationPaddings(rotation == Surface.ROTATION_270 || rotation == Surface.ROTATION_90, height);
                     }
 
                     if (Build.VERSION.SDK_INT < 16) {
@@ -582,17 +586,16 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
                     actionBar.setCustomView(statusView);
                 }
 
-                float density = ApplicationLoader.applicationContext.getResources().getDisplayMetrics().density;
                 try {
                     if (statusView.getLayoutParams() instanceof android.support.v7.app.ActionBar.LayoutParams) {
                         android.support.v7.app.ActionBar.LayoutParams statusParams = (android.support.v7.app.ActionBar.LayoutParams)statusView.getLayoutParams();
-                        statusText.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST), 100);
-                        statusParams.width = (int)(statusText.getMeasuredWidth() + 54 * density);
+                        statusText.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.AT_MOST));
+                        statusParams.width = (statusText.getMeasuredWidth() + Utilities.dp(54));
                         statusView.setLayoutParams(statusParams);
                     } else if (statusView.getLayoutParams() instanceof android.app.ActionBar.LayoutParams) {
                         android.app.ActionBar.LayoutParams statusParams = (android.app.ActionBar.LayoutParams)statusView.getLayoutParams();
-                        statusText.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST), 100);
-                        statusParams.width = (int)(statusText.getMeasuredWidth() + 54 * density);
+                        statusText.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.AT_MOST));
+                        statusParams.width = (statusText.getMeasuredWidth() + Utilities.dp(54));
                         statusView.setLayoutParams(statusParams);
                     }
                 } catch (Exception e) {
@@ -626,7 +629,7 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
             ApplicationLoader.fragmentsStack.remove(ApplicationLoader.fragmentsStack.size() - 1);
             current.onFragmentDestroy();
         }
-        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("Notifications", Activity.MODE_PRIVATE);
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         boolean animations = preferences.getBoolean("view_animations", true);
         if (animations) {
             if (bySwipe) {
@@ -665,7 +668,7 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
         BaseFragment prev = ApplicationLoader.fragmentsStack.get(ApplicationLoader.fragmentsStack.size() - 2);
         FragmentManager fm = getSupportFragmentManager();
         FragmentTransaction fTrans = fm.beginTransaction();
-        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("Notifications", Activity.MODE_PRIVATE);
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         boolean animations = preferences.getBoolean("view_animations", true);
         if (animations) {
             if (bySwipe) {

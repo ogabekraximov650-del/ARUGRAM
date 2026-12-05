@@ -205,8 +205,8 @@ public class FileLoadOperation {
                             float h_filter;
                             if (filter != null) {
                                 String args[] = filter.split("_");
-                                w_filter = Float.parseFloat(args[0]) * FileLoader.Instance.density;
-                                h_filter = Float.parseFloat(args[1]) * FileLoader.Instance.density;
+                                w_filter = Float.parseFloat(args[0]) * Utilities.density;
+                                h_filter = Float.parseFloat(args[1]) * Utilities.density;
 
                                 opts.inJustDecodeBounds = true;
                                 BitmapFactory.decodeFile(cacheFileFinal.getAbsolutePath(), opts);
@@ -399,8 +399,8 @@ public class FileLoadOperation {
                     float h_filter;
                     if (filter != null) {
                         String args[] = filter.split("_");
-                        w_filter = Float.parseFloat(args[0]) * FileLoader.Instance.density;
-                        h_filter = Float.parseFloat(args[1]) * FileLoader.Instance.density;
+                        w_filter = Float.parseFloat(args[0]) * Utilities.density;
+                        h_filter = Float.parseFloat(args[1]) * Utilities.density;
 
                         opts.inJustDecodeBounds = true;
                         BitmapFactory.decodeFile(cacheFileFinal.getAbsolutePath(), opts);
@@ -420,7 +420,12 @@ public class FileLoadOperation {
                         if (renamed) {
                             image = BitmapFactory.decodeStream(new FileInputStream(cacheFileFinal), null, opts);
                         } else {
-                            image = BitmapFactory.decodeStream(new FileInputStream(cacheFileTemp), null, opts);
+                            try {
+                                image = BitmapFactory.decodeStream(new FileInputStream(cacheFileTemp), null, opts);
+                            } catch (Exception e) {
+                                FileLog.e("tmessages", e);
+                                image = BitmapFactory.decodeStream(new FileInputStream(cacheFileFinal), null, opts);
+                            }
                         }
                         if (filter != null && image != null) {
                             float bitmapW = image.getWidth();
@@ -440,10 +445,11 @@ public class FileLoadOperation {
                         if (FileLoader.Instance.runtimeHack != null) {
                             FileLoader.Instance.runtimeHack.trackFree(image.getRowBytes() * image.getHeight());
                         }
+                        delegate.didFinishLoadingFile(FileLoadOperation.this);
                     } catch (Exception e) {
                         FileLog.e("tmessages", e);
+                        delegate.didFailedLoadingFile(FileLoadOperation.this);
                     }
-                    delegate.didFinishLoadingFile(FileLoadOperation.this);
                 }
             });
         } else {

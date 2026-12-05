@@ -25,7 +25,6 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import org.telegram.messenger.ConnectionsManager;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.Views.SlideView;
@@ -78,17 +77,16 @@ public class LoginActivity extends ActionBarActivity implements SlideView.SlideV
         super.onCreate(savedInstanceState);
         setContentView(R.layout.login_layout);
         ApplicationLoader.applicationContext = this.getApplicationContext();
-        ConnectionsManager inst = ConnectionsManager.Instance;
 
         getSupportActionBar().setLogo(R.drawable.ab_icon_fixed2);
         getSupportActionBar().show();
-        float density = ApplicationLoader.applicationContext.getResources().getDisplayMetrics().density;
+
         ImageView view = (ImageView)findViewById(16908332);
         if (view == null) {
             view = (ImageView)findViewById(R.id.home);
         }
         if (view != null) {
-            view.setPadding((int)(density * 6), 0, (int)(density * 6), 0);
+            view.setPadding(Utilities.dp(6), 0, Utilities.dp(6), 0);
         }
 
         views[0] = (SlideView)findViewById(R.id.login_page1);
