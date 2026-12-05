@@ -27,7 +27,11 @@
 
     <!-- UZ: dialog tugmalari yozuvi oqarib ko'rinmasdi (yangi Android'da eski mavzu). Aniq oq fonli, to'q yozuvli dialog.
          EN: dialog button labels were washed out on new Android; use an explicit light dialog. -->
-    <style name="Theme.TMessages.AlertDialog" parent="android:Theme.Holo.Light.Dialog.Alert" />
+    <style name="Theme.TMessages.AlertDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#2481cc</item>
+        <item name="android:textColorPrimary">#222222</item>
+        <item name="android:textColorSecondary">#555555</item>
+    </style>
 
     <style name="Theme.TMessages.Gallery" parent="Theme.Sherlock">
         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Gallery</item>
