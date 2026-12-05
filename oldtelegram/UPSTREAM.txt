@@ -1,0 +1,5 @@
+repo=DrKLO/Telegram
+commit=27b74b53
+date=2013-10-27
+year=2013
+title=update to 2.3.6

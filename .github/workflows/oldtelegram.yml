@@ -131,14 +131,19 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
           K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          # UZ: qaysi yil va qaysi upstream commit'dan build qilingani oldtelegram/UPSTREAM.txt dan olinadi.
+          UP_REPO=$(sed -n 's/^repo=//p' oldtelegram/UPSTREAM.txt); UP_COMMIT=$(sed -n 's/^commit=//p' oldtelegram/UPSTREAM.txt)
+          UP_DATE=$(sed -n 's/^date=//p' oldtelegram/UPSTREAM.txt); UP_YEAR=$(sed -n 's/^year=//p' oldtelegram/UPSTREAM.txt)
+          UP_TITLE=$(sed -n 's/^title=//p' oldtelegram/UPSTREAM.txt)
           pip install --no-cache-dir -q pyrogram==2.0.106 tgcrypto==1.2.5
           for APK in "${{ steps.apk.outputs.dir }}"/*.apk; do
             S="$RUNNER_TEMP/notify_session"
             K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
               -in tool/encode/session.enc -out "$S.session"
             head -c 16 "$S.session" | grep -q "SQLite format 3"
-            python tool/notify/send_apk.py "$S" "$APK" \
-              "oldtelegram (Telegram for Android 2013, 1.2.4) build ${{ github.run_number }}: $(basename "$APK")"
+            CAP=$(printf 'oldtelegram build %s: %s\nTelegram for Android, %s-yil kodi\nManba: %s commit %s (%s, "%s")\nIlova versiyasi: 1.2.4' \
+              "${{ github.run_number }}" "$(basename "$APK")" "$UP_YEAR" "$UP_REPO" "$UP_COMMIT" "$UP_DATE" "$UP_TITLE")
+            python tool/notify/send_apk.py "$S" "$APK" "$CAP"
             rm -f "$S.session"
           done
 
@@ -147,5 +152,4 @@ jobs:
           name: oldtelegram-${{ github.run_number }}
           path: |
             ${{ steps.apk.outputs.dir }}
-            ${{ runner.temp }}/emu
           retention-days: 30
