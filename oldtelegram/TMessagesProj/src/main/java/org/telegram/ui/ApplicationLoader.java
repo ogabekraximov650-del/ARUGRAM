@@ -57,6 +57,30 @@ public class ApplicationLoader extends Application {
         super.onCreate();
         Instance = this;
 
+        final java.lang.Thread.UncaughtExceptionHandler prevHandler = java.lang.Thread.getDefaultUncaughtExceptionHandler();
+        final java.io.File crashFile = new java.io.File(getFilesDir(), "crash.txt");
+        java.lang.Thread.setDefaultUncaughtExceptionHandler(new java.lang.Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(java.lang.Thread t, java.lang.Throwable e) {
+                try {
+                    java.io.StringWriter sw = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(sw));
+                    String[] lines = sw.toString().split("\n");
+                    StringBuilder b = new StringBuilder("[" + t.getName() + "]\n");
+                    for (int a = 0; a < lines.length && a < 22; a++) {
+                        b.append(lines[a].replace("org.telegram.", "")).append("\n");
+                    }
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(crashFile);
+                    o.write(b.toString().getBytes("UTF-8"));
+                    o.close();
+                } catch (java.lang.Throwable ignore) {
+                }
+                if (prevHandler != null) {
+                    prevHandler.uncaughtException(t, e);
+                }
+            }
+        });
+
         java.lang.System.setProperty("java.net.preferIPv4Stack", "true");
         java.lang.System.setProperty("java.net.preferIPv6Addresses", "false");
 

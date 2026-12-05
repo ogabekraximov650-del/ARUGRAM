@@ -25,6 +25,36 @@ import org.telegram.ui.Views.PausableActivity;
 public class LaunchActivity extends PausableActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        final java.io.File crashFile = new java.io.File(getFilesDir(), "crash.txt");
+        if (crashFile.exists()) {
+            String text = "";
+            try {
+                java.io.FileInputStream in = new java.io.FileInputStream(crashFile);
+                byte[] buf = new byte[(int) crashFile.length()];
+                in.read(buf);
+                in.close();
+                text = new String(buf, "UTF-8");
+            } catch (Exception e) {
+                text = "?";
+            }
+            crashFile.delete();
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            android.widget.TextView tv = new android.widget.TextView(this);
+            tv.setTextSize(10);
+            tv.setText(text);
+            tv.setPadding(16, 16, 16, 16);
+            sv.addView(tv);
+            new android.app.AlertDialog.Builder(this).setTitle("Oxirgi qulash sababi").setView(sv)
+                    .setCancelable(false)
+                    .setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            startActivity(new Intent(LaunchActivity.this, LaunchActivity.class));
+                            finish();
+                        }
+                    }).show();
+            return;
+        }
         if (savedInstanceState != null) {
             return;
         }
