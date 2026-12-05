@@ -78,6 +78,26 @@ public class Compat {
         return new ModernRequest(inv);
     }
 
+    /** UZ: server yuborgan yangilanishlar (eski belgi bilan bir xil raqam, boshqa tuzilma) / EN: server pushes sharing ids with old constructors */
+    public static boolean isPushConstructor(int constructor) {
+        Schema.Entry e = Schema.byId(constructor);
+        if (e == null) {
+            return false;
+        }
+        String n = e.name;
+        return n.equals("updates") || n.equals("updatesCombined") || n.equals("updateShort") || n.equals("updatesTooLong")
+                || n.equals("updateShortMessage") || n.equals("updateShortChatMessage") || n.equals("updateShortSentMessage");
+    }
+
+    public static TLObject readPush(SerializedData stream, int constructor) throws Exception {
+        TObj o = Codec.readObject(stream, constructor);
+        TLObject r = updates(o);
+        if (r == null) {
+            DebugLog.e("tmessages", "Compat: yangilanish o'girilmadi: " + o.name);
+        }
+        return r;
+    }
+
     public static boolean isModernRequest(TLObject rawRequest) {
         return rawRequest != null && toModern(rawRequest) != null;
     }

@@ -409,6 +409,14 @@ public class TLClassStore {
                 return null;
             }
         }
+        if (request == null && org.telegram.tl2.Compat.isPushConstructor(constructor)) {
+            try {
+                return org.telegram.tl2.Compat.readPush(stream, constructor);
+            } catch (Throwable e) {
+                Log.e("tmessages", "zamonaviy yangilanishni o'qishda xato: " + e);
+                return null;
+            }
+        }
         Class objClass = classStore.get(constructor);
         if (objClass != null) {
             try {
