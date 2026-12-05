@@ -319,7 +319,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
     private void askPassword(String hint) {
         final EditText input = new EditText(getContext());
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint(hint == null || hint.length() == 0 ? "Password" : "Parol (" + hint + ")");
+        input.setHint(hint == null || hint.length() == 0 ? "Parol" : "Parol (" + hint + ")");
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext());
         b.setTitle("Ikki bosqichli parol");
         b.setView(input);
