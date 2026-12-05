@@ -93,7 +93,7 @@ jobs:
       - name: Kotlin birlik testlari (user + admin)
         run: gradle --no-daemon :app:testUserDebugUnitTest :app:testAdminDebugUnitTest
 
-      # 4 ta APK: Admin va User, har biri 32 bit (armeabi-v7a) va 64 bit (arm64-v8a) alohida
+      # 2 ta APK: Admin va User, har birida 32 bit (armeabi-v7a) va 64 bit (arm64-v8a) birga
       - name: Imzolangan APK'lar (release)
         id: apk
         env:
@@ -108,13 +108,11 @@ jobs:
           OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
 
+          # Har bir APK ichida 32 bit (armeabi-v7a) VA 64 bit (arm64-v8a) birga.
           for ROLE in Admin User; do
             lower=$(echo "$ROLE" | tr 'A-Z' 'a-z')
-            for ABI in armeabi-v7a:32 arm64-v8a:64; do
-              A=${ABI%%:*}; BITS=${ABI##*:}
-              gradle --no-daemon :app:assemble${ROLE}Release -PonlyAbi=$A
-              cp app/build/outputs/apk/$lower/release/app-$lower-release.apk "$OUT/arumediatv-$lower-${BITS}bit-$N.apk"
-            done
+            gradle --no-daemon :app:assemble${ROLE}Release
+            cp app/build/outputs/apk/$lower/release/app-$lower-release.apk "$OUT/arumediatv-$lower-32+64bit-$N.apk"
           done
 
           # User APK'da admin kodi bo'lmasligi shart (src/admin faqat admin variantida).
