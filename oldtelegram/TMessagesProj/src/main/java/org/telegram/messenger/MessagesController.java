@@ -564,7 +564,13 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         ContactsContract.CommonDataKinds.Phone.LABEL
                 };
                 String ids = "";
-                Cursor pCur = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projectioPhones, null, null, null);
+                Cursor pCur = null;
+                try {
+                    pCur = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projectioPhones, null, null, null);
+                } catch (SecurityException se) {
+                    // UZ: kontaktlarga ruxsat berilmagan — bo'sh ro'yxat / EN: no contacts permission — empty list
+                    pCur = null;
+                }
                 if (pCur != null) {
                     if (pCur.getCount() > 0) {
                         while (pCur.moveToNext()) {

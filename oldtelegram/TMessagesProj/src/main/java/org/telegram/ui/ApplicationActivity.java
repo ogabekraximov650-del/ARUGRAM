@@ -63,6 +63,9 @@ public class ApplicationActivity extends SherlockFragmentActivity implements Not
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS}, 1);
+        }
         NotificationCenter.Instance.postNotificationName(702, this);
         currentConnectionState = ConnectionsManager.Instance.connectionState;
         for (BaseFragment fragment : ApplicationLoader.fragmentsStack) {
