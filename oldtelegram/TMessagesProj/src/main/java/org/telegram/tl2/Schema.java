@@ -66,7 +66,7 @@ public class Schema {
             return;
         }
         try {
-            InputStream in = org.telegram.messenger.Utilities.applicationContext.getAssets().open("tl_schema.txt");
+            InputStream in = org.telegram.messenger.org.telegram.ui.ApplicationLoader.applicationContext.getAssets().open("tl_schema.txt");
             load(in);
         } catch (Exception e) {
             throw new RuntimeException("tl_schema.txt o'qilmadi", e);

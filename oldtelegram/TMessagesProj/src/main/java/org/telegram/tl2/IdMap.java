@@ -27,7 +27,7 @@ public class IdMap {
         }
         loaded = true;
         try {
-            File f = new File(Utilities.applicationContext.getFilesDir(), "idmap.dat");
+            File f = new File(org.telegram.ui.ApplicationLoader.applicationContext.getFilesDir(), "idmap.dat");
             if (f.exists()) {
                 SerializedData d = new SerializedData(f);
                 next = d.readInt32();
@@ -63,7 +63,7 @@ public class IdMap {
                 d.writeInt64(e.getKey());
                 d.writeInt64(e.getValue());
             }
-            FileOutputStream o = new FileOutputStream(new File(Utilities.applicationContext.getFilesDir(), "idmap.dat"));
+            FileOutputStream o = new FileOutputStream(new File(org.telegram.ui.ApplicationLoader.applicationContext.getFilesDir(), "idmap.dat"));
             o.write(d.toByteArray());
             o.close();
         } catch (Exception e) {

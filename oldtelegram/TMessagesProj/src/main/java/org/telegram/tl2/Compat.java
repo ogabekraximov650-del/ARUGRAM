@@ -693,7 +693,7 @@ public class Compat {
     }
 
     static TLRPC.Update update(TObj u) {
-        int curPts = org.telegram.messenger.UserConfig.lastPtsValue;
+        int curPts = org.telegram.messenger.MessagesStorage.lastPtsValue;
         if (u.is("updateNewMessage") || u.is("updateNewChannelMessage")) {
             TLRPC.TL_updateNewMessage r = new TLRPC.TL_updateNewMessage();
             r.message = message(u.o("message"));
@@ -913,10 +913,10 @@ public class Compat {
             return r;
         } else if (o.is("updates.differenceTooLong")) {
             TLRPC.TL_updates_differenceEmpty r = new TLRPC.TL_updates_differenceEmpty();
-            r.date = org.telegram.messenger.UserConfig.lastDateValue;
-            r.seq = org.telegram.messenger.UserConfig.lastSeqValue;
+            r.date = org.telegram.messenger.MessagesStorage.lastDateValue;
+            r.seq = org.telegram.messenger.MessagesStorage.lastSeqValue;
             if (o.has("pts")) {
-                org.telegram.messenger.UserConfig.lastPtsValue = o.i("pts");
+                org.telegram.messenger.MessagesStorage.lastPtsValue = o.i("pts");
             }
             return r;
         } else if (o.is("messages.dialogs") || o.is("messages.dialogsSlice")) {
