@@ -33,7 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.TcpConnectionDelegate {
-    public static boolean DEBUG_VERSION = false;
+    public static boolean DEBUG_VERSION = true;
     public static String APP_HASH = "5bce48dc7d331e62c955669eb7233217";
     public static String HOCKEY_APP_HASH = "your-hockeyapp-api-key-here";
 
@@ -61,7 +61,6 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     public int movingToDatacenterId;
     private long lastOutgoingMessageId = 0;
     private int useDifferentBackend = 0;
-    public static boolean DEBUG_VERSION = true;
     public static int API_ID = 2458;
     private static final java.security.SecureRandom mtprotoRandom = new java.security.SecureRandom();
     private final int SESSION_VERSION = 4;

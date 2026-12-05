@@ -916,8 +916,6 @@ public class Compat {
                 int[] rs = null;
                 r.state = state(st);
                 r.intermediate_state = r.state;
-                r.pts = r.state.pts;
-                r.qts = r.state.qts;
                 r.date = r.state.date;
                 r.seq = r.state.seq;
             }
