@@ -32,6 +32,15 @@ public class MessageObject {
     public String dateKey;
     public boolean deleted = false;
 
+    // UZ: foydalanuvchi hali yuklanmagan bo'lsa qulamaslik uchun bo'sh nom. EN: placeholder so a missing user cannot crash a service message.
+    private static TLRPC.User blankUser(int id) {
+        TLRPC.User u = new TLRPC.TL_userEmpty();
+        u.id = id;
+        u.first_name = "";
+        u.last_name = "";
+        return u;
+    }
+
     public MessageObject(TLRPC.Message message, AbstractMap<Integer, TLRPC.User> users) {
         messageOwner = message;
 
@@ -41,6 +50,9 @@ public class MessageObject {
                 if (fromUser == null) {
                     fromUser = MessagesController.Instance.users.get(message.from_id);
                 }
+                if (fromUser == null) {
+                    fromUser = blankUser(message.from_id);
+                }
                 if (message.action instanceof TLRPC.TL_messageActionChatCreate) {
                     messageText = Utilities.applicationContext.getResources().getString(R.string.ActionCreateGroup).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                 } else if (message.action instanceof TLRPC.TL_messageActionChatDeleteUser) {
@@ -48,11 +60,23 @@ public class MessageObject {
                         messageText = Utilities.applicationContext.getResources().getString(R.string.ActionLeftUser).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                     } else {
                         TLRPC.User who = users.get(message.action.user_id);
+                        if (who == null) {
+                            who = MessagesController.Instance.users.get(message.action.user_id);
+                        }
+                        if (who == null) {
+                            who = blankUser(message.action.user_id);
+                        }
                         String str = Utilities.applicationContext.getResources().getString(R.string.ActionKickUser);
                         messageText = str.replace("un2", Utilities.formatName(who.first_name, who.last_name)).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                     }
                 } else if (message.action instanceof TLRPC.TL_messageActionChatAddUser) {
                     TLRPC.User whoUser = users.get(message.action.user_id);
+                    if (whoUser == null) {
+                        whoUser = MessagesController.Instance.users.get(message.action.user_id);
+                    }
+                    if (whoUser == null) {
+                        whoUser = blankUser(message.action.user_id);
+                    }
                     String str = Utilities.applicationContext.getResources().getString(R.string.ActionAddUser);
                     messageText = str.replace("un2", Utilities.formatName(whoUser.first_name, whoUser.last_name)).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                 } else if (message.action instanceof TLRPC.TL_messageActionChatEditPhoto) {
@@ -62,7 +86,7 @@ public class MessageObject {
                     }
                     messageText = Utilities.applicationContext.getResources().getString(R.string.ActionChangedPhoto).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                 } else if (message.action instanceof TLRPC.TL_messageActionChatEditTitle) {
-                    messageText = Utilities.applicationContext.getResources().getString(R.string.ActionChangedTitle).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name)).replace("un2", message.action.title);
+                    messageText = Utilities.applicationContext.getResources().getString(R.string.ActionChangedTitle).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name)).replace("un2", message.action.title == null ? "" : message.action.title);
                 } else if (message.action instanceof TLRPC.TL_messageActionChatDeletePhoto) {
                     messageText = Utilities.applicationContext.getResources().getString(R.string.ActionRemovedPhoto).replace("un1", Utilities.formatName(fromUser.first_name, fromUser.last_name));
                 } else if (message.action instanceof TLRPC.TL_messageActionTTLChange) {
