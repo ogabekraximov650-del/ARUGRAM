@@ -44,7 +44,7 @@ public class Compat {
         } else if (old instanceof TLRPC.TL_auth_importAuthorization) {
             TLRPC.TL_auth_importAuthorization r = (TLRPC.TL_auth_importAuthorization) old;
             Long full = exportIds.get(r.id);
-            return TObj.of("auth.importAuthorization").put("id", full == null ? (long) r.id : full).put("bytes", r.bytes);
+            return TObj.of("auth.importAuthorization").put("id", full == null ? IdMap.toLong(r.id) : full).put("bytes", r.bytes);
         }
         return toModern2(old);
     }
