@@ -1,5 +1,6 @@
 package uz.arumediatv.com.ui.admin
 
+import uz.arumediatv.com.admin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

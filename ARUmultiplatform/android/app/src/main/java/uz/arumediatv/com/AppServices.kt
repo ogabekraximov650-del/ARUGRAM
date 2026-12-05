@@ -18,7 +18,6 @@ import uz.arumediatv.com.data.UnreadBadge
 import uz.arumediatv.com.data.TrafficMeter
 import uz.arumediatv.com.data.PackStore
 import java.io.File
-import uz.arumediatv.com.data.AdminApi
 import uz.arumediatv.com.data.DownloadManager
 import uz.arumediatv.com.data.DownloadsIndex
 import uz.arumediatv.com.data.SeasonsRepository
@@ -62,7 +61,8 @@ object AppServices {
     lateinit var packs: PackStore
     lateinit var tgStickers: uz.arumediatv.com.data.TgStickerStore
         private set
-    lateinit var admin: AdminApi
+    /** Admin API (faqat admin build'da; user build'da null). */
+    var adminApi: Any? = null
         private set
 
     /** Hisob almashtirilganda xotiradagi hisobga bog'liq holat tozalanadi (fayllar `AccountSwitcher` da ko'chadi). */
@@ -131,7 +131,7 @@ object AppServices {
         thumbs = uz.arumediatv.com.data.ThumbStore(ctx, telegram, videoCache)
         tgStickers = uz.arumediatv.com.data.TgStickerStore(ctx)
         packs = PackStore(ctx, auth, telegram, { sync })
-        admin = AdminApi(auth)
+        adminApi = AdminHost.createApi(auth)
         sync.trafficPending = { traffic.pendingBytes }
         sync.onTrafficReported = { traffic.markReported(it) }
         traffic.onNeedFlush = { sync.flushAsync(force = true) }

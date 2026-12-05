@@ -1,5 +1,6 @@
 package uz.arumediatv.com.ui.admin
 
+import uz.arumediatv.com.admin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures

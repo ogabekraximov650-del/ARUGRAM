@@ -89,10 +89,11 @@ jobs:
         with:
           gradle-version: '9.9.1'
 
-      - name: Kotlin birlik testlari
-        run: gradle --no-daemon :app:testUserDebugUnitTest
+      # Admin kodi (`src/admin`) faqat admin variantida; user variantida uning o'rnida bo'sh o'rinbosar (`src/user`).
+      - name: Kotlin birlik testlari (user + admin)
+        run: gradle --no-daemon :app:testUserDebugUnitTest :app:testAdminDebugUnitTest
 
-      # Hozircha 1 ta APK: Admin 32 bit (kerak bo'lsa Admin 32+64 va User 32+64 qaytariladi)
+      # 4 ta APK: Admin va User, har biri 32 bit (armeabi-v7a) va 64 bit (arm64-v8a) alohida
       - name: Imzolangan APK'lar (release)
         id: apk
         env:
@@ -107,9 +108,22 @@ jobs:
           OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
 
-          # HOZIRCHA faqat Admin 32 bit. (Keyin qaytariladi: Admin 32+64 va User 32+64 — `git log` da oldingi variantga qarang.)
-          gradle --no-daemon :app:assembleAdminRelease -PonlyAbi=armeabi-v7a
-          cp app/build/outputs/apk/admin/release/app-admin-release.apk "$OUT/arumediatv-admin-32bit-$N.apk"
+          for ROLE in Admin User; do
+            lower=$(echo "$ROLE" | tr 'A-Z' 'a-z')
+            for ABI in armeabi-v7a:32 arm64-v8a:64; do
+              A=${ABI%%:*}; BITS=${ABI##*:}
+              gradle --no-daemon :app:assemble${ROLE}Release -PonlyAbi=$A
+              cp app/build/outputs/apk/$lower/release/app-$lower-release.apk "$OUT/arumediatv-$lower-${BITS}bit-$N.apk"
+            done
+          done
+
+          # User APK'da admin kodi bo'lmasligi shart (src/admin faqat admin variantida).
+          for f in "$OUT"/arumediatv-user-*.apk; do
+            if "$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer dex packages --defined-only "$f" 2>&1 | grep -q "ui.admin"; then
+              echo "❌ $f ichida admin kodi bor"; exit 1
+            fi
+          done
+          echo "✅ User APK'larda admin kodi yo'q"
 
           for f in "$OUT"/*.apk; do
             echo "== $f"; ls -la "$f"

@@ -70,27 +70,6 @@ import uz.arumediatv.com.ui.profile.StorageScreen
 import uz.arumediatv.com.ui.support.SupportChatScreen
 import uz.arumediatv.com.ui.packs.MyPacksScreen
 import uz.arumediatv.com.ui.packs.PackDetailScreen
-import uz.arumediatv.com.ui.admin.AdminHubScreen
-import uz.arumediatv.com.ui.admin.AdminSection
-import uz.arumediatv.com.ui.admin.AdminThreadsScreen
-import uz.arumediatv.com.ui.admin.AdminUsersScreen
-import uz.arumediatv.com.ui.admin.AdminReportsScreen
-import uz.arumediatv.com.ui.admin.AdminDbScreen
-import uz.arumediatv.com.ui.admin.AdminChannelsScreen
-import uz.arumediatv.com.ui.admin.AdminChannelAddScreen
-import uz.arumediatv.com.ui.admin.AdminPacksScreen
-import uz.arumediatv.com.ui.admin.AdminStatsScreen
-import uz.arumediatv.com.ui.admin.AdminAppScreen
-import uz.arumediatv.com.ui.admin.AdminCookieScreen
-import uz.arumediatv.com.ui.admin.AdminEncodeScreen
-import uz.arumediatv.com.ui.admin.AdminAnimeScreen
-import uz.arumediatv.com.ui.admin.AdminTranslatorsScreen
-import uz.arumediatv.com.ui.admin.AdminTranslatorEditScreen
-import uz.arumediatv.com.ui.admin.AdminAnimeEditScreen
-import uz.arumediatv.com.ui.admin.AdminSeasonsScreen
-import uz.arumediatv.com.ui.admin.AdminSeasonEditScreen
-import uz.arumediatv.com.ui.admin.AdminEpisodesScreen
-import uz.arumediatv.com.ui.admin.AdminEpisodeEditScreen
 import uz.arumediatv.com.ui.season.SeasonScreen
 import kotlinx.coroutines.launch
 import uz.arumediatv.com.ui.catalog.CatalogScreen
@@ -135,7 +114,7 @@ private val tabs = listOf(
 )
 
 /** Ekranlar stegi (tab ustiga ochiladi). Tablar ostida tirik turadi — qaytganda aylantirish joyi saqlanadi. */
-private sealed interface Page {
+internal sealed interface Page {
     data object Login : Page
     data object AddAccount : Page
     data object ChooseLogin : Page
@@ -149,31 +128,12 @@ private sealed interface Page {
     data object Support : Page
     data object Packs : Page
     data class PackDetail(val id: Long) : Page
-    data object AdminHub : Page
-    data object AdminThreads : Page
-    data object AdminUsers : Page
-    data object AdminReports : Page
-    data object AdminDb : Page
-    data object AdminChannels : Page
-    data object AdminChannelAdd : Page
-    data object AdminPacks : Page
-    data object AdminStats : Page
-    data object AdminApp : Page
-    data object AdminCookie : Page
-    data object AdminTranslators : Page
-    data class AdminTranslatorEdit(val translator: org.json.JSONObject?) : Page
-    data class AdminAnime(val translator: org.json.JSONObject) : Page
-    data object AdminEncode : Page
-    data class AdminAnimeEdit(val anime: org.json.JSONObject?, val translatorId: Long) : Page
-    data class AdminSeasons(val anime: org.json.JSONObject) : Page
-    data class AdminSeasonEdit(val animeId: Long, val season: org.json.JSONObject?) : Page
-    data class AdminEpisodes(val anime: org.json.JSONObject, val season: org.json.JSONObject) : Page
-    data class AdminEpisodeEdit(val animeId: Long, val seasonId: Long, val episode: org.json.JSONObject?) : Page
-    data class AdminChat(val userId: Long, val name: String) : Page
     data class PublicUser(val id: Long) : Page
     data class Stat(val userId: Long, val kind: StatKind, val owner: String) : Page
     data class AnimeDownloads(val animeId: Long, val seasonId: Long, val title: String) : Page
     data class AnimeHistory(val item: uz.arumediatv.com.data.HistoryItem) : Page
+    /** Admin ekranlari (faqat admin build'da: `AdminPageHost`); user build'da bu sahifa ochilmaydi. */
+    data class Admin(val route: Any) : Page
     data class SeasonPage(val season: uz.arumediatv.com.data.Season, val episodeId: Long = 0, val quality: String? = null) : Page
 }
 
@@ -213,7 +173,7 @@ private fun AuthGate() {
     val restored by AppServices.auth.restored.collectAsStateWithLifecycle()
     val epoch by uz.arumediatv.com.data.AccountSwitcher.epoch.collectAsStateWithLifecycle()
     // Hisob almashganda admin ekranlarining eslab qolingan joyi/ma'lumoti tozalanadi.
-    androidx.compose.runtime.LaunchedEffect(epoch) { uz.arumediatv.com.ui.admin.AdminKeep.clear() }
+    androidx.compose.runtime.LaunchedEffect(epoch) { uz.arumediatv.com.AdminHost.clear() }
     // Hisob almashtirilganda ekran daraxti qayta quriladi, lekin ochiq bo'lim (tab) saqlanadi.
     var tabKeep by androidx.compose.runtime.remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(AruColors.Bg)) {
@@ -360,7 +320,7 @@ private fun AruApp(initialTab: Int, onTab: (Int) -> Unit) {
                     onStorage = { push(Page.Storage) },
                     onSupport = { push(Page.Support) },
                     onPacks = { push(Page.Packs) },
-                    onAdmin = { push(Page.AdminHub) },
+                    onAdmin = { push(Page.Admin(AdminHost.start())) },
                     onOpenStat = { k -> AppServices.auth.user.value?.id?.let { push(Page.Stat(it, k, "")) } },
                 )
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -414,42 +374,7 @@ private fun AruApp(initialTab: Int, onTab: (Int) -> Unit) {
                     Page.Support -> SupportChatScreen(userId = null, title = "Admin bilan bog'lanish", onBack = ::pop, onPacks = { push(Page.Packs) })
                     Page.Packs -> MyPacksScreen(onBack = ::pop, onOpenPack = { p -> push(Page.PackDetail(p.id)) })
                     is Page.PackDetail -> PackDetailScreen(page.id, onBack = ::pop)
-                    Page.AdminHub -> AdminHubScreen(onBack = ::pop, onOpen = { s ->
-                        when (s) {
-                            AdminSection.CHATS -> push(Page.AdminThreads)
-                            AdminSection.USERS -> push(Page.AdminUsers)
-                            AdminSection.REPORTS -> push(Page.AdminReports)
-                            AdminSection.DB -> push(Page.AdminDb)
-                            AdminSection.CHANNELS -> push(Page.AdminChannels)
-                            AdminSection.PACKS -> push(Page.AdminPacks)
-                            AdminSection.STATS -> push(Page.AdminStats)
-                            AdminSection.APP -> push(Page.AdminApp)
-                            AdminSection.COOKIE -> push(Page.AdminCookie)
-                            AdminSection.ANIME -> push(Page.AdminTranslators)
-                            AdminSection.ENCODE -> push(Page.AdminEncode)
-                            else -> android.widget.Toast.makeText(ctx, "${s.title}: keyingi qadamda", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    })
-                    Page.AdminThreads -> AdminThreadsScreen(onBack = ::pop, onOpenThread = { t -> push(Page.AdminChat(t.userId, t.name)) })
-                    Page.AdminUsers -> AdminUsersScreen(onBack = ::pop, onOpenProfile = { id -> push(Page.PublicUser(id)) }, onOpenChat = { id, n -> push(Page.AdminChat(id, n)) })
-                    Page.AdminDb -> AdminDbScreen(onBack = ::pop)
-                    Page.AdminReports -> AdminReportsScreen(onBack = ::pop, onOpenProfile = { id -> if (id > 0) push(Page.PublicUser(id)) })
-                    Page.AdminChannels -> AdminChannelsScreen(onBack = ::pop, onAdd = { push(Page.AdminChannelAdd) })
-                    Page.AdminChannelAdd -> AdminChannelAddScreen(onBack = ::pop, onDone = ::pop)
-                    Page.AdminPacks -> AdminPacksScreen(onBack = ::pop)
-                    Page.AdminStats -> AdminStatsScreen(onBack = ::pop)
-                    Page.AdminApp -> AdminAppScreen(onBack = ::pop)
-                    Page.AdminCookie -> AdminCookieScreen(onBack = ::pop)
-                    Page.AdminEncode -> AdminEncodeScreen(onBack = ::pop)
-                    Page.AdminTranslators -> AdminTranslatorsScreen(onBack = ::pop, onOpen = { t -> push(Page.AdminAnime(t)) }, onEdit = { t -> push(Page.AdminTranslatorEdit(t)) })
-                    is Page.AdminTranslatorEdit -> AdminTranslatorEditScreen(page.translator, onBack = ::pop, onDone = ::pop)
-                    is Page.AdminAnime -> AdminAnimeScreen(page.translator, onBack = ::pop, onOpenAnime = { a -> push(Page.AdminSeasons(a)) }, onEdit = { a -> push(Page.AdminAnimeEdit(a, page.translator.optLong("id"))) })
-                    is Page.AdminAnimeEdit -> AdminAnimeEditScreen(page.anime, page.translatorId, onBack = ::pop, onDone = ::pop)
-                    is Page.AdminSeasons -> AdminSeasonsScreen(page.anime, onBack = ::pop, onOpenSeason = { s -> push(Page.AdminEpisodes(page.anime, s)) }, onEdit = { s -> push(Page.AdminSeasonEdit(page.anime.optLong("id"), s)) })
-                    is Page.AdminSeasonEdit -> AdminSeasonEditScreen(page.animeId, page.season, onBack = ::pop, onDone = ::pop)
-                    is Page.AdminEpisodes -> AdminEpisodesScreen(page.anime, page.season, onBack = ::pop, onEdit = { e -> push(Page.AdminEpisodeEdit(page.anime.optLong("id"), page.season.optLong("season_id"), e)) })
-                    is Page.AdminEpisodeEdit -> AdminEpisodeEditScreen(page.animeId, page.seasonId, page.episode, onBack = ::pop, onDone = ::pop)
-                    is Page.AdminChat -> SupportChatScreen(userId = page.userId, title = page.name, onBack = ::pop)
+                    is Page.Admin -> AdminPageHost(page, ::push, ::pop)
                     is Page.PublicUser -> PublicProfileScreen(page.id, onBack = ::pop, onOpenStat = { u, k, o -> push(Page.Stat(u, k, o)) })
                     is Page.Stat -> StatDetailScreen(
                         page.userId, page.kind, page.owner, onBack = ::pop, onOpenSeason = openSeason,
