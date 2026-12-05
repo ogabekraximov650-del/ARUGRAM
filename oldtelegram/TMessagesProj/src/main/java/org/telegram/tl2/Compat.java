@@ -67,10 +67,10 @@ public class Compat {
     public static TLObject wrap(TLObject old) {
         TObj q = toModern(old);
         if (q == null) {
-            Log.e("tmessages", "Compat: so'rov qo'llab-quvvatlanmaydi: " + old.getClass().getSimpleName());
+            DebugLog.e("tmessages", "Compat: so'rov qo'llab-quvvatlanmaydi: " + old.getClass().getSimpleName());
             return null;
         }
-        Log.d("tmessages", "Compat: yuborildi " + q.name);
+        DebugLog.d("tmessages", "Compat: yuborildi " + q.name);
         TObj init = TObj.of("initConnection").put("api_id", ConnectionsManager.API_ID).put("device_model", "Android")
                 .put("system_version", "SDK " + android.os.Build.VERSION.SDK_INT).put("app_version", "1.2.4")
                 .put("system_lang_code", "en").put("lang_pack", "").put("lang_code", "en").put("query", q);
@@ -86,7 +86,7 @@ public class Compat {
 
     /** UZ: javobni o'qib, eski obyektga o'giradi / EN: reads the response and converts it to the old object */
     public static TLObject readResponse(SerializedData stream, int constructor, TLObject request) throws Exception {
-        Log.d("tmessages", String.format("Compat: javob %x (%s)", constructor, request.getClass().getSimpleName()));
+        DebugLog.d("tmessages", String.format("Compat: javob %x (%s)", constructor, request.getClass().getSimpleName()));
         Object v;
         if (constructor == Codec.VECTOR) {
             int n = stream.readInt32();
@@ -100,7 +100,7 @@ public class Compat {
         }
         TLObject r = toOld(v, request);
         if (r == null) {
-            Log.e("tmessages", "Compat: javob o'girilmadi: " + v + " (so'rov " + request.getClass().getSimpleName() + ")");
+            DebugLog.e("tmessages", "Compat: javob o'girilmadi: " + v + " (so'rov " + request.getClass().getSimpleName() + ")");
         }
         return r;
     }

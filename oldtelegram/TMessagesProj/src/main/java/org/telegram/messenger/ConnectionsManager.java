@@ -82,7 +82,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         if (ApplicationLoader.lastPauseTime != 0 && ApplicationLoader.lastPauseTime < System.currentTimeMillis() - 60000) {
                             if (!paused) {
                                 if (DEBUG_VERSION) {
-                                    Log.e("tmessages", "pausing network and timers");
+                                    org.telegram.tl2.DebugLog.e("tmessages", "pausing network and timers");
                                 }
                                 for (Datacenter datacenter : datacenters.values()) {
                                     if (datacenter.connection != null) {
@@ -107,7 +107,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         if (paused) {
                             paused = false;
                             if (DEBUG_VERSION) {
-                                Log.e("tmessages", "resume network and timers");
+                                org.telegram.tl2.DebugLog.e("tmessages", "resume network and timers");
                             }
                         }
 
@@ -286,7 +286,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         if (sessionId == datacenter.authSessionId) {
             clearRequestsForRequestClass(RPCRequest.RPCRequestClassGeneric, datacenter);
             if (DEBUG_VERSION) {
-                Log.d("tmessages", "***** Recreate generic session");
+                org.telegram.tl2.DebugLog.d("tmessages", "***** Recreate generic session");
             }
             datacenter.authSessionId = (long)(MessagesController.random.nextDouble() * Long.MAX_VALUE);
         }
@@ -459,7 +459,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         found = true;
                         request.cancelled = true;
                         if (DEBUG_VERSION) {
-                            Log.d("tmessages", "===== Cancelled queued rpc request " + request.rawRequest);
+                            org.telegram.tl2.DebugLog.d("tmessages", "===== Cancelled queued rpc request " + request.rawRequest);
                         }
                         requestQueue.remove(i);
                         break;
@@ -472,7 +472,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         found = true;
 
                         if (DEBUG_VERSION) {
-                            Log.d("tmessages", "===== Cancelled running rpc request " + request.rawRequest);
+                            org.telegram.tl2.DebugLog.d("tmessages", "===== Cancelled running rpc request " + request.rawRequest);
                         }
 
                         if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0) {
@@ -490,7 +490,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 }
                 if (!found) {
                     if (DEBUG_VERSION) {
-                        Log.d("tmessages", "***** Warning: cancelling unknown request");
+                        org.telegram.tl2.DebugLog.d("tmessages", "***** Warning: cancelling unknown request");
                     }
                 }
             }
@@ -691,7 +691,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
                 if (!haveNetwork) {
                     if (DEBUG_VERSION) {
-                        Log.d("tmessages", "Don't have any network connection, skipping download request");
+                        org.telegram.tl2.DebugLog.d("tmessages", "Don't have any network connection, skipping download request");
                     }
                     continue;
                 }
@@ -699,7 +699,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             } else if ((request.flags & RPCRequest.RPCRequestClassUploadMedia) != 0) {
                 if (!haveNetwork) {
                     if (DEBUG_VERSION) {
-                        Log.d("tmessages", "Don't have any network connection, skipping upload request");
+                        org.telegram.tl2.DebugLog.d("tmessages", "Don't have any network connection, skipping upload request");
                     }
                     continue;
                 }
@@ -731,14 +731,14 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 if (!forceThisRequest && request.transportChannelToken > 0) {
                     if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0 && datacenterTransportToken == request.transportChannelToken) {
                         if (DEBUG_VERSION) {
-                            Log.d("tmessages", "Request token is valid, not retrying " + request.rawRequest);
+                            org.telegram.tl2.DebugLog.d("tmessages", "Request token is valid, not retrying " + request.rawRequest);
                         }
                         continue;
                     } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
                         int downloadToken = requestDatacenter.downloadConnection.channelToken;
                         if (downloadToken != 0 && request.transportChannelToken == downloadToken) {
                             if (DEBUG_VERSION) {
-                                Log.d("tmessages", "Request download token is valid, not retrying " + request.rawRequest);
+                                org.telegram.tl2.DebugLog.d("tmessages", "Request download token is valid, not retrying " + request.rawRequest);
                             }
                             continue;
                         }
@@ -746,7 +746,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         int uploadToken = requestDatacenter.uploadConnection.channelToken;
                         if (uploadToken != 0 && request.transportChannelToken == uploadToken) {
                             if (DEBUG_VERSION) {
-                                Log.d("tmessages", "Request upload token is valid, not retrying " + request.rawRequest);
+                                org.telegram.tl2.DebugLog.d("tmessages", "Request upload token is valid, not retrying " + request.rawRequest);
                             }
                             continue;
                         }
@@ -875,7 +875,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                     if (!haveNetwork) {
                         if (DEBUG_VERSION) {
-                            Log.d("tmessages", "Don't have any network connection, skipping upload request");
+                            org.telegram.tl2.DebugLog.d("tmessages", "Don't have any network connection, skipping upload request");
                         }
                         continue;
                     }
@@ -888,7 +888,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 } else if ((request.flags & RPCRequest.RPCRequestClassDownloadMedia) != 0) {
                     if (!haveNetwork) {
                         if (DEBUG_VERSION) {
-                            Log.d("tmessages", "Don't have any network connection, skipping download request");
+                            org.telegram.tl2.DebugLog.d("tmessages", "Don't have any network connection, skipping download request");
                         }
                         continue;
                     }
@@ -945,12 +945,12 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     proceedToSendingMessages(arr, sessionId, requestDatacenter.uploadConnection, false, false);
                 } else {
                     if (DEBUG_VERSION) {
-                        Log.e("tmessages", "***** Error: request " + request.rawRequest + " has undefined session");
+                        org.telegram.tl2.DebugLog.e("tmessages", "***** Error: request " + request.rawRequest + " has undefined session");
                     }
                 }
             } else {
                 if (DEBUG_VERSION) {
-                    Log.e("tmessages", "***** Couldn't serialize " + request.rawRequest);
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't serialize " + request.rawRequest);
                 }
             }
 
@@ -1142,7 +1142,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             return protoMessage;
         } else {
             if (DEBUG_VERSION) {
-                Log.e("tmessages", "***** Couldn't serialize " + message);
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't serialize " + message);
             }
             return null;
         }
@@ -1180,7 +1180,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 messages.add(networkMessage);
             } else {
                 if (DEBUG_VERSION) {
-                    Log.e("tmessages", "***** Couldn't serialize ");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't serialize ");
                 }
             }
 
@@ -1197,7 +1197,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
         if (connection == null) {
             if (DEBUG_VERSION) {
-                Log.e("tmessages", String.format("***** Transport for session 0x%x not found", sessionId));
+                org.telegram.tl2.DebugLog.e("tmessages", String.format("***** Transport for session 0x%x not found", sessionId));
             }
             return;
         }
@@ -1243,7 +1243,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                     connection.sendData(transportData, reportAck, requestShortTimeout);
                 } else {
                     if (DEBUG_VERSION) {
-                        Log.e("tmessages", "***** Transport data is nil");
+                        org.telegram.tl2.DebugLog.e("tmessages", "***** Transport data is nil");
                     }
                 }
 
@@ -1268,7 +1268,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             TLRPC.TL_protoMessage message = networkMessage.protoMessage;
 
             if (DEBUG_VERSION) {
-                Log.d("tmessages", sessionId + ":Send message " + datacenter.datacenterId + "> Send message (" + message.seqno + ", " + message.msg_id + "): " + message.body);
+                org.telegram.tl2.DebugLog.d("tmessages", sessionId + ":Send message " + datacenter.datacenterId + "> Send message (" + message.seqno + ", " + message.msg_id + "): " + message.body);
             }
 
             long msg_time = getTimeFromMsgId(message.msg_id);
@@ -1276,7 +1276,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
             if (msg_time < currentTime - 30000 || msg_time > currentTime + 25000) {
                 if (DEBUG_VERSION) {
-                    Log.d("tmessages", "wrap in messages continaer");
+                    org.telegram.tl2.DebugLog.d("tmessages", "wrap in messages continaer");
                 }
                 TLRPC.TL_msg_container messageContainer = new TLRPC.TL_msg_container();
                 messageContainer.messages = new ArrayList<TLRPC.TL_protoMessage>();
@@ -1299,7 +1299,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 TLRPC.TL_protoMessage message = networkMessage.protoMessage;
                 containerMessages.add(message);
                 if (DEBUG_VERSION) {
-                    Log.d("tmessages", sessionId + ":DC" + datacenter.datacenterId + "> Send message (" + message.seqno + ", " + message.msg_id + "): " + message.body);
+                    org.telegram.tl2.DebugLog.d("tmessages", sessionId + ":DC" + datacenter.datacenterId + "> Send message (" + message.seqno + ", " + message.msg_id + "): " + message.body);
                 }
             }
 
@@ -1416,7 +1416,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     void processMessage(TLObject message, long messageId, int messageSeqNo, long messageSalt, TcpConnection connection, long sessionId, long innerMsgId, long containerMessageId) {
         if (message == null) {
             if (DEBUG_VERSION) {
-                Log.e("tmessages", "message is null");
+                org.telegram.tl2.DebugLog.e("tmessages", "message is null");
             }
             return;
         }
@@ -1431,10 +1431,10 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             }
             if (!arr.contains(newSession.unique_id)) {
                 if (DEBUG_VERSION) {
-                    Log.d("tmessages", "New session:");
-                    Log.d("tmessages", String.format("    first message id: %d", newSession.first_msg_id));
-                    Log.d("tmessages", String.format("    server salt: %d", newSession.server_salt));
-                    Log.d("tmessages", String.format("    unique id: %d", newSession.unique_id));
+                    org.telegram.tl2.DebugLog.d("tmessages", "New session:");
+                    org.telegram.tl2.DebugLog.d("tmessages", String.format("    first message id: %d", newSession.first_msg_id));
+                    org.telegram.tl2.DebugLog.d("tmessages", String.format("    server salt: %d", newSession.server_salt));
+                    org.telegram.tl2.DebugLog.d("tmessages", String.format("    unique id: %d", newSession.unique_id));
                 }
 
                 long serverSalt = newSession.server_salt;
@@ -1537,7 +1537,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 if (session == res.session_id) {
                     sessionsToDestroy.remove(session);
                     if (DEBUG_VERSION) {
-                        Log.d("tmessages", String.format("Destroyed session %d (%s)", res.session_id, res instanceof TLRPC.TL_destroy_session_ok ? "ok" : "not found"));
+                        org.telegram.tl2.DebugLog.d("tmessages", String.format("Destroyed session %d (%s)", res.session_id, res instanceof TLRPC.TL_destroy_session_ok ? "ok" : "not found"));
                     }
                     break;
                 }
@@ -1548,12 +1548,12 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
             boolean ignoreResult = false;
             if (DEBUG_VERSION) {
-                Log.d("tmessages", "object in rpc_result is " + resultContainer.result);
+                org.telegram.tl2.DebugLog.d("tmessages", "object in rpc_result is " + resultContainer.result);
             }
             if (resultContainer.result instanceof TLRPC.RpcError) {
                 String errorMessage = ((TLRPC.RpcError)resultContainer.result).error_message;
                 if (DEBUG_VERSION) {
-                    Log.e("tmessages", String.format("***** RPC error %d: %s", ((TLRPC.RpcError)resultContainer.result).error_code, errorMessage));
+                    org.telegram.tl2.DebugLog.e("tmessages", String.format("***** RPC error %d: %s", ((TLRPC.RpcError)resultContainer.result).error_code, errorMessage));
                 }
 
                 int migrateToDatacenterId = DEFAULT_DATACENTER_ID;
@@ -1618,7 +1618,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                             if (resultContainer.result instanceof TLRPC.RpcError) {
                                 String errorMessage = ((TLRPC.RpcError) resultContainer.result).error_message;
                                 if (DEBUG_VERSION) {
-                                    Log.e("tmessages", String.format("***** RPC error %d: %s", ((TLRPC.RpcError) resultContainer.result).error_code, errorMessage));
+                                    org.telegram.tl2.DebugLog.e("tmessages", String.format("***** RPC error %d: %s", ((TLRPC.RpcError) resultContainer.result).error_code, errorMessage));
                                 }
 
                                 int errorCode = ((TLRPC.RpcError) resultContainer.result).error_code;
@@ -1669,9 +1669,9 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                                 if (request.rawRequest == null || !request.rawRequest.responseClass().isAssignableFrom(resultContainer.result.getClass())) {
                                     if (DEBUG_VERSION) {
                                         if (request.rawRequest == null) {
-                                            Log.e("tmessages", "rawRequest is null");
+                                            org.telegram.tl2.DebugLog.e("tmessages", "rawRequest is null");
                                         } else {
-                                            Log.e("tmessages", "***** RPC error: invalid response class " + resultContainer.result + " (" + request.rawRequest.responseClass() + " expected)");
+                                            org.telegram.tl2.DebugLog.e("tmessages", "***** RPC error: invalid response class " + resultContainer.result + " (" + request.rawRequest.responseClass() + " expected)");
                                         }
                                     }
                                     implicitError = new TLRPC.TL_error();
@@ -1723,7 +1723,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                 if (!found) {
                     if (DEBUG_VERSION) {
-                        Log.d("tmessages", "Response received, but request wasn't found.");
+                        org.telegram.tl2.DebugLog.d("tmessages", "Response received, but request wasn't found.");
                     }
                     rpcCompleted(resultMid);
                 }
@@ -1744,7 +1744,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             TLRPC.TL_bad_msg_notification badMsgNotification = (TLRPC.TL_bad_msg_notification)message;
 
             if (DEBUG_VERSION) {
-                Log.e("tmessages", String.format("***** Bad message: %d", badMsgNotification.error_code));
+                org.telegram.tl2.DebugLog.e("tmessages", String.format("***** Bad message: %d", badMsgNotification.error_code));
             }
             if (badMsgNotification.error_code == 16 || badMsgNotification.error_code == 17 || badMsgNotification.error_code == 19 || badMsgNotification.error_code == 32 || badMsgNotification.error_code == 33 || badMsgNotification.error_code == 64) {
                 long realId = messageId != 0 ? messageId : containerMessageId;
@@ -1832,7 +1832,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             MessagesController.Instance.processUpdates((TLRPC.Updates)message);
         } else {
             if (DEBUG_VERSION) {
-                Log.e("tmessages", "***** Error: unknown message class " + message);
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Error: unknown message class " + message);
             }
         }
     }
@@ -1993,7 +1993,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         } else {
             if (datacenter.authKeyId == null || !Arrays.equals(keyId, datacenter.authKeyId)) {
                 if (DEBUG_VERSION) {
-                    Log.e("tmessages", "Error: invalid auth key id " + connection);
+                    org.telegram.tl2.DebugLog.e("tmessages", "Error: invalid auth key id " + connection);
                 }
                 return;
             }
@@ -2010,7 +2010,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
             if (messageSessionId != datacenter.authSessionId && messageSessionId != datacenter.authDownloadSessionId && messageSessionId != datacenter.authUploadSessionId) {
                 if (DEBUG_VERSION) {
-                    Log.e("tmessages", String.format("***** Error: invalid message session ID (%d instead of %d)", messageSessionId, datacenter.authSessionId));
+                    org.telegram.tl2.DebugLog.e("tmessages", String.format("***** Error: invalid message session ID (%d instead of %d)", messageSessionId, datacenter.authSessionId));
                 }
                 finishUpdatingState(connection);
                 return;
@@ -2042,7 +2042,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                 if (message == null) {
                     if (DEBUG_VERSION) {
-                        Log.e("tmessages", "***** Error parsing message: " + constructor);
+                        org.telegram.tl2.DebugLog.e("tmessages", "***** Error parsing message: " + constructor);
                     }
                 } else {
                     processMessage(message, messageId, messageSeqNo, messageServerSalt, connection, messageSessionId, 0, 0);

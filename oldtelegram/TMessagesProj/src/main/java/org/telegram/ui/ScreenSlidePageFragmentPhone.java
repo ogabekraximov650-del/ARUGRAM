@@ -311,9 +311,25 @@ public class ScreenSlidePageFragmentPhone extends SlideFragment implements Adapt
         params.put("phoneFormated", ph);
 
         delegate.needShowProgress();
+        final boolean[] answered = new boolean[]{false};
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!answered[0] && delegate != null) {
+                    delegate.needHideProgress();
+                    delegate.needShowAlert("Server javob bermadi (15 s). Aloqa tarixi:\n" + org.telegram.tl2.DebugLog.tail());
+                }
+            }
+        }, 15000);
         ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
             @Override
             public void run(TLObject response, TLRPC.TL_error error) {
+                answered[0] = true;
+                if (error == null && !(response instanceof TLRPC.TL_auth_sentCode)) {
+                    delegate.needShowAlert("Kutilmagan javob: " + response);
+                    delegate.needHideProgress();
+                    return;
+                }
                 if (error == null) {
                     final TLRPC.TL_auth_sentCode res = (TLRPC.TL_auth_sentCode)response;
                     params.put("phoneHash", res.phone_code_hash);

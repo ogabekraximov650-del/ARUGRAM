@@ -84,7 +84,7 @@ public class TcpConnection extends PyroClientAdapter {
                 connectionState = TcpConnectionState.TcpConnectionStageConnecting;
                 try {
                     if (ConnectionsManager.DEBUG_VERSION) {
-                        Log.d("tmessages", String.format(this + " Connecting (%s:%d)", hostAddress, hostPort));
+                        org.telegram.tl2.DebugLog.d("tmessages", String.format(this + " Connecting (%s:%d)", hostAddress, hostPort));
                     }
                     firstPacket = true;
                     restOfTheData = null;
@@ -105,7 +105,7 @@ public class TcpConnection extends PyroClientAdapter {
 
     public void suspendConnection(boolean task) {
         if (ConnectionsManager.DEBUG_VERSION) {
-            Log.d("tmessages", "suspend connnection " + this);
+            org.telegram.tl2.DebugLog.d("tmessages", "suspend connnection " + this);
         }
         if (task) {
             selector.scheduleTask(new Runnable() {
@@ -200,12 +200,12 @@ public class TcpConnection extends PyroClientAdapter {
 
     private void readData(ByteBuffer buffer) throws Exception {
         if (ConnectionsManager.DEBUG_VERSION) {
-            Log.d("tmessages", "received data = " + buffer.limit());
+            org.telegram.tl2.DebugLog.d("tmessages", "received data = " + buffer.limit());
         }
 
         if (restOfTheData != null) {
             if (ConnectionsManager.DEBUG_VERSION) {
-                Log.d("tmessages", "there is rest of data " + restOfTheData.limit());
+                org.telegram.tl2.DebugLog.d("tmessages", "there is rest of data " + restOfTheData.limit());
             }
             ByteBuffer newBuffer = ByteBuffer.allocate(restOfTheData.limit() + buffer.limit());
             newBuffer.put(restOfTheData);
@@ -260,15 +260,15 @@ public class TcpConnection extends PyroClientAdapter {
 
             if (currentPacketLength < buffer.remaining()) {
                 if (ConnectionsManager.DEBUG_VERSION) {
-                    Log.d("tmessages", this + " Received message len " + currentPacketLength + " but packet larger " + buffer.remaining());
+                    org.telegram.tl2.DebugLog.d("tmessages", this + " Received message len " + currentPacketLength + " but packet larger " + buffer.remaining());
                 }
             } else if (currentPacketLength == buffer.remaining()) {
                 if (ConnectionsManager.DEBUG_VERSION) {
-                    Log.d("tmessages", this + " Received message len " + currentPacketLength + " equal to packet size");
+                    org.telegram.tl2.DebugLog.d("tmessages", this + " Received message len " + currentPacketLength + " equal to packet size");
                 }
             } else {
                 if (ConnectionsManager.DEBUG_VERSION) {
-                    Log.d("tmessages", this + " Received packet size less(" + buffer.remaining() + ") then message size(" + currentPacketLength + ")");
+                    org.telegram.tl2.DebugLog.d("tmessages", this + " Received packet size less(" + buffer.remaining() + ") then message size(" + currentPacketLength + ")");
                 }
                 buffer.reset();
                 restOfTheData = ByteBuffer.allocate(buffer.remaining());
@@ -280,7 +280,7 @@ public class TcpConnection extends PyroClientAdapter {
 
             if (currentPacketLength % 4 != 0 || currentPacketLength > 2 * 1024 * 1024) {
                 if (ConnectionsManager.DEBUG_VERSION) {
-                    Log.e("tmessages", "Invalid packet length");
+                    org.telegram.tl2.DebugLog.e("tmessages", "Invalid packet length");
                 }
                 reconnect();
                 return;
@@ -307,9 +307,9 @@ public class TcpConnection extends PyroClientAdapter {
         }
         if (ConnectionsManager.DEBUG_VERSION) {
             if (e != null) {
-                Log.d("tmessages", "Disconnected " + this + " with error " + e);
+                org.telegram.tl2.DebugLog.d("tmessages", "Disconnected " + this + " with error " + e);
             } else {
-                Log.d("tmessages", "Disconnected " + this);
+                org.telegram.tl2.DebugLog.d("tmessages", "Disconnected " + this);
             }
         }
         firstPacket = true;
@@ -331,7 +331,7 @@ public class TcpConnection extends PyroClientAdapter {
                 (transportRequestClass & RPCRequest.RPCRequestClassGeneric) != 0 && (datacenterId == ConnectionsManager.Instance.currentDatacenterId || datacenterId == ConnectionsManager.Instance.movingToDatacenterId))) {
             failedConnectionCount++;
             if (ConnectionsManager.DEBUG_VERSION) {
-                Log.d("tmessages", "Reconnect " + hostAddress + ":" + hostPort + " " + this);
+                org.telegram.tl2.DebugLog.d("tmessages", "Reconnect " + hostAddress + ":" + hostPort + " " + this);
             }
             try {
                 reconnectTimer = new Timer();
@@ -368,7 +368,7 @@ public class TcpConnection extends PyroClientAdapter {
         connectionState = TcpConnectionState.TcpConnectionStageConnected;
         channelToken = generateChannelToken();
         if (ConnectionsManager.DEBUG_VERSION) {
-            Log.d("tmessages", String.format(this + " Connected (%s:%d)", hostAddress, hostPort));
+            org.telegram.tl2.DebugLog.d("tmessages", String.format(this + " Connected (%s:%d)", hostAddress, hostPort));
         }
         if (delegate != null) {
             Utilities.stageQueue.postRunnable(new Runnable() {
@@ -415,7 +415,7 @@ public class TcpConnection extends PyroClientAdapter {
             readData(data);
         } catch (Exception e) {
             if (ConnectionsManager.DEBUG_VERSION) {
-                Log.d("tmessages", "read data error");
+                org.telegram.tl2.DebugLog.d("tmessages", "read data error");
             }
             reconnect();
         }
@@ -425,7 +425,7 @@ public class TcpConnection extends PyroClientAdapter {
     public void sentData(PyroClient client, int bytes) {
         failedConnectionCount = 0;
         if (ConnectionsManager.DEBUG_VERSION) {
-            Log.d("tmessages", this + " bytes sent " + bytes);
+            org.telegram.tl2.DebugLog.d("tmessages", this + " bytes sent " + bytes);
         }
     }
 }

@@ -50,7 +50,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
     }
 
     public void execute(HashMap params) {
-        Log.d("tmessages", String.format("Begin handshake with DC%d", datacenter.datacenterId));
+        org.telegram.tl2.DebugLog.d("tmessages", String.format("Begin handshake with DC%d", datacenter.datacenterId));
         beginHandshake(true);
     }
 
@@ -168,7 +168,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
             if (Arrays.equals(authNonce, resPq.nonce)) {
                 final HashMap<String, Object> publicKey = selectPublicKey(resPq.server_public_key_fingerprints);
                 if (publicKey == null) {
-                    Log.e("tmessages", "***** Couldn't find valid server public key");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't find valid server public key");
                     beginHandshake(false);
                     return;
                 }
@@ -251,7 +251,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
                     }
                 });
             } else {
-                Log.e("tmessages", "***** Error: invalid handshake nonce");
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Error: invalid handshake nonce");
                 beginHandshake(false);
             }
         } else if (message instanceof TLRPC.Server_DH_Params) {
@@ -309,7 +309,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
                 }
 
                 if (!hashVerified) {
-                    Log.e("tmessages", "***** Couldn't decode DH params");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't decode DH params");
                     beginHandshake(false);
                     return;
                 }
@@ -319,18 +319,18 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
                 TLRPC.TL_server_DH_inner_data dhInnerData = (TLRPC.TL_server_DH_inner_data)TLClassStore.Instance().TLdeserialize(answerIs, constructor);
 
                 if (!(dhInnerData instanceof TLRPC.TL_server_DH_inner_data)) {
-                    Log.e("tmessages", "***** Couldn't parse decoded DH params");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't parse decoded DH params");
                     beginHandshake(false);
                     return;
                 }
 
                 if (!Arrays.equals(authNonce, dhInnerData.nonce)) {
-                    Log.e("tmessages", "***** Invalid DH nonce");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH nonce");
                     beginHandshake(false);
                     return;
                 }
                 if (!Arrays.equals(authServerNonce, dhInnerData.server_nonce)) {
-                    Log.e("tmessages", "***** Invalid DH server nonce");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH server nonce");
                     beginHandshake(false);
                     return;
                 }
@@ -381,7 +381,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
                 serverSalt.value = saltBuffer.getLong();
 
                 if (ConnectionsManager.DEBUG_VERSION) {
-                    Log.d("tmessages", String.format(Locale.US, "===== Time difference: %d", timeDifference));
+                    org.telegram.tl2.DebugLog.d("tmessages", String.format(Locale.US, "===== Time difference: %d", timeDifference));
                 }
 
                 TLRPC.TL_client_DH_inner_data clientInnerData = new TLRPC.TL_client_DH_inner_data();
@@ -413,19 +413,19 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
                 reqDHMsgData = null;
                 setClientDHParamsMsgData = sendMessageData(setClientDhParams, generateMessageId());
             } else {
-                Log.e("tmessages", "***** Couldn't set DH params");
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Couldn't set DH params");
                 beginHandshake(false);
             }
         } else if (message instanceof TLRPC.Set_client_DH_params_answer) {
             TLRPC.Set_client_DH_params_answer dhAnswer = (TLRPC.Set_client_DH_params_answer)message;
 
             if (!Arrays.equals(authNonce, dhAnswer.nonce)) {
-                Log.e("tmessages", "***** Invalid DH answer nonce");
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH answer nonce");
                 beginHandshake(false);
                 return;
             }
             if (!Arrays.equals(authServerNonce, dhAnswer.server_nonce)) {
-                Log.e("tmessages", "***** Invalid DH answer server nonce");
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH answer server nonce");
                 beginHandshake(false);
                 return;
             }
@@ -468,12 +468,12 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
             if (message instanceof TLRPC.TL_dh_gen_ok) {
                 TLRPC.TL_dh_gen_ok dhGenOk = (TLRPC.TL_dh_gen_ok)message;
                 if (!Arrays.equals(newNonceHash1, dhGenOk.new_nonce_hash1)) {
-                    Log.e("tmessages", "***** Invalid DH answer nonce hash 1");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH answer nonce hash 1");
                     beginHandshake(false);
                     return;
                 }
 
-                Log.d("tmessages", String.format("Handshake with DC%d completed", datacenter.datacenterId));
+                org.telegram.tl2.DebugLog.d("tmessages", String.format("Handshake with DC%d completed", datacenter.datacenterId));
                 datacenter.connection.delegate = null;
 
                 final Action parent = this;
@@ -493,23 +493,23 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
             } else if (message instanceof TLRPC.TL_dh_gen_retry) {
                 TLRPC.TL_dh_gen_retry dhRetry = (TLRPC.TL_dh_gen_retry)message;
                 if (!Arrays.equals(newNonceHash2, dhRetry.new_nonce_hash2)) {
-                    Log.e("tmessages", "***** Invalid DH answer nonce hash 2");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH answer nonce hash 2");
                     beginHandshake(false);
                     return;
                 }
-                Log.d("tmessages", "***** Retry DH");
+                org.telegram.tl2.DebugLog.d("tmessages", "***** Retry DH");
                 beginHandshake(false);
             } else if (message instanceof TLRPC.TL_dh_gen_fail) {
                 TLRPC.TL_dh_gen_fail dhFail = (TLRPC.TL_dh_gen_fail)message;
                 if (!Arrays.equals(newNonceHash3, dhFail.new_nonce_hash3)) {
-                    Log.e("tmessages", "***** Invalid DH answer nonce hash 3");
+                    org.telegram.tl2.DebugLog.e("tmessages", "***** Invalid DH answer nonce hash 3");
                     beginHandshake(false);
                     return;
                 }
-                Log.d("tmessages", "***** Server declined DH params");
+                org.telegram.tl2.DebugLog.d("tmessages", "***** Server declined DH params");
                 beginHandshake(false);
             } else {
-                Log.e("tmessages", "***** Unknown DH params response");
+                org.telegram.tl2.DebugLog.e("tmessages", "***** Unknown DH params response");
                 beginHandshake(false);
             }
         } else {
@@ -553,7 +553,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
         if (keyId == 0) {
             long messageId = is.readInt64();
             if (processedMessageIds.contains(messageId)) {
-                Log.d("tmessages", String.format("===== Duplicate message id %d received, ignoring", messageId));
+                org.telegram.tl2.DebugLog.d("tmessages", String.format("===== Duplicate message id %d received, ignoring", messageId));
                 return;
             }
             int messageLength = is.readInt32();
@@ -566,7 +566,7 @@ public class HandshakeAction extends Action implements TcpConnection.TcpConnecti
             }
             processMessage(object, messageId);
         } else {
-            Log.d("tmessages", "***** Received encrypted message while in handshake, restarting");
+            org.telegram.tl2.DebugLog.d("tmessages", "***** Received encrypted message while in handshake, restarting");
             beginHandshake(true);
         }
     }

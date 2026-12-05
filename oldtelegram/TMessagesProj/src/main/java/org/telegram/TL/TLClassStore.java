@@ -405,7 +405,7 @@ public class TLClassStore {
             try {
                 return org.telegram.tl2.Compat.readResponse(stream, constructor, request);
             } catch (Exception e) {
-                Log.e("tmessages", "zamonaviy javobni o'qishda xato: " + e);
+                org.telegram.tl2.DebugLog.e("tmessages", "zamonaviy javobni o'qishda xato: " + e);
                 return null;
             }
         }
@@ -427,15 +427,15 @@ public class TLClassStore {
                 }
                 return response;
             } catch (IllegalAccessException e) {
-                Log.e("tmessages", "can't create class");
+                org.telegram.tl2.DebugLog.e("tmessages", "can't create class");
                 return null;
             } catch (InstantiationException e2) {
-                Log.e("tmessages", "can't create class");
+                org.telegram.tl2.DebugLog.e("tmessages", "can't create class");
                 return null;
             }
         } else {
             if (ConnectionsManager.DEBUG_VERSION) {
-                Log.e("tmessages", String.format("unknown class %x", constructor));
+                org.telegram.tl2.DebugLog.e("tmessages", String.format("unknown class %x", constructor));
             }
             return null;
             //throw new RuntimeException(String.format("unknown class %x", constructor));
