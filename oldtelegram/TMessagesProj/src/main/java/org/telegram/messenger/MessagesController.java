@@ -78,6 +78,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
     public boolean dialogsEndReached = false;
     public boolean gettingDifference = false;
     public boolean updatingState = false;
+    private volatile long diffStartedAt = 0;
     public boolean firstGettingTask = false;
     public boolean registeringForPush = false;
     private long lastSoundPlay = 0;
@@ -3198,6 +3199,17 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         }
     }
 
+    // UZ: "Updating..." holatini tugatish (ulanish holati 0 = tayyor). EN: clears the "Updating..." banner.
+    private void markUpdated() {
+        ConnectionsManager.Instance.connectionState = 0;
+        Utilities.RunOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                NotificationCenter.Instance.postNotificationName(703, 0);
+            }
+        });
+    }
+
     public void loadCurrentState() {
         if (updatingState) {
             return;
@@ -3215,8 +3227,10 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     UserConfig.lastSeqValue = res.seq;
                     UserConfig.lastQtsValue = res.qts;
                     UserConfig.saveConfig();
+                    markUpdated();
                 } else {
-                    loadCurrentState();
+                    org.telegram.tl2.DebugLog.e("tmessages", "getState xato: " + error.code + " " + error.text);
+                    markUpdated();
                 }
             }
         }, null, true, RPCRequest.RPCRequestClassGeneric);
@@ -3236,6 +3250,20 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             firstGettingTask = true;
         }
         gettingDifference = true;
+        // UZ: javob umuman kelmasa ham "Updating..." qotib qolmasin (25 soniyadan keyin bekor qilinadi).
+        // EN: watchdog so a lost reply cannot leave the banner stuck forever.
+        final long diffStamp = System.currentTimeMillis();
+        diffStartedAt = diffStamp;
+        Utilities.stageQueue.postRunnable(new Runnable() {
+            @Override
+            public void run() {
+                if (gettingDifference && diffStartedAt == diffStamp) {
+                    org.telegram.tl2.DebugLog.e("tmessages", "getDifference javobi kelmadi (25s)");
+                    gettingDifference = false;
+                    markUpdated();
+                }
+            }
+        }, 25000);
         TLRPC.TL_updates_getDifference req = new TLRPC.TL_updates_getDifference();
         req.pts = UserConfig.lastPtsValue;
         req.date = UserConfig.lastDateValue;
@@ -3413,6 +3441,8 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         Log.e("tmessages", "messages = " + res.new_messages.size() + " users = " + res.users.size() + " chats = " + res.chats.size() + " other updates = " + res.other_updates.size());
                     }
                 } else {
+                    org.telegram.tl2.DebugLog.e("tmessages", "getDifference xato: " + error.code + " " + error.text);
+                    markUpdated();
                     loadCurrentState();
                     Log.e("tmessages", "get difference error, don't know what to do :(");
                 }

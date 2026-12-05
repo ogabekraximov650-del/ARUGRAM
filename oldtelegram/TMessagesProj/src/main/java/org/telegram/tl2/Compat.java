@@ -915,6 +915,9 @@ public class Compat {
             TLRPC.TL_updates_differenceEmpty r = new TLRPC.TL_updates_differenceEmpty();
             r.date = org.telegram.messenger.UserConfig.lastDateValue;
             r.seq = org.telegram.messenger.UserConfig.lastSeqValue;
+            if (o.has("pts")) {
+                org.telegram.messenger.UserConfig.lastPtsValue = o.i("pts");
+            }
             return r;
         } else if (o.is("messages.dialogs") || o.is("messages.dialogsSlice")) {
             TLRPC.messages_Dialogs r = o.is("messages.dialogs") ? new TLRPC.TL_messages_dialogs() : new TLRPC.TL_messages_dialogsSlice();
