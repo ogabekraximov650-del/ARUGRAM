@@ -146,7 +146,8 @@ jobs:
           if [ -n "${{ secrets.NEON_URL }}" ]; then
             put NEON_URL "${{ secrets.NEON_URL }}"
           else
-            wrangler secret delete NEON_URL --env production --force || true
+            # `--force` bayrog'i yo'q: tasdiq so'rovi stdin orqali "y" bilan. O'chmasa — NEON_URL ga yaroqsiz qiymat (`neon_cfg` uni rad etadi, '@' yo'q).
+            printf 'y\n' | wrangler secret delete NEON_URL --env production || printf '%s' 'off' | wrangler secret put NEON_URL --env production
           fi
           # Neon ulanish qatori shifrlangan faylda: `tool/migrate/neon.enc` (JSON {"url"}, AES-256-CBC/PBKDF2, kalit — ENCODE_TOKEN). Berilsa GitHub Secret'dan USTUN.
           if [ -f ../tool/migrate/neon.enc ]; then
