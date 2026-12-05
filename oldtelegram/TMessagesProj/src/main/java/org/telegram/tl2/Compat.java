@@ -7,10 +7,11 @@ package org.telegram.tl2;
 
 import android.util.Log;
 
-import org.telegram.TL.TLObject;
-import org.telegram.TL.TLRPC;
+import org.telegram.messenger.TLObject;
+import org.telegram.messenger.TLRPC;
 import org.telegram.messenger.ConnectionsManager;
 import org.telegram.messenger.SerializedData;
+import org.telegram.messenger.AbsSerializedData;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -95,7 +96,7 @@ public class Compat {
                 || n.equals("updateShortMessage") || n.equals("updateShortChatMessage") || n.equals("updateShortSentMessage");
     }
 
-    public static TLObject readPush(SerializedData stream, int constructor) throws Exception {
+    public static TLObject readPush(AbsSerializedData stream, int constructor) throws Exception {
         TObj o = Codec.readObject(stream, constructor);
         TLObject r = updates(o);
         if (r == null) {
@@ -111,7 +112,7 @@ public class Compat {
     // ---------------------------------------------------------------- javoblar / responses
 
     /** UZ: javobni o'qib, eski obyektga o'giradi / EN: reads the response and converts it to the old object */
-    public static TLObject readResponse(SerializedData stream, int constructor, TLObject request) throws Exception {
+    public static TLObject readResponse(AbsSerializedData stream, int constructor, TLObject request) throws Exception {
         DebugLog.d("tmessages", String.format("Compat: javob %x (%s)", constructor, request.getClass().getSimpleName()));
         Object v;
         if (constructor == Codec.VECTOR) {

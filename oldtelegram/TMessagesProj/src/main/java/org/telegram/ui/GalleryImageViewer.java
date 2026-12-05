@@ -35,7 +35,7 @@ import org.telegram.objects.PhotoObject;
 import org.telegram.ui.Views.AbstractGalleryActivity;
 import org.telegram.ui.Views.GalleryViewPager;
 import org.telegram.ui.Views.PZSImageView;
-import org.telegram.TL.TLRPC;
+import org.telegram.messenger.TLRPC;
 import org.telegram.objects.MessageObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MessagesController;
@@ -67,6 +67,7 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
     private String currentFileName;
     private int user_id = 0;
     private Point displaySize = new Point();
+    private boolean cancelRunning = false;
 
     private ArrayList<MessageObject> imagesArrTemp = new ArrayList<MessageObject>();
     private HashMap<Integer, MessageObject> imagesByIdsTemp = new HashMap<Integer, MessageObject>();
@@ -224,7 +225,7 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
         deleteButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (mViewPager == null) {
+                if (mViewPager == null || localPagerAdapter == null || localPagerAdapter.imagesArr == null) {
                     return;
                 }
                 int item = mViewPager.getCurrentItem();
@@ -478,7 +479,7 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
     }
 
     private TLRPC.FileLocation getCurrentFile() {
-        if (mViewPager == null) {
+        if (mViewPager == null || localPagerAdapter == null) {
             return null;
         }
         int item = mViewPager.getCurrentItem();
@@ -496,7 +497,16 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
                     }
                 }
             } else if (message.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto) {
-                TLRPC.PhotoSize sizeFull = PhotoObject.getClosestPhotoSizeWithSize(message.messageOwner.media.photo.sizes, 800, 800);
+                int width = (int)(Math.min(displaySize.x, displaySize.y) * 0.7f);
+                int height = width + Utilities.dp(100);
+                if (width > 800) {
+                    width = 800;
+                }
+                if (height > 800) {
+                    height = 800;
+                }
+
+                TLRPC.PhotoSize sizeFull = PhotoObject.getClosestPhotoSizeWithSize(message.messageOwner.media.photo.sizes, width, height);
                 if (sizeFull != null) {
                     return sizeFull.location;
                 }
@@ -537,7 +547,16 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
             } else {
                 ArrayList<TLRPC.PhotoSize> sizes = obj.messageOwner.action.photo.sizes;
                 if (sizes.size() > 0) {
-                    TLRPC.PhotoSize sizeFull = PhotoObject.getClosestPhotoSizeWithSize(sizes, 800, 800);
+                    int width = (int)(Math.min(displaySize.x, displaySize.y) * 0.7f);
+                    int height = width + Utilities.dp(100);
+                    if (width > 800) {
+                        width = 800;
+                    }
+                    if (height > 800) {
+                        height = 800;
+                    }
+
+                    TLRPC.PhotoSize sizeFull = PhotoObject.getClosestPhotoSizeWithSize(sizes, width, height);
                     if (sizeFull != null) {
                         currentFileName = sizeFull.location.volume_id + "_" + sizeFull.location.local_id + ".jpg";
                     }
@@ -633,10 +652,14 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
             obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                 @Override
                 public boolean onPreDraw() {
-                    mViewPager.beginFakeDrag();
-                    if (mViewPager.isFakeDragging()) {
-                        mViewPager.fakeDragBy(1);
-                        mViewPager.endFakeDrag();
+                    try {
+                        mViewPager.beginFakeDrag();
+                        if (mViewPager.isFakeDragging()) {
+                            mViewPager.fakeDragBy(1);
+                            mViewPager.endFakeDrag();
+                        }
+                    } catch (Exception e) {
+                        FileLog.e("tmessages", e);
                     }
                     mViewPager.getViewTreeObserver().removeOnPreDrawListener(this);
                     return false;
@@ -645,10 +668,23 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
         }
     }
 
+    @Override
+    public void onBackPressed() {
+        super.onBackPressed();
+        cancelRunning = true;
+        mViewPager.setAdapter(null);
+        localPagerAdapter = null;
+        finish();
+        System.gc();
+    }
+
     private void processSelectedMenu(int itemId) {
         switch (itemId) {
             case android.R.id.home:
-                mViewPager.setAdapter(null);
+                cancelRunning = true;
+                if (mViewPager != null) {
+                    mViewPager.setAdapter(null);
+                }
                 localPagerAdapter = null;
                 finish();
                 System.gc();
@@ -960,9 +996,9 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
                             }
                             if (loadFile) {
                                 if (!FileLoader.Instance.isLoadingFile(fileName)) {
-                                    FileLoader.Instance.loadFile(message.messageOwner.media.video, null, null);
+                                    FileLoader.Instance.loadFile(message.messageOwner.media.video, null, null, null);
                                 } else {
-                                    FileLoader.Instance.cancelLoadFile(message.messageOwner.media.video, null, null);
+                                    FileLoader.Instance.cancelLoadFile(message.messageOwner.media.video, null, null, null);
                                 }
                                 checkCurrentFile();
                                 processViews(playButton, message);
@@ -990,7 +1026,9 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
         public void destroyItem(View collection, int position, Object view) {
             ((ViewPager)collection).removeView((View)view);
             PZSImageView iv = (PZSImageView)((View)view).findViewById(R.id.page_image);
-            FileLoader.Instance.cancelLoadingForImageView(iv);
+            if (cancelRunning) {
+                FileLoader.Instance.cancelLoadingForImageView(iv);
+            }
             iv.clearImage();
         }
 

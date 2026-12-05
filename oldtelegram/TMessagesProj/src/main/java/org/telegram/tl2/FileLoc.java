@@ -5,7 +5,7 @@
  */
 package org.telegram.tl2;
 
-import org.telegram.TL.TLRPC;
+import org.telegram.messenger.TLRPC;
 
 import java.util.HashMap;
 

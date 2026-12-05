@@ -32,13 +32,10 @@ import android.support.v7.app.ActionBarActivity;
 import android.text.Html;
 import android.util.SparseArray;
 
-import org.telegram.TL.TLClassStore;
-import org.telegram.TL.TLObject;
-import org.telegram.TL.TLRPC;
 import org.telegram.objects.MessageObject;
 import org.telegram.objects.PhotoObject;
-import org.telegram.ui.ApplicationLoader;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.ApplicationLoader;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -53,17 +50,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
 public class MessagesController implements NotificationCenter.NotificationCenterDelegate {
-    public ConcurrentHashMap<Integer, TLRPC.Chat> chats = new ConcurrentHashMap<Integer, TLRPC.Chat>(100, 1.0f, 1);
-    public ConcurrentHashMap<Integer, TLRPC.EncryptedChat> encryptedChats = new ConcurrentHashMap<Integer, TLRPC.EncryptedChat>(10, 1.0f, 1);
-    public ConcurrentHashMap<Integer, TLRPC.User> users = new ConcurrentHashMap<Integer, TLRPC.User>(100, 1.0f, 1);
+    public ConcurrentHashMap<Integer, TLRPC.Chat> chats = new ConcurrentHashMap<Integer, TLRPC.Chat>(100, 1.0f, 2);
+    public ConcurrentHashMap<Integer, TLRPC.EncryptedChat> encryptedChats = new ConcurrentHashMap<Integer, TLRPC.EncryptedChat>(10, 1.0f, 2);
+    public ConcurrentHashMap<Integer, TLRPC.User> users = new ConcurrentHashMap<Integer, TLRPC.User>(100, 1.0f, 2);
     public ArrayList<TLRPC.TL_dialog> dialogs = new ArrayList<TLRPC.TL_dialog>();
     public ArrayList<TLRPC.TL_dialog> dialogsServerOnly = new ArrayList<TLRPC.TL_dialog>();
-    public ConcurrentHashMap<Long, TLRPC.TL_dialog> dialogs_dict = new ConcurrentHashMap<Long, TLRPC.TL_dialog>(100, 1.0f, 1);
+    public ConcurrentHashMap<Long, TLRPC.TL_dialog> dialogs_dict = new ConcurrentHashMap<Long, TLRPC.TL_dialog>(100, 1.0f, 2);
     public SparseArray<MessageObject> dialogMessage = new SparseArray<MessageObject>();
     public ConcurrentHashMap<Long, ArrayList<PrintingUser>> printingUsers = new ConcurrentHashMap<Long, ArrayList<PrintingUser>>(100, 1.0f, 2);
     public HashMap<Long, CharSequence> printingStrings = new HashMap<Long, CharSequence>();
 
-    private HashMap<String, DelayedMessage> delayedMessages = new HashMap<String, DelayedMessage>();
+    private HashMap<String, ArrayList<DelayedMessage>> delayedMessages = new HashMap<String, ArrayList<DelayedMessage>>();
     public SparseArray<MessageObject> sendingMessages = new SparseArray<MessageObject>();
     public SparseArray<TLRPC.User> hidenAddToContacts = new SparseArray<TLRPC.User>();
     private SparseArray<TLRPC.EncryptedChat> acceptingChats = new SparseArray<TLRPC.EncryptedChat>();
@@ -86,12 +83,15 @@ public class MessagesController implements NotificationCenter.NotificationCenter
     public boolean registeringForPush = false;
     private long lastSoundPlay = 0;
     private long lastStatusUpdateTime = 0;
-    private boolean offlineSended = false;
+    private long statusRequest = 0;
+    private int statusSettingState = 0;
+    private boolean offlineSent = false;
     private String uploadingAvatar = null;
     private SoundPool soundPool;
     private int sound;
     public static SecureRandom random = new SecureRandom();
     public boolean enableJoined = true;
+    public int fontSize = Utilities.dp(16);
     public long scheduleContactsReload = 0;
 
     private class UserActionUpdates extends TLRPC.Updates {
@@ -138,6 +138,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         public int type;
         public TLRPC.FileLocation location;
         public TLRPC.TL_video videoLocation;
+        public TLRPC.TL_audio audioLocation;
         public TLRPC.TL_document documentLocation;
         public MessageObject obj;
         public TLRPC.EncryptedChat encryptedChat;
@@ -183,6 +184,8 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         addSupportUser();
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("Notifications", Activity.MODE_PRIVATE);
         enableJoined = preferences.getBoolean("EnableContactJoined", true);
+        preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+        fontSize = preferences.getInt("fons_size", 16);
 
         try {
             soundPool = new SoundPool(1, AudioManager.STREAM_NOTIFICATION, 0);
@@ -226,7 +229,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         if (id == FileLoader.FileDidUpload) {
             fileDidUploaded((String)args[0], (TLRPC.InputFile)args[1], (TLRPC.InputEncryptedFile)args[2]);
         } else if (id == FileLoader.FileDidFailUpload) {
-            fileDidFailedUpload((String) args[0]);
+            fileDidFailedUpload((String) args[0], (Boolean) args[1]);
         } else if (id == messageReceivedByServer) {
             Integer msgId = (Integer)args[0];
             MessageObject obj = dialogMessage.get(msgId);
@@ -268,6 +271,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
 
     public void cleanUp() {
         ContactsController.Instance.cleanup();
+        MediaController.Instance.cleanup();
 
         dialogs_dict.clear();
         dialogs.clear();
@@ -297,9 +301,11 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         firstGettingTask = false;
         updatingState = false;
         lastStatusUpdateTime = 0;
-        offlineSended = false;
+        offlineSent = false;
         registeringForPush = false;
         uploadingAvatar = null;
+        statusRequest = 0;
+        statusSettingState = 0;
         addSupportUser();
     }
 
@@ -737,32 +743,56 @@ public class MessagesController implements NotificationCenter.NotificationCenter
 
         if (UserConfig.clientUserId != 0) {
             if (scheduleContactsReload != 0 && currentTime > scheduleContactsReload) {
-                ContactsController.Instance.performSyncPhoneBook(ContactsController.Instance.getContactsCopy(ContactsController.Instance.contactsBook), true, false);
+                ContactsController.Instance.performSyncPhoneBook(ContactsController.Instance.getContactsCopy(ContactsController.Instance.contactsBook), true, false, true);
                 scheduleContactsReload = 0;
             }
 
             if (ApplicationLoader.lastPauseTime == 0) {
-                if (lastStatusUpdateTime != -1 && (lastStatusUpdateTime == 0 || lastStatusUpdateTime <= System.currentTimeMillis() - 55000 || offlineSended)) {
-                    lastStatusUpdateTime = -1;
+                if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || lastStatusUpdateTime <= System.currentTimeMillis() - 55000 || offlineSent)) {
+                    statusSettingState = 1;
+
+                    if (statusRequest != 0) {
+                        ConnectionsManager.Instance.cancelRpc(statusRequest, true);
+                    }
+
                     TLRPC.TL_account_updateStatus req = new TLRPC.TL_account_updateStatus();
                     req.offline = false;
-                    ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
+                    statusRequest = ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
                         @Override
                         public void run(TLObject response, TLRPC.TL_error error) {
-                            lastStatusUpdateTime = System.currentTimeMillis();
+                            if (error == null) {
+                                lastStatusUpdateTime = System.currentTimeMillis();
+                                offlineSent = false;
+                                statusSettingState = 0;
+                            } else {
+                                if (lastStatusUpdateTime != 0) {
+                                    lastStatusUpdateTime += 5000;
+                                }
+                            }
+                            statusRequest = 0;
                         }
                     }, null, true, RPCRequest.RPCRequestClassGeneric);
-                    offlineSended = false;
                 }
-            } else if (!offlineSended && ApplicationLoader.lastPauseTime <= System.currentTimeMillis() - 2000) {
+            } else if (statusSettingState != 2 && !offlineSent && ApplicationLoader.lastPauseTime <= System.currentTimeMillis() - 2000) {
+                statusSettingState = 2;
+                if (statusRequest != 0) {
+                    ConnectionsManager.Instance.cancelRpc(statusRequest, true);
+                }
                 TLRPC.TL_account_updateStatus req = new TLRPC.TL_account_updateStatus();
                 req.offline = true;
-                ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
+                statusRequest = ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
                     @Override
                     public void run(TLObject response, TLRPC.TL_error error) {
+                        if (error == null) {
+                            offlineSent = true;
+                        } else {
+                            if (lastStatusUpdateTime != 0) {
+                                lastStatusUpdateTime += 5000;
+                            }
+                        }
+                        statusRequest = 0;
                     }
                 }, null, true, RPCRequest.RPCRequestClassGeneric);
-                offlineSended = true;
             }
 
             if (updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 < currentTime) {
@@ -972,7 +1002,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     public void run() {
                         for (TLRPC.User u : messagesRes.users) {
                             if (isCache) {
-                                if (u.id == UserConfig.clientUserId || u.id == 333000) {
+                                if (u.id == UserConfig.clientUserId || u.id / 1000 == 333) {
                                     users.put(u.id, u);
                                 } else {
                                     users.putIfAbsent(u.id, u);
@@ -1020,6 +1050,21 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 }
             }, null, true, RPCRequest.RPCRequestClassGeneric);
         }
+    }
+
+    public void processDialogsUpdateRead(final HashMap<Long, Integer>dialogsToUpdate) {
+        Utilities.RunOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                for (HashMap.Entry<Long, Integer> entry : dialogsToUpdate.entrySet()) {
+                    TLRPC.TL_dialog currentDialog = dialogs_dict.get(entry.getKey());
+                    if (currentDialog != null) {
+                        currentDialog.unread_count = entry.getValue();
+                    }
+                }
+                NotificationCenter.Instance.postNotificationName(dialogsNeedReload);
+            }
+        });
     }
 
     public void processDialogsUpdate(final TLRPC.messages_Dialogs dialogsRes, ArrayList<TLRPC.EncryptedChat> encChats) {
@@ -1130,7 +1175,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         public void run() {
                             for (TLRPC.User u : dialogsRes.users) {
                                 if (isCache) {
-                                    if (u.id == UserConfig.clientUserId || u.id == 333000) {
+                                    if (u.id == UserConfig.clientUserId || u.id / 1000 == 333) {
                                         users.put(u.id, u);
                                     } else {
                                         users.putIfAbsent(u.id, u);
@@ -1198,7 +1243,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     public void run() {
                         for (TLRPC.User u : dialogsRes.users) {
                             if (isCache) {
-                                if (u.id == UserConfig.clientUserId || u.id == 333000) {
+                                if (u.id == UserConfig.clientUserId || u.id / 1000 == 333) {
                                     users.put(u.id, u);
                                 } else {
                                     users.putIfAbsent(u.id, u);
@@ -1282,9 +1327,9 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         });
     }
 
-    public TLRPC.TL_photo generatePhotoSizes(String path) {
+    public TLRPC.TL_photo generatePhotoSizes(String path, Uri imageUri) {
         long time = System.currentTimeMillis();
-        Bitmap bitmap = FileLoader.loadBitmap(path, 800, 800);
+        Bitmap bitmap = FileLoader.loadBitmap(path, imageUri, 800, 800);
         ArrayList<TLRPC.PhotoSize> sizes = new ArrayList<TLRPC.PhotoSize>();
         TLRPC.PhotoSize size = FileLoader.scaleAndSaveImage(bitmap, 90, 90, 55, true);
         if (size != null) {
@@ -1454,18 +1499,29 @@ public class MessagesController implements NotificationCenter.NotificationCenter
 
     public void cancelSendingMessage(MessageObject object) {
         String keyToRemvoe = null;
-        for (HashMap.Entry<String, DelayedMessage> entry : delayedMessages.entrySet()) {
-            if (entry.getValue().obj.messageOwner.id == object.messageOwner.id) {
-                keyToRemvoe = entry.getKey();
-                break;
+        boolean enc = false;
+        for (HashMap.Entry<String, ArrayList<DelayedMessage>> entry : delayedMessages.entrySet()) {
+            ArrayList<DelayedMessage> messages = entry.getValue();
+            for (int a = 0; a < messages.size(); a++) {
+                DelayedMessage message = messages.get(a);
+                if (message.obj.messageOwner.id == object.messageOwner.id) {
+                    messages.remove(a);
+                    if (messages.size() == 0) {
+                        keyToRemvoe = entry.getKey();
+                        if (message.sendEncryptedRequest != null) {
+                            enc = true;
+                        }
+                    }
+                    break;
+                }
             }
         }
         if (keyToRemvoe != null) {
-            ArrayList<Integer> messages = new ArrayList<Integer>();
-            messages.add(object.messageOwner.id);
-            FileLoader.Instance.cancelUploadFile(keyToRemvoe);
-            deleteMessages(messages);
+            FileLoader.Instance.cancelUploadFile(keyToRemvoe, enc);
         }
+        ArrayList<Integer> messages = new ArrayList<Integer>();
+        messages.add(object.messageOwner.id);
+        deleteMessages(messages);
     }
 
     private long getNextRandomId() {
@@ -1477,35 +1533,39 @@ public class MessagesController implements NotificationCenter.NotificationCenter
     }
 
     public void sendMessage(TLRPC.User user, long peer) {
-        sendMessage(null, 0, 0, null, null, null, null, user, null, peer);
+        sendMessage(null, 0, 0, null, null, null, null, user, null, null, peer);
     }
 
     public void sendMessage(MessageObject message, long peer) {
-        sendMessage(null, 0, 0, null, null, message, null, null, null, peer);
+        sendMessage(null, 0, 0, null, null, message, null, null, null, null, peer);
     }
 
     public void sendMessage(TLRPC.TL_document document, long peer) {
-        sendMessage(null, 0, 0, null, null, null, null, null, document, peer);
+        sendMessage(null, 0, 0, null, null, null, null, null, document, null, peer);
     }
 
     public void sendMessage(String message, long peer) {
-        sendMessage(message, 0, 0, null, null, null, null, null, null, peer);
+        sendMessage(message, 0, 0, null, null, null, null, null, null, null, peer);
     }
 
     public void sendMessage(TLRPC.FileLocation location, long peer) {
-        sendMessage(null, 0, 0, null, null, null, location, null, null, peer);
+        sendMessage(null, 0, 0, null, null, null, location, null, null, null, peer);
     }
 
     public void sendMessage(double lat, double lon, long peer) {
-        sendMessage(null, lat, lon, null, null, null, null, null, null, peer);
+        sendMessage(null, lat, lon, null, null, null, null, null, null, null, peer);
     }
 
     public void sendMessage(TLRPC.TL_photo photo, long peer) {
-        sendMessage(null, 0, 0, photo, null, null, null, null, null, peer);
+        sendMessage(null, 0, 0, photo, null, null, null, null, null, null, peer);
     }
 
     public void sendMessage(TLRPC.TL_video video, long peer) {
-        sendMessage(null, 0, 0, null, video, null, null, null, null, peer);
+        sendMessage(null, 0, 0, null, video, null, null, null, null, null, peer);
+    }
+
+    public void sendMessage(TLRPC.TL_audio audio, long peer) {
+        sendMessage(null, 0, 0, null, null, null, null, null, null, audio, peer);
     }
 
     public void sendTTLMessage(TLRPC.EncryptedChat encryptedChat) {
@@ -1549,7 +1609,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         performSendEncryptedRequest(reqSend, newMsgObj, encryptedChat, null);
     }
 
-    private void sendMessage(String message, double lat, double lon, TLRPC.TL_photo photo, TLRPC.TL_video video, MessageObject msgObj, TLRPC.FileLocation location, TLRPC.User user, TLRPC.TL_document document, long peer) {
+    private void sendMessage(String message, double lat, double lon, TLRPC.TL_photo photo, TLRPC.TL_video video, MessageObject msgObj, TLRPC.FileLocation location, TLRPC.User user, TLRPC.TL_document document, TLRPC.TL_audio audio, long peer) {
         TLRPC.Message newMsg = null;
         int type = -1;
         if (message != null) {
@@ -1588,6 +1648,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 newMsg.media = msgObj.messageOwner.media;
                 newMsg.message = msgObj.messageOwner.message;
                 newMsg.fwd_msg_id = msgObj.messageOwner.id;
+                newMsg.attachPath = msgObj.messageOwner.attachPath;
                 type = 4;
             } else if (msgObj.type == 11) {
                 newMsg.fwd_from_id = msgObj.messageOwner.from_id;
@@ -1603,6 +1664,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 newMsg.media = msgObj.messageOwner.media;
                 newMsg.message = msgObj.messageOwner.message;
                 newMsg.fwd_msg_id = msgObj.messageOwner.id;
+                newMsg.attachPath = msgObj.messageOwner.attachPath;
                 type = 4;
             }
         } else if (location != null) {
@@ -1623,6 +1685,13 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             type = 7;
             newMsg.message = "-1";
             newMsg.attachPath = document.path;
+        } else if (audio != null) {
+            newMsg = new TLRPC.TL_message();
+            newMsg.media = new TLRPC.TL_messageMediaAudio();
+            newMsg.media.audio = audio;
+            type = 8;
+            newMsg.message = "-1";
+            newMsg.attachPath = audio.path;
         }
         if (newMsg == null) {
             return;
@@ -1700,7 +1769,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 reqSend.media = new TLRPC.TL_decryptedMessageMediaEmpty();
                 performSendEncryptedRequest(reqSend, newMsgObj, encryptedChat, null);
             }
-        } else if (type == 1 || type == 2 || type == 3 || type == 5 || type == 6 || type == 7) {
+        } else if (type >= 1 && type <= 3 || type >= 5 && type <= 8) {
             if (encryptedChat == null) {
                 TLRPC.TL_messages_sendMedia reqSend = new TLRPC.TL_messages_sendMedia();
                 reqSend.peer = sendToPeer;
@@ -1753,6 +1822,15 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     delayedMessage.type = 2;
                     delayedMessage.obj = newMsgObj;
                     delayedMessage.documentLocation = document;
+                    performSendDelayedMessage(delayedMessage);
+                } else if (type == 8) {
+                    reqSend.media = new TLRPC.TL_inputMediaUploadedAudio();
+                    reqSend.media.duration = audio.duration;
+                    DelayedMessage delayedMessage = new DelayedMessage();
+                    delayedMessage.sendRequest = reqSend;
+                    delayedMessage.type = 3;
+                    delayedMessage.obj = newMsgObj;
+                    delayedMessage.audioLocation = audio;
                     performSendDelayedMessage(delayedMessage);
                 }
             } else {
@@ -1838,6 +1916,22 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     delayedMessage.encryptedChat = encryptedChat;
                     delayedMessage.documentLocation = document;
                     performSendDelayedMessage(delayedMessage);
+                } else if (type == 8) {
+                    reqSend.media = new TLRPC.TL_decryptedMessageMediaAudio();
+                    reqSend.media.iv = new byte[32];
+                    reqSend.media.key = new byte[32];
+                    random.nextBytes(reqSend.media.iv);
+                    random.nextBytes(reqSend.media.key);
+                    reqSend.media.duration = audio.duration;
+                    reqSend.media.size = audio.size;
+
+                    DelayedMessage delayedMessage = new DelayedMessage();
+                    delayedMessage.sendEncryptedRequest = reqSend;
+                    delayedMessage.type = 3;
+                    delayedMessage.obj = newMsgObj;
+                    delayedMessage.encryptedChat = encryptedChat;
+                    delayedMessage.audioLocation = audio;
+                    performSendDelayedMessage(delayedMessage);
                 }
             }
         } else if (type == 4) {
@@ -1853,10 +1947,10 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         }
     }
 
-    private void processSendedMessage(TLRPC.Message newMsg, TLRPC.Message sendedMessage, TLRPC.EncryptedFile file, TLRPC.DecryptedMessage decryptedMessage) {
-        if (sendedMessage != null) {
-            if (sendedMessage.media instanceof TLRPC.TL_messageMediaPhoto && sendedMessage.media.photo != null && newMsg.media instanceof TLRPC.TL_messageMediaPhoto && newMsg.media.photo != null) {
-                for (TLRPC.PhotoSize size : sendedMessage.media.photo.sizes) {
+    private void processSentMessage(TLRPC.Message newMsg, TLRPC.Message sentMessage, TLRPC.EncryptedFile file, TLRPC.DecryptedMessage decryptedMessage) {
+        if (sentMessage != null) {
+            if (sentMessage.media instanceof TLRPC.TL_messageMediaPhoto && sentMessage.media.photo != null && newMsg.media instanceof TLRPC.TL_messageMediaPhoto && newMsg.media.photo != null) {
+                for (TLRPC.PhotoSize size : sentMessage.media.photo.sizes) {
                     if (size instanceof TLRPC.TL_photoSizeEmpty) {
                         continue;
                     }
@@ -1876,11 +1970,11 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         }
                     }
                 }
-                sendedMessage.message = newMsg.message;
-                sendedMessage.attachPath = newMsg.attachPath;
-            } else if (sendedMessage.media instanceof TLRPC.TL_messageMediaVideo && sendedMessage.media.video != null && newMsg.media instanceof TLRPC.TL_messageMediaVideo && newMsg.media.video != null) {
+                sentMessage.message = newMsg.message;
+                sentMessage.attachPath = newMsg.attachPath;
+            } else if (sentMessage.media instanceof TLRPC.TL_messageMediaVideo && sentMessage.media.video != null && newMsg.media instanceof TLRPC.TL_messageMediaVideo && newMsg.media.video != null) {
                 TLRPC.PhotoSize size2 = newMsg.media.video.thumb;
-                TLRPC.PhotoSize size = sendedMessage.media.video.thumb;
+                TLRPC.PhotoSize size = sentMessage.media.video.thumb;
                 if (size2.location != null && size.location != null && !(size instanceof TLRPC.TL_photoSizeEmpty) && !(size2 instanceof TLRPC.TL_photoSizeEmpty)) {
                     String fileName = size2.location.volume_id + "_" + size2.location.local_id;
                     String fileName2 = size.location.volume_id + "_" + size.location.local_id;
@@ -1892,12 +1986,26 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     boolean result = cacheFile.renameTo(cacheFile2);
                     FileLoader.Instance.replaceImageInCache(fileName, fileName2);
                     size2.location = size.location;
-                    sendedMessage.message = newMsg.message;
-                    sendedMessage.attachPath = newMsg.attachPath;
+                    sentMessage.message = newMsg.message;
+                    sentMessage.attachPath = newMsg.attachPath;
                 }
-            } else if (sendedMessage.media instanceof TLRPC.TL_messageMediaDocument && sendedMessage.media.document != null && newMsg.media instanceof TLRPC.TL_messageMediaDocument && newMsg.media.document != null) {
-                sendedMessage.message = newMsg.message;
-                sendedMessage.attachPath = newMsg.attachPath;
+            } else if (sentMessage.media instanceof TLRPC.TL_messageMediaDocument && sentMessage.media.document != null && newMsg.media instanceof TLRPC.TL_messageMediaDocument && newMsg.media.document != null) {
+                sentMessage.message = newMsg.message;
+                sentMessage.attachPath = newMsg.attachPath;
+            } else if (sentMessage.media instanceof TLRPC.TL_messageMediaAudio && sentMessage.media.audio != null && newMsg.media instanceof TLRPC.TL_messageMediaAudio && newMsg.media.audio != null) {
+                sentMessage.message = newMsg.message;
+                sentMessage.attachPath = newMsg.attachPath;
+
+                String fileName = newMsg.media.audio.dc_id + "_" + newMsg.media.audio.id + ".m4a";
+                String fileName2 = sentMessage.media.audio.dc_id + "_" + sentMessage.media.audio.id + ".m4a";
+                if (fileName.equals(fileName2)) {
+                    return;
+                }
+                File cacheFile = new File(Utilities.getCacheDir(), fileName);
+                File cacheFile2 = new File(Utilities.getCacheDir(), fileName2);
+                cacheFile.renameTo(cacheFile2);
+                newMsg.media.audio.dc_id = sentMessage.media.audio.dc_id;
+                newMsg.media.audio.id = sentMessage.media.audio.id;
             }
         } else if (file != null) {
             if (newMsg.media instanceof TLRPC.TL_messageMediaPhoto && newMsg.media.photo != null) {
@@ -1957,6 +2065,32 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 ArrayList<TLRPC.Message> arr = new ArrayList<TLRPC.Message>();
                 arr.add(newMsg);
                 MessagesStorage.Instance.putMessages(arr, false, true);
+            } else if (newMsg.media instanceof TLRPC.TL_messageMediaAudio && newMsg.media.audio != null) {
+                TLRPC.Audio audio = newMsg.media.audio;
+                newMsg.media.audio = new TLRPC.TL_audioEncrypted();
+                newMsg.media.audio.id = file.id;
+                newMsg.media.audio.access_hash = file.access_hash;
+                newMsg.media.audio.user_id = audio.user_id;
+                newMsg.media.audio.date = audio.date;
+                newMsg.media.audio.duration = audio.duration;
+                newMsg.media.audio.size = file.size;
+                newMsg.media.audio.dc_id = file.dc_id;
+                newMsg.media.audio.key = decryptedMessage.media.key;
+                newMsg.media.audio.iv = decryptedMessage.media.iv;
+                newMsg.media.audio.path = audio.path;
+
+                String fileName = audio.dc_id + "_" + audio.id + ".m4a";
+                String fileName2 = newMsg.media.audio.dc_id + "_" + newMsg.media.audio.id + ".m4a";
+                if (fileName.equals(fileName2)) {
+                    return;
+                }
+                File cacheFile = new File(Utilities.getCacheDir(), fileName);
+                File cacheFile2 = new File(Utilities.getCacheDir(), fileName2);
+                cacheFile.renameTo(cacheFile2);
+
+                ArrayList<TLRPC.Message> arr = new ArrayList<TLRPC.Message>();
+                arr.add(newMsg);
+                MessagesStorage.Instance.putMessages(arr, false, true);
             }
         }
     }
@@ -1991,7 +2125,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             dataForEncryption.writeByte(b[0]);
         }
 
-        byte[] encryptedData = Utilities.aesIgeEncryption(dataForEncryption.toByteArray(), keyData.aesKey, keyData.aesIv, true, false);
+        byte[] encryptedData = Utilities.aesIgeEncryption(dataForEncryption.toByteArray(), keyData.aesKey, keyData.aesIv, true, false, 0);
 
         data = new SerializedData();
         data.writeInt64(chat.key_fingerprint);
@@ -2025,7 +2159,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     TLRPC.messages_SentEncryptedMessage res = (TLRPC.messages_SentEncryptedMessage)response;
                     newMsgObj.messageOwner.date = res.date;
                     if (res.file instanceof TLRPC.TL_encryptedFile) {
-                        processSendedMessage(newMsgObj.messageOwner, null, res.file, req);
+                        processSentMessage(newMsgObj.messageOwner, null, res.file, req);
                     }
                     MessagesStorage.Instance.updateMessageStateAndId(newMsgObj.messageOwner.random_id, newMsgObj.messageOwner.id, newMsgObj.messageOwner.id, res.date, true);
                     Utilities.RunOnUIThread(new Runnable() {
@@ -2056,7 +2190,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             public void run(TLObject response, TLRPC.TL_error error) {
                 if (error == null) {
                     final int oldId = newMsgObj.messageOwner.id;
-                    ArrayList<TLRPC.Message> sendedMessages = new ArrayList<TLRPC.Message>();
+                    ArrayList<TLRPC.Message> sentMessages = new ArrayList<TLRPC.Message>();
 
                     if (response instanceof TLRPC.TL_messages_sentMessage) {
                         TLRPC.TL_messages_sentMessage res = (TLRPC.TL_messages_sentMessage)response;
@@ -2082,9 +2216,9 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         }
                     } else if (response instanceof TLRPC.messages_StatedMessage) {
                         TLRPC.messages_StatedMessage res = (TLRPC.messages_StatedMessage)response;
-                        sendedMessages.add(res.message);
+                        sentMessages.add(res.message);
                         newMsgObj.messageOwner.id = res.message.id;
-                        processSendedMessage(newMsgObj.messageOwner, res.message, null, null);
+                        processSentMessage(newMsgObj.messageOwner, res.message, null, null);
                         if(MessagesStorage.lastSeqValue + 1 == res.seq) {
                             MessagesStorage.lastSeqValue = res.seq;
                             MessagesStorage.lastPtsValue = res.pts;
@@ -2109,8 +2243,8 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         if (!res.messages.isEmpty()) {
                             TLRPC.Message message = res.messages.get(0);
                             newMsgObj.messageOwner.id = message.id;
-                            sendedMessages.add(message);
-                            processSendedMessage(newMsgObj.messageOwner, message, null, null);
+                            sentMessages.add(message);
+                            processSentMessage(newMsgObj.messageOwner, message, null, null);
                         }
                         if (MessagesStorage.lastSeqValue + 1 == res.seq) {
                             MessagesStorage.lastSeqValue = res.seq;
@@ -2132,8 +2266,8 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         }
                     }
                     MessagesStorage.Instance.updateMessageStateAndId(newMsgObj.messageOwner.random_id, oldId, newMsgObj.messageOwner.id, 0, true);
-                    if (!sendedMessages.isEmpty()) {
-                        MessagesStorage.Instance.putMessages(sendedMessages, true, true);
+                    if (!sentMessages.isEmpty()) {
+                        MessagesStorage.Instance.putMessages(sentMessages, true, true);
                     }
                     Utilities.RunOnUIThread(new Runnable() {
                         @Override
@@ -2169,66 +2303,87 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         }), true, RPCRequest.RPCRequestClassGeneric | RPCRequest.RPCRequestClassFailOnServerErrors | RPCRequest.RPCRequestClassCanCompress, ConnectionsManager.DEFAULT_DATACENTER_ID);
     }
 
-    private void performSendDelayedMessage(final DelayedMessage message) {
-        Utilities.stageQueue.postRunnable(new Runnable() {
-            @Override
-            public void run() {
-                if (message.type == 0) {
-                    String location = Utilities.getCacheDir() + "/" + message.location.volume_id + "_" + message.location.local_id + ".jpg";
-                    delayedMessages.put(location, message);
-                    if (message.sendRequest != null) {
-                        FileLoader.Instance.uploadFile(location, null, null);
-                    } else {
-                        FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
-                    }
-                } else if (message.type == 1) {
-                    if (message.sendRequest != null) {
-                        if (message.sendRequest.media.thumb == null) {
-                            String location = Utilities.getCacheDir() + "/" + message.location.volume_id + "_" + message.location.local_id + ".jpg";
-                            delayedMessages.put(location, message);
-                            FileLoader.Instance.uploadFile(location, null, null);
-                        } else {
-                            String location = message.videoLocation.path;
-                            if (location == null) {
-                                location = Utilities.getCacheDir() + "/" + message.videoLocation.id + ".mp4";
-                            }
-                            delayedMessages.put(location, message);
-                            FileLoader.Instance.uploadFile(location, null, null);
-                        }
-                    } else {
-                        String location = message.videoLocation.path;
-                        if (location == null) {
-                            location = Utilities.getCacheDir() + "/" + message.videoLocation.id + ".mp4";
-                        }
-                        delayedMessages.put(location, message);
-                        FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
-                    }
-                } else if (message.type == 2) {
-                    String location = message.documentLocation.path;
-                    delayedMessages.put(location, message);
-                    if (message.sendRequest != null) {
-                        FileLoader.Instance.uploadFile(location, null, null);
-                    } else {
-                        FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
-                    }
-                }
-            }
-        });
+    private void putToDelayedMessages(String location, DelayedMessage message) {
+        ArrayList<DelayedMessage> arrayList = delayedMessages.get(location);
+        if (arrayList == null) {
+            arrayList = new ArrayList<DelayedMessage>();
+            delayedMessages.put(location, arrayList);
+        }
+        arrayList.add(message);
     }
 
-    public void fileDidFailedUpload(final String location) {
+    private void performSendDelayedMessage(final DelayedMessage message) {
+        if (message.type == 0) {
+            String location = Utilities.getCacheDir() + "/" + message.location.volume_id + "_" + message.location.local_id + ".jpg";
+            putToDelayedMessages(location, message);
+            if (message.sendRequest != null) {
+                FileLoader.Instance.uploadFile(location, null, null);
+            } else {
+                FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
+            }
+        } else if (message.type == 1) {
+            if (message.sendRequest != null) {
+                if (message.sendRequest.media.thumb == null) {
+                    String location = Utilities.getCacheDir() + "/" + message.location.volume_id + "_" + message.location.local_id + ".jpg";
+                    putToDelayedMessages(location, message);
+                    FileLoader.Instance.uploadFile(location, null, null);
+                } else {
+                    String location = message.videoLocation.path;
+                    if (location == null) {
+                        location = Utilities.getCacheDir() + "/" + message.videoLocation.id + ".mp4";
+                    }
+                    putToDelayedMessages(location, message);
+                    FileLoader.Instance.uploadFile(location, null, null);
+                }
+            } else {
+                String location = message.videoLocation.path;
+                if (location == null) {
+                    location = Utilities.getCacheDir() + "/" + message.videoLocation.id + ".mp4";
+                }
+                putToDelayedMessages(location, message);
+                FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
+            }
+        } else if (message.type == 2) {
+            String location = message.documentLocation.path;
+            putToDelayedMessages(location, message);
+            if (message.sendRequest != null) {
+                FileLoader.Instance.uploadFile(location, null, null);
+            } else {
+                FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
+            }
+        } else if (message.type == 3) {
+            String location = message.audioLocation.path;
+            putToDelayedMessages(location, message);
+            if (message.sendRequest != null) {
+                FileLoader.Instance.uploadFile(location, null, null);
+            } else {
+                FileLoader.Instance.uploadFile(location, message.sendEncryptedRequest.media.key, message.sendEncryptedRequest.media.iv);
+            }
+        }
+    }
+
+    public void fileDidFailedUpload(final String location, final boolean enc) {
         if (uploadingAvatar != null && uploadingAvatar.equals(location)) {
             uploadingAvatar = null;
         } else {
             Utilities.RunOnUIThread(new Runnable() {
                 @Override
                 public void run() {
-                    DelayedMessage obj = delayedMessages.get(location);
-                    if (obj != null) {
-                        obj.obj.messageOwner.send_state = MESSAGE_SEND_STATE_SEND_ERROR;
-                        sendingMessages.remove(obj.obj.messageOwner.id);
-                        NotificationCenter.Instance.postNotificationName(messageSendError, obj.obj.messageOwner.id);
-                        delayedMessages.remove(location);
+                    ArrayList<DelayedMessage> arr = delayedMessages.get(location);
+                    if (arr != null) {
+                        for (int a = 0; a < arr.size(); a++) {
+                            DelayedMessage obj = arr.get(a);
+                            if (enc && obj.sendEncryptedRequest != null || !enc && obj.sendRequest != null) {
+                                obj.obj.messageOwner.send_state = MESSAGE_SEND_STATE_SEND_ERROR;
+                                sendingMessages.remove(obj.obj.messageOwner.id);
+                                arr.remove(a);
+                                a--;
+                                NotificationCenter.Instance.postNotificationName(messageSendError, obj.obj.messageOwner.id);
+                            }
+                        }
+                        if (arr.isEmpty()) {
+                            delayedMessages.remove(location);
+                        }
                     }
                 }
             });
@@ -2288,34 +2443,40 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             Utilities.RunOnUIThread(new Runnable() {
                 @Override
                 public void run() {
-                    DelayedMessage message = delayedMessages.get(location);
-                    if (message != null) {
-                        if (file != null) {
-                            if (message.type == 0) {
-                                message.sendRequest.media.file = file;
-                                performSendMessageRequest(message.sendRequest, message.obj);
-                            } else if (message.type == 1) {
-                                if (message.sendRequest.media.thumb == null) {
-                                    message.sendRequest.media.thumb = file;
-                                    performSendDelayedMessage(message);
-                                } else {
+                    ArrayList<DelayedMessage> arr = delayedMessages.get(location);
+                    if (arr != null) {
+                        for (int a = 0; a < arr.size(); a++) {
+                            DelayedMessage message = arr.get(a);
+                            if (file != null && message.sendRequest != null) {
+                                if (message.type == 0) {
+                                    message.sendRequest.media.file = file;
+                                    performSendMessageRequest(message.sendRequest, message.obj);
+                                } else if (message.type == 1) {
+                                    if (message.sendRequest.media.thumb == null) {
+                                        message.sendRequest.media.thumb = file;
+                                        performSendDelayedMessage(message);
+                                    } else {
+                                        message.sendRequest.media.file = file;
+                                        performSendMessageRequest(message.sendRequest, message.obj);
+                                    }
+                                } else if (message.type == 2) {
+                                    message.sendRequest.media.file = file;
+                                    performSendMessageRequest(message.sendRequest, message.obj);
+                                } else if (message.type == 3) {
                                     message.sendRequest.media.file = file;
                                     performSendMessageRequest(message.sendRequest, message.obj);
                                 }
-                            } else if (message.type == 2) {
-                                message.sendRequest.media.file = file;
-                                performSendMessageRequest(message.sendRequest, message.obj);
-                            }
-                        } else if (encryptedFile != null) {
-                            if (message.type == 0) {
+                                arr.remove(a);
+                                a--;
+                            } else if (encryptedFile != null && message.sendEncryptedRequest != null) {
                                 performSendEncryptedRequest(message.sendEncryptedRequest, message.obj, message.encryptedChat, encryptedFile);
-                            } else if (message.type == 1) {
-                                performSendEncryptedRequest(message.sendEncryptedRequest, message.obj, message.encryptedChat, encryptedFile);
-                            } else if (message.type == 2) {
-                                performSendEncryptedRequest(message.sendEncryptedRequest, message.obj, message.encryptedChat, encryptedFile);
+                                arr.remove(a);
+                                a--;
                             }
                         }
-                        delayedMessages.remove(location);
+                        if (arr.isEmpty()) {
+                            delayedMessages.remove(location);
+                        }
                     }
                 }
             });
@@ -2687,21 +2848,20 @@ public class MessagesController implements NotificationCenter.NotificationCenter
     }
 
     public void unregistedPush() {
+        if (UserConfig.registeredForPush && UserConfig.pushString.length() == 0) {
+            TLRPC.TL_account_unregisterDevice req = new TLRPC.TL_account_unregisterDevice();
+            req.token = UserConfig.pushString;
+            req.token_type = 2;
+            ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
+                @Override
+                public void run(TLObject response, TLRPC.TL_error error) {
+
+                }
+            },  null, true, RPCRequest.RPCRequestClassGeneric);
+        }
+
         TLRPC.TL_auth_logOut req2 = new TLRPC.TL_auth_logOut();
         ConnectionsManager.Instance.performRpc(req2, new RPCRequest.RPCRequestDelegate() {
-            @Override
-            public void run(TLObject response, TLRPC.TL_error error) {
-
-            }
-        },  null, true, RPCRequest.RPCRequestClassGeneric);
-
-        if (!UserConfig.registeredForPush || UserConfig.pushString.length() == 0) {
-            return;
-        }
-        TLRPC.TL_account_unregisterDevice req = new TLRPC.TL_account_unregisterDevice();
-        req.token = UserConfig.pushString;
-        req.token_type = 2;
-        ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
             @Override
             public void run(TLObject response, TLRPC.TL_error error) {
 
@@ -2962,6 +3122,21 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                         }
                     }
 
+                    Utilities.RunOnUIThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            for (TLRPC.User user : res.users) {
+                                users.put(user.id, user);
+                                if (user.id == UserConfig.clientUserId) {
+                                    UserConfig.currentUser = user;
+                                }
+                            }
+                            for (TLRPC.Chat chat : res.chats) {
+                                chats.put(chat.id, chat);
+                            }
+                        }
+                    });
+
                     MessagesStorage.Instance.storageQueue.postRunnable(new Runnable() {
                         @Override
                         public void run() {
@@ -3044,15 +3219,6 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                                         Utilities.RunOnUIThread(new Runnable() {
                                             @Override
                                             public void run() {
-                                                for (TLRPC.User user : res.users) {
-                                                    users.put(user.id, user);
-                                                    if (user.id == UserConfig.clientUserId) {
-                                                        UserConfig.currentUser = user;
-                                                    }
-                                                }
-                                                for (TLRPC.Chat chat : res.chats) {
-                                                    chats.put(chat.id, chat);
-                                                }
                                                 for (HashMap.Entry<Long, ArrayList<MessageObject>> pair : messages.entrySet()) {
                                                     Long key = pair.getKey();
                                                     ArrayList<MessageObject> value = pair.getValue();
@@ -3347,7 +3513,6 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         final ArrayList<TLRPC.TL_updateEncryptedMessagesRead> tasks = new ArrayList<TLRPC.TL_updateEncryptedMessagesRead>();
         final ArrayList<Integer> contactsIds = new ArrayList<Integer>();
         MessageObject lastMessage = null;
-        boolean usersAdded = false;
 
         boolean checkForUsers = true;
         ConcurrentHashMap<Integer, TLRPC.User> usersDict;
@@ -3369,6 +3534,27 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         } else {
             checkForUsers = false;
             chatsDict = chats;
+        }
+
+        if (usersArr != null || chatsArr != null) {
+            Utilities.RunOnUIThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (usersArr != null) {
+                        for (TLRPC.User user : usersArr) {
+                            users.put(user.id, user);
+                            if (user.id == UserConfig.clientUserId) {
+                                UserConfig.currentUser = user;
+                            }
+                        }
+                    }
+                    if (chatsArr != null) {
+                        for (TLRPC.Chat chat : chatsArr) {
+                            chats.put(chat.id, chat);
+                        }
+                    }
+                }
+            });
         }
 
         int interfaceUpdateMask = 0;
@@ -3661,25 +3847,10 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     dialog.unread_count = 0;
                     dialog.top_message = 0;
                     dialog.last_message_date = update.date;
-                    usersAdded = true;
+
                     Utilities.RunOnUIThread(new Runnable() {
                         @Override
                         public void run() {
-                            if (usersArr != null) {
-                                for (TLRPC.User user : usersArr) {
-                                    users.put(user.id, user);
-                                    if (user.id == UserConfig.clientUserId) {
-                                        UserConfig.currentUser = user;
-                                    }
-                                }
-                            }
-                            if (chatsArr != null) {
-                                for (TLRPC.Chat chat : chatsArr) {
-                                    chats.put(chat.id, chat);
-                                }
-                            }
-
-
                             dialogs_dict.put(dialog.id, dialog);
                             dialogs.add(dialog);
                             dialogsServerOnly.clear();
@@ -3755,27 +3926,11 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             MessagesStorage.Instance.putMessages(messagesArr, true, true);
         }
 
-        final boolean usersAddedConst = usersAdded;
         if (!messages.isEmpty() || !markAsReadMessages.isEmpty() || !deletedMessages.isEmpty() || !printChanges.isEmpty() || !chatInfoToUpdate.isEmpty() || !updatesOnMainThread.isEmpty() || !markAsReadEncrypted.isEmpty() || !contactsIds.isEmpty()) {
             Utilities.RunOnUIThread(new Runnable() {
                 @Override
                 public void run() {
                     int updateMask = interfaceUpdateMaskFinal;
-                    if (!usersAddedConst) {
-                        if (usersArr != null) {
-                            for (TLRPC.User user : usersArr) {
-                                users.put(user.id, user);
-                                if (user.id == UserConfig.clientUserId) {
-                                    UserConfig.currentUser = user;
-                                }
-                            }
-                        }
-                        if (chatsArr != null) {
-                            for (TLRPC.Chat chat : chatsArr) {
-                                chats.put(chat.id, chat);
-                            }
-                        }
-                    }
 
                     boolean avatarsUpdate = false;
                     if (!updatesOnMainThread.isEmpty()) {
@@ -3786,22 +3941,12 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                             toDbUser.id = update.user_id;
                             TLRPC.User currentUser = users.get(update.user_id);
                             if (update instanceof TLRPC.TL_updateUserStatus) {
-                                if (!(update.status instanceof TLRPC.TL_userStatusEmpty)) {
-                                    if (currentUser != null) {
-                                        currentUser.id = update.user_id;
-                                        currentUser.status = update.status;
-                                        if (update.status instanceof TLRPC.TL_userStatusOnline) {
-                                            currentUser.status.was_online = update.status.expires;
-                                        } else if (update.status instanceof TLRPC.TL_userStatusOffline) {
-                                            currentUser.status.expires = update.status.was_online;
-                                        } else {
-                                            currentUser.status.was_online = 0;
-                                            currentUser.status.expires = 0;
-                                        }
-                                    }
-                                    toDbUser.status = update.status;
-                                    dbUsersStatus.add(toDbUser);
+                                if (currentUser != null) {
+                                    currentUser.id = update.user_id;
+                                    currentUser.status = update.status;
                                 }
+                                toDbUser.status = update.status;
+                                dbUsersStatus.add(toDbUser);
                             } else if (update instanceof TLRPC.TL_updateUserName) {
                                 if (currentUser != null) {
                                     currentUser.first_name = update.first_name;
@@ -3886,6 +4031,9 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         }
 
         if (!markAsReadMessages.isEmpty() || !markAsReadEncrypted.isEmpty()) {
+            if (!markAsReadMessages.isEmpty()) {
+                MessagesStorage.Instance.updateDialogsWithReadedMessages(markAsReadMessages, true);
+            }
             MessagesStorage.Instance.markMessagesAsRead(markAsReadMessages, markAsReadEncrypted, true);
         }
         if (!deletedMessages.isEmpty()) {
@@ -3893,9 +4041,6 @@ public class MessagesController implements NotificationCenter.NotificationCenter
         }
         if (!deletedMessages.isEmpty()) {
             MessagesStorage.Instance.updateDialogsWithDeletedMessages(deletedMessages, true);
-        }
-        if (!markAsReadMessages.isEmpty()) {
-            MessagesStorage.Instance.updateDialogsWithReadedMessages(markAsReadMessages, true);
         }
         if (!tasks.isEmpty()) {
             for (TLRPC.TL_updateEncryptedMessagesRead update : tasks) {
@@ -4305,17 +4450,19 @@ public class MessagesController implements NotificationCenter.NotificationCenter
 
     private void updateInterfaceWithMessages(long uid, ArrayList<MessageObject> messages) {
         MessageObject lastMessage = null;
-        int lastDate = 0;
         TLRPC.TL_dialog dialog = dialogs_dict.get(uid);
+
+        boolean isEncryptedChat = ((int)uid) == 0;
 
         NotificationCenter.Instance.postNotificationName(didReceivedNewMessages, uid, messages);
 
         for (MessageObject message : messages) {
-            if (lastMessage == null || message.messageOwner.date > lastDate) {
+            if (lastMessage == null || (!isEncryptedChat && message.messageOwner.id > lastMessage.messageOwner.id || isEncryptedChat && message.messageOwner.id < lastMessage.messageOwner.id) || message.messageOwner.date > lastMessage.messageOwner.date) {
                 lastMessage = message;
-                lastDate = message.messageOwner.date;
             }
         }
+
+        boolean changed = false;
 
         if (dialog == null) {
             dialog = new TLRPC.TL_dialog();
@@ -4326,29 +4473,37 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             dialogs_dict.put(uid, dialog);
             dialogs.add(dialog);
             dialogMessage.put(lastMessage.messageOwner.id, lastMessage);
+            changed = true;
         } else {
-            dialogMessage.remove(dialog.top_message);
-            dialog.top_message = lastMessage.messageOwner.id;
-            dialog.last_message_date = lastMessage.messageOwner.date;
-            dialogMessage.put(lastMessage.messageOwner.id, lastMessage);
+            if (dialog.top_message > 0 && lastMessage.messageOwner.id > 0 && lastMessage.messageOwner.id > dialog.top_message ||
+                    dialog.top_message < 0 && lastMessage.messageOwner.id < 0 && lastMessage.messageOwner.id < dialog.top_message ||
+                    dialog.last_message_date < lastMessage.messageOwner.date) {
+                dialogMessage.remove(dialog.top_message);
+                dialog.top_message = lastMessage.messageOwner.id;
+                dialog.last_message_date = lastMessage.messageOwner.date;
+                dialogMessage.put(lastMessage.messageOwner.id, lastMessage);
+                changed = true;
+            }
         }
 
-        dialogsServerOnly.clear();
-        Collections.sort(dialogs, new Comparator<TLRPC.TL_dialog>() {
-            @Override
-            public int compare(TLRPC.TL_dialog tl_dialog, TLRPC.TL_dialog tl_dialog2) {
-                if (tl_dialog.last_message_date == tl_dialog2.last_message_date) {
-                    return 0;
-                } else if (tl_dialog.last_message_date < tl_dialog2.last_message_date) {
-                    return 1;
-                } else {
-                    return -1;
+        if (changed) {
+            dialogsServerOnly.clear();
+            Collections.sort(dialogs, new Comparator<TLRPC.TL_dialog>() {
+                @Override
+                public int compare(TLRPC.TL_dialog tl_dialog, TLRPC.TL_dialog tl_dialog2) {
+                    if (tl_dialog.last_message_date == tl_dialog2.last_message_date) {
+                        return 0;
+                    } else if (tl_dialog.last_message_date < tl_dialog2.last_message_date) {
+                        return 1;
+                    } else {
+                        return -1;
+                    }
                 }
-            }
-        });
-        for (TLRPC.TL_dialog d : dialogs) {
-            if ((int)d.id != 0) {
-                dialogsServerOnly.add(d);
+            });
+            for (TLRPC.TL_dialog d : dialogs) {
+                if ((int)d.id != 0) {
+                    dialogsServerOnly.add(d);
+                }
             }
         }
     }
@@ -4381,7 +4536,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             MessageKeyData keyData = Utilities.generateMessageKeyData(chat.auth_key, messageKey, false);
 
             byte[] messageData = is.readData(message.bytes.length - 24);
-            messageData = Utilities.aesIgeEncryption(messageData, keyData.aesKey, keyData.aesIv, false, false);
+            messageData = Utilities.aesIgeEncryption(messageData, keyData.aesKey, keyData.aesIv, false, false, 0);
 
             is = new SerializedData(messageData);
             int len = is.readInt32();
@@ -4509,6 +4664,21 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                             newMessage.media.document.thumb.type = "s";
                         }
                         newMessage.media.document.dc_id = message.file.dc_id;
+                    } else if (decryptedMessage.media instanceof TLRPC.TL_decryptedMessageMediaAudio) {
+                        if (decryptedMessage.media.key.length != 32 || decryptedMessage.media.iv.length != 32) {
+                            return null;
+                        }
+                        newMessage.media = new TLRPC.TL_messageMediaAudio();
+                        newMessage.media.audio = new TLRPC.TL_audioEncrypted();
+                        newMessage.media.audio.id = message.file.id;
+                        newMessage.media.audio.access_hash = message.file.access_hash;
+                        newMessage.media.audio.user_id = decryptedMessage.media.user_id;
+                        newMessage.media.audio.date = message.date;
+                        newMessage.media.audio.size = message.file.size;
+                        newMessage.media.audio.key = decryptedMessage.media.key;
+                        newMessage.media.audio.iv = decryptedMessage.media.iv;
+                        newMessage.media.audio.dc_id = message.file.dc_id;
+                        newMessage.media.audio.duration = decryptedMessage.media.duration;
                     } else {
                         return null;
                     }
@@ -4764,7 +4934,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     TLRPC.TL_messages_requestEncryption req2 = new TLRPC.TL_messages_requestEncryption();
                     req2.g_a = g_a;
                     req2.user_id = getInputUser(user);
-                    req2.random_id = (int)(random.nextDouble() * Integer.MAX_VALUE);
+                    req2.random_id = random.nextInt();
                     ConnectionsManager.Instance.performRpc(req2, new RPCRequest.RPCRequestDelegate() {
                         @Override
                         public void run(final TLObject response, TLRPC.TL_error error) {

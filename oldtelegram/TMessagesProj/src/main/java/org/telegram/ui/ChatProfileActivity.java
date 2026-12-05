@@ -36,7 +36,7 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
-import org.telegram.TL.TLRPC;
+import org.telegram.messenger.TLRPC;
 import org.telegram.messenger.ConnectionsManager;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
@@ -194,7 +194,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
                         Bundle bundle = new Bundle();
                         bundle.putLong("dialog_id", -chat_id);
                         fragment.setArguments(bundle);
-                        ((ApplicationActivity)parentActivity).presentFragment(fragment, "media_chat_" + chat_id, false);
+                        ((LaunchActivity)parentActivity).presentFragment(fragment, "media_chat_" + chat_id, false);
                     } else {
                         int size = 0;
                         if (info != null) {
@@ -209,7 +209,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
                             Bundle args = new Bundle();
                             args.putInt("user_id", user_id);
                             fragment.setArguments(args);
-                            ((ApplicationActivity)parentActivity).presentFragment(fragment, "user_" + user_id, false);
+                            ((LaunchActivity)parentActivity).presentFragment(fragment, "user_" + user_id, false);
                         } else {
                             if (size + 7 == i) {
                                 if (info.participants.size() < 200) {
@@ -279,7 +279,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
     public void didReceivedNotification(int id, Object... args) {
         if (id == MessagesController.updateInterfaces) {
             int mask = (Integer)args[0];
-            if ((mask & MessagesController.UPDATE_MASK_CHAT_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_MEMBERS) != 0) {
+            if ((mask & MessagesController.UPDATE_MASK_CHAT_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_MEMBERS) != 0 || (mask & MessagesController.UPDATE_MASK_STATUS) != 0) {
                 updateOnlineCount();
             }
             if ((mask & MessagesController.UPDATE_MASK_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_NAME) != 0 || (mask & MessagesController.UPDATE_MASK_STATUS) != 0) {
@@ -332,7 +332,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
             title.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
             title.setCompoundDrawablePadding(0);
         }
-        ((ApplicationActivity)parentActivity).fixBackButton();
+        ((LaunchActivity)parentActivity).fixBackButton();
     }
 
     @Override
@@ -344,8 +344,8 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
         if (listViewAdapter != null) {
             listViewAdapter.notifyDataSetChanged();
         }
-        ((ApplicationActivity)parentActivity).showActionBar();
-        ((ApplicationActivity)parentActivity).updateActionBar();
+        ((LaunchActivity)parentActivity).showActionBar();
+        ((LaunchActivity)parentActivity).updateActionBar();
     }
 
     @Override
@@ -382,7 +382,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
         int i = 0;
         for (TLRPC.TL_chatParticipant participant : info.participants) {
             TLRPC.User user = MessagesController.Instance.users.get(participant.user_id);
-            if (user != null && user.status != null && (user.status.expires > currentTime || user.status.was_online > currentTime || user.id == UserConfig.clientUserId) && (user.status.expires > 10000 || user.status.was_online > 10000)) {
+            if (user != null && user.status != null && (user.status.expires > currentTime || user.id == UserConfig.clientUserId) && user.status.expires > 10000) {
                 onlineCount++;
             }
             sortedUsers.add(i);
@@ -401,9 +401,6 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
                         status1 = ConnectionsManager.Instance.getCurrentTime() + 50000;
                     } else {
                         status1 = user1.status.expires;
-                        if (status1 == 0) {
-                            status1 = user1.status.was_online;
-                        }
                     }
                 }
                 if (user2 != null && user2.status != null) {
@@ -411,9 +408,6 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
                         status2 = ConnectionsManager.Instance.getCurrentTime() + 50000;
                     } else {
                         status2 = user2.status.expires;
-                        if (status2 == 0) {
-                            status2 = user2.status.was_online;
-                        }
                     }
                 }
                 return status1.compareTo(status2);
@@ -463,7 +457,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
             NotificationCenter.Instance.addToMemCache(7, users);
         }
         fragment.setArguments(bundle);
-        ((ApplicationActivity)parentActivity).presentFragment(fragment, "contacts_block", false);
+        ((LaunchActivity)parentActivity).presentFragment(fragment, "contacts_block", false);
     }
 
     private void kickUser(TLRPC.TL_chatParticipant user) {
@@ -555,7 +549,7 @@ public class ChatProfileActivity extends BaseFragment implements NotificationCen
                             Bundle bundle = new Bundle();
                             bundle.putInt("chat_id", chat_id);
                             fragment.setArguments(bundle);
-                            ((ApplicationActivity)parentActivity).presentFragment(fragment, "chat_name_" + chat_id, false);
+                            ((LaunchActivity)parentActivity).presentFragment(fragment, "chat_name_" + chat_id, false);
                         }
                     });
 

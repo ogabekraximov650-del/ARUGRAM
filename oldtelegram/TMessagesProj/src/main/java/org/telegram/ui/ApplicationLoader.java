@@ -43,7 +43,6 @@ public class ApplicationLoader extends Application {
     private GoogleCloudMessaging gcm;
     private AtomicInteger msgId = new AtomicInteger();
     private String regid;
-    private String SENDER_ID = "760348033672";
     public static final String EXTRA_MESSAGE = "message";
     public static final String PROPERTY_REG_ID = "registration_id";
     private static final String PROPERTY_APP_VERSION = "appVersion";
@@ -60,6 +59,7 @@ public class ApplicationLoader extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+
         currentLocale = Locale.getDefault();
         Instance = this;
 
@@ -168,6 +168,7 @@ public class ApplicationLoader extends Application {
             }
             currentLocale = newLocale;
         }
+        Utilities.checkDisplaySize();
     }
 
     public static void resetLastPauseTime() {
@@ -229,7 +230,7 @@ public class ApplicationLoader extends Application {
                 while (count < 1000) {
                     try {
                         count++;
-                        regid = gcm.register(SENDER_ID);
+                        regid = gcm.register(ConnectionsManager.GCM_SENDER_ID);
                         sendRegistrationIdToBackend(true);
                         storeRegistrationId(applicationContext, regid);
                         return true;

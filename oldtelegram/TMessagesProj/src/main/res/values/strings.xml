@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<!-- -->
+<!--Translated by Telegram Team, corrected by Florian Keller-->
 
 <resources>
     <string name="AppName">Telegram</string>
@@ -105,6 +105,7 @@
     <string name="YouWereKicked">Siz bu guruhdan chiqarildingiz</string>
     <string name="YouLeft">Siz bu guruhni tark etdingiz</string>
     <string name="DeleteThisGroup">Bu guruhni o\'chirish</string>
+    <string name="SlideToCancel">BEKOR QILISH UCHUN SURING</string>
 
     <!--notification-->
     <string name="EncryptedChatRequested">Maxfiy suhbat so\'raldi</string>

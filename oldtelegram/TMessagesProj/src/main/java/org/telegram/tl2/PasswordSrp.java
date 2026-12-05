@@ -5,7 +5,7 @@
  */
 package org.telegram.tl2;
 
-import org.telegram.TL.TLObject;
+import org.telegram.messenger.TLObject;
 
 import java.math.BigInteger;
 import java.security.MessageDigest;
@@ -32,7 +32,7 @@ public class PasswordSrp {
 
         @Override
         public Class<? extends TLObject> responseClass() {
-            return org.telegram.TL.TLRPC.TL_auth_authorization.class;
+            return org.telegram.messenger.TLRPC.TL_auth_authorization.class;
         }
     }
 

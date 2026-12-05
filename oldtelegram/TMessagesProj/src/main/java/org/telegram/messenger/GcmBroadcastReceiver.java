@@ -12,11 +12,7 @@ import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.os.PowerManager;
-
-import com.google.android.gms.gcm.GoogleCloudMessaging;
 
 public class GcmBroadcastReceiver extends BroadcastReceiver {
 
@@ -25,24 +21,21 @@ public class GcmBroadcastReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(final Context context, final Intent intent) {
         FileLog.d("tmessages", "GCM received intent: " + intent);
-        setResultCode(Activity.RESULT_OK);
 
         if (intent.getAction().equals("com.google.android.c2dm.intent.RECEIVE")) {
             PowerManager pm = (PowerManager)context.getSystemService(Context.POWER_SERVICE);
             final PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lock");
             wl.acquire();
 
-            SharedPreferences preferences = context.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
-            boolean globalEnabled = preferences.getBoolean("EnableAll", true);
-            if (!globalEnabled) {
-                FileLog.d("tmessages", "GCM disabled");
-                return;
-            }
+//            SharedPreferences preferences = context.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+//            boolean globalEnabled = preferences.getBoolean("EnableAll", true);
+//            if (!globalEnabled) {
+//                FileLog.d("tmessages", "GCM disabled");
+//                return;
+//            }
 
             Thread thread = new Thread(new Runnable() {
                 public void run() {
-                    GoogleCloudMessaging gcm = GoogleCloudMessaging.getInstance(context);
-                    String messageType = gcm.getMessageType(intent);
                     ConnectionsManager.Instance.resumeNetworkMaybe();
                     wl.release();
                 }
@@ -59,5 +52,7 @@ public class GcmBroadcastReceiver extends BroadcastReceiver {
                 FileLog.e("tmessages", "registration id = " + registration);
             }
         }
+
+        setResultCode(Activity.RESULT_OK);
     }
 }

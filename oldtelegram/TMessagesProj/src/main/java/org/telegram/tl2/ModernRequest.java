@@ -5,8 +5,8 @@
  */
 package org.telegram.tl2;
 
-import org.telegram.TL.TLObject;
-import org.telegram.messenger.SerializedData;
+import org.telegram.messenger.TLObject;
+import org.telegram.messenger.AbsSerializedData;
 
 public class ModernRequest extends TLObject {
     public TObj obj;
@@ -16,7 +16,7 @@ public class ModernRequest extends TLObject {
     }
 
     @Override
-    public void serializeToStream(SerializedData stream) {
+    public void serializeToStream(AbsSerializedData stream) {
         Codec.write(stream, obj);
     }
 

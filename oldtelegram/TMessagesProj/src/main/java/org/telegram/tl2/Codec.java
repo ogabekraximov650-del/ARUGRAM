@@ -6,6 +6,7 @@
 package org.telegram.tl2;
 
 import org.telegram.messenger.SerializedData;
+import org.telegram.messenger.AbsSerializedData;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -19,7 +20,7 @@ public class Codec {
     static final int BOOL_TRUE = 0x997275b5;
     static final int BOOL_FALSE = 0xbc799737;
 
-    public static TObj readObject(SerializedData s, int id) throws Exception {
+    public static TObj readObject(AbsSerializedData s, int id) throws Exception {
         Schema.Entry e = Schema.byId(id);
         if (e == null) {
             throw new Exception(String.format("noma'lum konstruktor %x", id));
@@ -53,7 +54,7 @@ public class Codec {
         return o;
     }
 
-    public static Object readValue(SerializedData s, String t) throws Exception {
+    public static Object readValue(AbsSerializedData s, String t) throws Exception {
         if (t.equals("int")) {
             return s.readInt32();
         } else if (t.equals("long")) {
@@ -118,7 +119,7 @@ public class Codec {
         return out.toByteArray();
     }
 
-    public static void write(SerializedData s, TObj o) {
+    public static void write(AbsSerializedData s, TObj o) {
         Schema.Entry e = Schema.byName(o.name);
         if (e == null) {
             throw new RuntimeException("sxemada yo'q: " + o.name);
@@ -160,7 +161,7 @@ public class Codec {
         }
     }
 
-    public static void writeValue(SerializedData s, String t, Object v) {
+    public static void writeValue(AbsSerializedData s, String t, Object v) {
         if (t.equals("int")) {
             s.writeInt32(v == null ? 0 : ((Number) v).intValue());
         } else if (t.equals("long")) {

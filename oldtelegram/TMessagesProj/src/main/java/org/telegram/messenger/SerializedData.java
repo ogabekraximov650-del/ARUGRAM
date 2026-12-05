@@ -14,18 +14,28 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
 
-public class SerializedData {
+public class SerializedData extends AbsSerializedData {
     protected boolean isOut = true;
     private ByteArrayOutputStream outbuf;
     private DataOutputStream out;
     private ByteArrayInputStream inbuf;
     private DataInputStream in;
+    private boolean justCalc = false;
+    private int len;
 
     public SerializedData() {
         outbuf = new ByteArrayOutputStream();
         out = new DataOutputStream(outbuf);
+    }
+
+    public SerializedData(boolean calculate) {
+        if (!calculate) {
+            outbuf = new ByteArrayOutputStream();
+            out = new DataOutputStream(outbuf);
+        }
+        justCalc = calculate;
+        len = 0;
     }
 
     public SerializedData(int size) {
@@ -33,13 +43,13 @@ public class SerializedData {
         out = new DataOutputStream(outbuf);
     }
 
-    public SerializedData(byte[] data){
+    public SerializedData(byte[] data) {
         isOut = false;
         inbuf = new ByteArrayInputStream(data);
         in = new DataInputStream(inbuf);
     }
 
-    public SerializedData(File file) throws IOException {
+    public SerializedData(File file) throws Exception {
         FileInputStream is = new FileInputStream(file);
         byte[] data = new byte[(int)file.length()];
         new DataInputStream(is).readFully(data);
@@ -50,30 +60,38 @@ public class SerializedData {
         in = new DataInputStream(inbuf);
     }
 
-    public void writeInt32(int x){
-        writeInt32(x, out);
+    public void writeInt32(int x) {
+        if (!justCalc) {
+            writeInt32(x, out);
+        } else {
+            len += 4;
+        }
     }
 
-    protected void writeInt32(int x, DataOutputStream out){
+    private void writeInt32(int x, DataOutputStream out) {
         try {
-            for(int i = 0; i < 4; i++){
+            for(int i = 0; i < 4; i++) {
                 out.write(x >> (i * 8));
             }
-        } catch(IOException gfdsgd) {
+        } catch(Exception e) {
             FileLog.e("tmessages", "write int32 error");
         }
     }
 
     public void writeInt64(long i) {
-        writeInt64(i, out);
+        if (!justCalc) {
+            writeInt64(i, out);
+        } else {
+            len += 8;
+        }
     }
 
-    protected void writeInt64(long x, DataOutputStream out){
+    private void writeInt64(long x, DataOutputStream out) {
         try {
-            for(int i = 0; i < 8; i++){
+            for(int i = 0; i < 8; i++) {
                 out.write((int)(x >> (i * 8)));
             }
-        } catch(IOException gfdsgd) {
+        } catch(Exception e) {
             FileLog.e("tmessages", "write int64 error");
         }
     }
@@ -90,10 +108,14 @@ public class SerializedData {
     }
 
     public void writeBool(boolean value) {
-        if (value) {
-            writeInt32(0x997275b5);
+        if (!justCalc) {
+            if (value) {
+                writeInt32(0x997275b5);
+            } else {
+                writeInt32(0xbc799737);
+            }
         } else {
-            writeInt32(0xbc799737);
+            len += 4;
         }
     }
 
@@ -104,14 +126,14 @@ public class SerializedData {
     public int readInt32(boolean[] error) {
         try {
             int i = 0;
-            for(int j = 0; j < 4; j++){
+            for(int j = 0; j < 4; j++) {
                 i |= (in.read() << (j * 8));
             }
             if (error != null) {
                 error[0] = false;
             }
             return i;
-        } catch(IOException x) {
+        } catch(Exception x) {
             if (error != null) {
                 error[0] = true;
             }
@@ -127,14 +149,14 @@ public class SerializedData {
     public long readInt64(boolean[] error) {
         try {
             long i = 0;
-            for(int j = 0; j < 8; j++){
+            for(int j = 0; j < 8; j++) {
                 i |= ((long)in.read() << (j * 8));
             }
             if (error != null) {
                 error[0] = false;
             }
             return i;
-        } catch(IOException x) {
+        } catch (Exception x) {
             if (error != null) {
                 error[0] = true;
             }
@@ -143,25 +165,37 @@ public class SerializedData {
         return 0;
     }
 
-    public void writeRaw(byte[] b){
+    public void writeRaw(byte[] b) {
         try {
-            out.write(b);
-        } catch(Exception x) {
+            if (!justCalc) {
+                out.write(b);
+            } else {
+                len += b.length;
+            }
+        } catch (Exception x) {
             FileLog.e("tmessages", "write raw error");
         }
     }
 
     public void writeRaw(byte[] b, int offset, int count) {
         try {
-            out.write(b, offset, count);
-        } catch(Exception x) {
+            if (!justCalc) {
+                out.write(b, offset, count);
+            } else {
+                len += count;
+            }
+        } catch (Exception x) {
             FileLog.e("tmessages", "write raw error");
         }
     }
 
     public void writeByte(int i) {
         try {
-            out.writeByte((byte)i);
+            if (!justCalc) {
+                out.writeByte((byte)i);
+            } else {
+                len += 1;
+            }
         } catch (Exception e) {
             FileLog.e("tmessages", "write byte error");
         }
@@ -169,16 +203,20 @@ public class SerializedData {
 
     public void writeByte(byte b) {
         try {
-            out.writeByte(b);
+            if (!justCalc) {
+                out.writeByte(b);
+            } else {
+                len += 1;
+            }
         } catch (Exception e) {
             FileLog.e("tmessages", "write byte error");
         }
     }
 
-    public void readRaw(byte[] b){
+    public void readRaw(byte[] b) {
         try {
             in.read(b);
-        } catch(Exception x) {
+        } catch (Exception x) {
             FileLog.e("tmessages", "read raw error");
         }
     }
@@ -189,11 +227,11 @@ public class SerializedData {
         return arr;
     }
 
-    public String readString(){
+    public String readString() {
         try {
             int sl = 1;
             int l = in.read();
-            if(l >= 254){
+            if(l >= 254) {
                 l = in.read() | (in.read() << 8) | (in.read() << 16);
                 sl = 4;
             }
@@ -205,7 +243,7 @@ public class SerializedData {
                 i++;
             }
             return new String(b, "UTF-8");
-        } catch(Exception x) {
+        } catch (Exception x) {
             FileLog.e("tmessages", "read string error");
         }
         return null;
@@ -215,46 +253,66 @@ public class SerializedData {
         try {
             int sl = 1;
             int l = in.read();
-            if (l >= 254){
+            if (l >= 254) {
                 l = in.read() | (in.read() << 8) | (in.read() << 16);
                 sl = 4;
             }
             byte[] b = new byte[l];
             in.read(b);
             int i = sl;
-            while((l + i) % 4 != 0){
+            while((l + i) % 4 != 0) {
                 in.read();
                 i++;
             }
             return b;
-        } catch(Exception x) {
+        } catch (Exception x) {
             FileLog.e("tmessages", "read byte array error");
         }
         return null;
     }
 
-    public void writeByteArray(byte[] b){
+    public ByteBufferDesc readByteBuffer() {
+        throw new RuntimeException("SerializedData don't support readByteBuffer");
+    }
+
+    public void writeByteArray(byte[] b) {
         try {
-            if (b.length <= 253){
-                out.write(b.length);
+            if (b.length <= 253) {
+                if (!justCalc) {
+                    out.write(b.length);
+                } else {
+                    len += 1;
+                }
             } else {
-                out.write(254);
-                out.write(b.length);
-                out.write(b.length >> 8);
-                out.write(b.length >> 16);
+                if (!justCalc) {
+                    out.write(254);
+                    out.write(b.length);
+                    out.write(b.length >> 8);
+                    out.write(b.length >> 16);
+                } else {
+                    len += 4;
+                }
             }
-            out.write(b);
+            if (!justCalc) {
+                out.write(b);
+            } else {
+                len += b.length;
+            }
             int i = b.length <= 253 ? 1 : 4;
-            while((b.length + i) % 4 != 0){
-                out.write(0);
+            while((b.length + i) % 4 != 0) {
+                if (!justCalc) {
+                    out.write(0);
+                } else {
+                    len += 1;
+                }
                 i++;
             }
-        } catch(Exception x) {
+        } catch (Exception x) {
             FileLog.e("tmessages", "write byte array error");
         }
     }
 
-    public void writeString(String s){
+    public void writeString(String s) {
         try {
             writeByteArray(s.getBytes("UTF-8"));
         } catch(Exception x) {
@@ -264,21 +322,37 @@ public class SerializedData {
 
     public void writeByteArray(byte[] b, int offset, int count) {
         try {
-            if(count <= 253){
-                out.write(count);
+            if(count <= 253) {
+                if (!justCalc) {
+                    out.write(count);
+                } else {
+                    len += 1;
+                }
             } else {
-                out.write(254);
-                out.write(count);
-                out.write(count >> 8);
-                out.write(count >> 16);
+                if (!justCalc) {
+                    out.write(254);
+                    out.write(count);
+                    out.write(count >> 8);
+                    out.write(count >> 16);
+                } else {
+                    len += 4;
+                }
             }
-            out.write(b, offset, count);
+            if (!justCalc) {
+                out.write(b, offset, count);
+            } else {
+                len += count;
+            }
             int i = count <= 253 ? 1 : 4;
-            while ((count + i) % 4 != 0){
-                out.write(0);
+            while ((count + i) % 4 != 0) {
+                if (!justCalc) {
+                    out.write(0);
+                } else {
+                    len += 1;
+                }
                 i++;
             }
-        } catch(Exception x) {
+        } catch (Exception x) {
             FileLog.e("tmessages", "write byte array error");
         }
     }
@@ -292,7 +366,7 @@ public class SerializedData {
         return 0;
     }
 
-    public void writeDouble(double d){
+    public void writeDouble(double d) {
         try {
             writeInt64(Double.doubleToRawLongBits(d));
         } catch(Exception x) {
@@ -301,7 +375,10 @@ public class SerializedData {
     }
 
     public int length() {
-        return isOut ? outbuf.size() : inbuf.available();
+        if (!justCalc) {
+            return isOut ? outbuf.size() : inbuf.available();
+        }
+        return len;
     }
 
     protected void set(byte[] newData) {

@@ -14,9 +14,10 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
+import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 
-import org.telegram.TL.TLRPC;
 import org.telegram.objects.MessageObject;
 import org.telegram.ui.ApplicationLoader;
 import org.telegram.ui.Views.BackupImageView;
@@ -24,6 +25,7 @@ import org.telegram.ui.Views.ImageReceiver;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -45,6 +47,7 @@ public class FileLoader {
     private final int maxConcurentLoadingOpertaionsCount = 2;
     private Queue<FileUploadOperation> uploadOperationQueue;
     private ConcurrentHashMap<String, FileUploadOperation> uploadOperationPaths;
+    private ConcurrentHashMap<String, FileUploadOperation> uploadOperationPathsEnc;
     private int currentUploadOperationsCount = 0;
     private Queue<FileLoadOperation> loadOperationQueue;
     private ConcurrentHashMap<String, FileLoadOperation> loadOperationPaths;
@@ -294,18 +297,27 @@ public class FileLoader {
         runningOperation = new LinkedList<FileLoadOperation>();
         uploadOperationQueue = new LinkedList<FileUploadOperation>();
         uploadOperationPaths = new ConcurrentHashMap<String, FileUploadOperation>();
+        uploadOperationPathsEnc = new ConcurrentHashMap<String, FileUploadOperation>();
         loadOperationPaths = new ConcurrentHashMap<String, FileLoadOperation>();
         loadOperationQueue = new LinkedList<FileLoadOperation>();
     }
 
-    public void cancelUploadFile(final String location) {
+    public void cancelUploadFile(final String location, final boolean enc) {
         Utilities.fileUploadQueue.postRunnable(new Runnable() {
             @Override
             public void run() {
-                FileUploadOperation operation = uploadOperationPaths.get(location);
-                if (operation != null) {
-                    uploadOperationQueue.remove(operation);
-                    operation.cancel();
+                if (!enc) {
+                    FileUploadOperation operation = uploadOperationPaths.get(location);
+                    if (operation != null) {
+                        uploadOperationQueue.remove(operation);
+                        operation.cancel();
+                    }
+                } else {
+                    FileUploadOperation operation = uploadOperationPathsEnc.get(location);
+                    if (operation != null) {
+                        uploadOperationQueue.remove(operation);
+                        operation.cancel();
+                    }
                 }
             }
         });
@@ -319,17 +331,39 @@ public class FileLoader {
         Utilities.fileUploadQueue.postRunnable(new Runnable() {
             @Override
             public void run() {
+                if (key != null) {
+                    if (uploadOperationPathsEnc.containsKey(location)) {
+                        return;
+                    }
+                } else {
+                    if (uploadOperationPaths.containsKey(location)) {
+                        return;
+                    }
+                }
                 FileUploadOperation operation = new FileUploadOperation(location, key, iv);
-                uploadOperationPaths.put(location, operation);
+                if (key != null) {
+                    uploadOperationPathsEnc.put(location, operation);
+                } else {
+                    uploadOperationPaths.put(location, operation);
+                }
                 operation.delegate = new FileUploadOperation.FileUploadOperationDelegate() {
                     @Override
                     public void didFinishUploadingFile(FileUploadOperation operation, final TLRPC.InputFile inputFile, final TLRPC.InputEncryptedFile inputEncryptedFile) {
-                        NotificationCenter.Instance.postNotificationName(FileDidUpload, location, inputFile, inputEncryptedFile);
-                        fileProgresses.remove(location);
                         Utilities.fileUploadQueue.postRunnable(new Runnable() {
                             @Override
                             public void run() {
-                                uploadOperationPaths.remove(location);
+                                Utilities.stageQueue.postRunnable(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        NotificationCenter.Instance.postNotificationName(FileDidUpload, location, inputFile, inputEncryptedFile);
+                                        fileProgresses.remove(location);
+                                    }
+                                });
+                                if (key != null) {
+                                    uploadOperationPathsEnc.remove(location);
+                                } else {
+                                    uploadOperationPaths.remove(location);
+                                }
                                 currentUploadOperationsCount--;
                                 if (currentUploadOperationsCount < 2) {
                                     FileUploadOperation operation = uploadOperationQueue.poll();
@@ -343,15 +377,24 @@ public class FileLoader {
                     }
 
                     @Override
-                    public void didFailedUploadingFile(FileUploadOperation operation) {
-                        fileProgresses.remove(location);
-                        if (operation.state != 2) {
-                            NotificationCenter.Instance.postNotificationName(FileDidFailUpload, location);
-                        }
+                    public void didFailedUploadingFile(final FileUploadOperation operation) {
                         Utilities.fileUploadQueue.postRunnable(new Runnable() {
                             @Override
                             public void run() {
-                                uploadOperationPaths.remove(location);
+                                Utilities.stageQueue.postRunnable(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        fileProgresses.remove(location);
+                                        if (operation.state != 2) {
+                                            NotificationCenter.Instance.postNotificationName(FileDidFailUpload, location, key != null);
+                                        }
+                                    }
+                                });
+                                if (key != null) {
+                                    uploadOperationPathsEnc.remove(location);
+                                } else {
+                                    uploadOperationPaths.remove(location);
+                                }
                                 currentUploadOperationsCount--;
                                 if (currentUploadOperationsCount < 2) {
                                     FileUploadOperation operation = uploadOperationQueue.poll();
@@ -375,7 +418,7 @@ public class FileLoader {
                             Utilities.RunOnUIThread(new Runnable() {
                                 @Override
                                 public void run() {
-                                    NotificationCenter.Instance.postNotificationName(FileUploadProgressChanged, location, progress);
+                                    NotificationCenter.Instance.postNotificationName(FileUploadProgressChanged, location, progress, key != null);
                                 }
                             });
                         }
@@ -391,8 +434,8 @@ public class FileLoader {
         });
     }
 
-    public void cancelLoadFile(final TLRPC.Video video, final TLRPC.PhotoSize photo, final TLRPC.Document document) {
-        if (video == null && photo == null && document == null) {
+    public void cancelLoadFile(final TLRPC.Video video, final TLRPC.PhotoSize photo, final TLRPC.Document document, final TLRPC.Audio audio) {
+        if (video == null && photo == null && document == null && audio == null) {
             return;
         }
         Utilities.fileUploadQueue.postRunnable(new Runnable() {
@@ -405,6 +448,8 @@ public class FileLoader {
                     fileName = MessageObject.getAttachFileName(photo);
                 } else if (document != null) {
                     fileName = MessageObject.getAttachFileName(document);
+                } else if (audio != null) {
+                    fileName = MessageObject.getAttachFileName(audio);
                 }
                 if (fileName == null) {
                     return;
@@ -422,7 +467,7 @@ public class FileLoader {
         return loadOperationPaths.containsKey(fileName);
     }
 
-    public void loadFile(final TLRPC.Video video, final TLRPC.PhotoSize photo, final TLRPC.Document document) {
+    public void loadFile(final TLRPC.Video video, final TLRPC.PhotoSize photo, final TLRPC.Document document, final TLRPC.Audio audio) {
         Utilities.fileUploadQueue.postRunnable(new Runnable() {
             @Override
             public void run() {
@@ -433,6 +478,8 @@ public class FileLoader {
                     fileName = MessageObject.getAttachFileName(photo);
                 } else if (document != null) {
                     fileName = MessageObject.getAttachFileName(document);
+                } else if (audio != null) {
+                    fileName = MessageObject.getAttachFileName(audio);
                 }
                 if (fileName == null) {
                     return;
@@ -451,6 +498,9 @@ public class FileLoader {
                 } else if (document != null) {
                     operation = new FileLoadOperation(document);
                     operation.totalBytesCount = document.size;
+                } else if (audio != null) {
+                    operation = new FileLoadOperation(audio);
+                    operation.totalBytesCount = audio.size;
                 }
 
                 final String arg1 = fileName;
@@ -888,7 +938,7 @@ public class FileLoader {
     }
 
     void enqueueImageProcessingOperationWithImage(final Bitmap image, final String filter, final String key, final CacheImage img) {
-        if (image == null || key == null) {
+        if (key == null) {
             return;
         }
 
@@ -907,17 +957,38 @@ public class FileLoader {
             @Override
             public void run() {
                 img.callAndClear(image);
-                if (memCache.get(key) == null) {
+                if (image != null && memCache.get(key) == null) {
                     memCache.put(key, image);
                 }
             }
         });
     }
 
-    public static Bitmap loadBitmap(String path, float maxWidth, float maxHeight) {
+    public static Bitmap loadBitmap(String path, Uri uri, float maxWidth, float maxHeight) {
         BitmapFactory.Options bmOptions = new BitmapFactory.Options();
         bmOptions.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(path, bmOptions);
+        FileDescriptor fileDescriptor = null;
+        ParcelFileDescriptor parcelFD = null;
+        if (path != null) {
+            BitmapFactory.decodeFile(path, bmOptions);
+        } else if (uri != null) {
+            boolean error = false;
+            try {
+                parcelFD = ApplicationLoader.applicationContext.getContentResolver().openFileDescriptor(uri, "r");
+                fileDescriptor = parcelFD.getFileDescriptor();
+                BitmapFactory.decodeFileDescriptor(fileDescriptor, null, bmOptions);
+            } catch (Exception e) {
+                FileLog.e("tmessages", e);
+                try {
+                    if (parcelFD != null) {
+                        parcelFD.close();
+                    }
+                } catch (Exception e2) {
+                    FileLog.e("tmessages", e2);
+                }
+                return null;
+            }
+        }
         float photoW = bmOptions.outWidth;
         float photoH = bmOptions.outHeight;
         float scaleFactor = Math.max(photoW / maxWidth, photoH / maxHeight);
@@ -927,39 +998,70 @@ public class FileLoader {
         bmOptions.inJustDecodeBounds = false;
         bmOptions.inSampleSize = (int)scaleFactor;
 
-        ExifInterface exif;
-        Matrix matrix = null;
-        try {
-            exif = new ExifInterface(path);
-            int orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
-            matrix = new Matrix();
-            switch (orientation) {
-                case ExifInterface.ORIENTATION_ROTATE_90:
-                    matrix.postRotate(90);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_180:
-                    matrix.postRotate(180);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_270:
-                    matrix.postRotate(270);
-                    break;
-            }
-        } catch (Exception e) {
-            FileLog.e("tmessages", e);
+        String exifPath = null;
+        if (path != null) {
+            exifPath = path;
+        } else if (uri != null) {
+            exifPath = Utilities.getPath(uri);
         }
 
-        Bitmap b;
-        try {
-            b = BitmapFactory.decodeFile(path, bmOptions);
-            if (b != null && matrix != null) {
-                b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), matrix, true);
+        Matrix matrix = null;
+
+        if (exifPath != null) {
+            ExifInterface exif;
+            try {
+                exif = new ExifInterface(exifPath);
+                int orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
+                matrix = new Matrix();
+                switch (orientation) {
+                    case ExifInterface.ORIENTATION_ROTATE_90:
+                        matrix.postRotate(90);
+                        break;
+                    case ExifInterface.ORIENTATION_ROTATE_180:
+                        matrix.postRotate(180);
+                        break;
+                    case ExifInterface.ORIENTATION_ROTATE_270:
+                        matrix.postRotate(270);
+                        break;
+                }
+            } catch (Exception e) {
+                FileLog.e("tmessages", e);
             }
-        } catch (Exception e) {
-            FileLog.e("tmessages", e);
-            FileLoader.Instance.memCache.evictAll();
-            b = BitmapFactory.decodeFile(path, bmOptions);
-            if (b != null && matrix != null) {
-                b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), matrix, true);
+        }
+
+        Bitmap b = null;
+        if (path != null) {
+            try {
+                b = BitmapFactory.decodeFile(path, bmOptions);
+                if (b != null) {
+                    b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), matrix, true);
+                }
+            } catch (Exception e) {
+                FileLog.e("tmessages", e);
+                FileLoader.Instance.memCache.evictAll();
+                if (b == null) {
+                    b = BitmapFactory.decodeFile(path, bmOptions);
+                }
+                if (b != null) {
+                    b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), matrix, true);
+                }
+            }
+        } else if (uri != null) {
+            try {
+                b = BitmapFactory.decodeFileDescriptor(fileDescriptor, null, bmOptions);
+                if (b != null) {
+                    b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), matrix, true);
+                }
+            } catch (Exception e) {
+                FileLog.e("tmessages", e);
+            } finally {
+                try {
+                    if (parcelFD != null) {
+                        parcelFD.close();
+                    }
+                } catch (Exception e) {
+                    FileLog.e("tmessages", e);
+                }
             }
         }
 

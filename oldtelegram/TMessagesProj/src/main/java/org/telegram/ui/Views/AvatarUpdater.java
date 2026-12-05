@@ -10,29 +10,29 @@ package org.telegram.ui.Views;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.MediaStore;
-import android.support.v4.app.Fragment;
 
-import org.telegram.TL.TLRPC;
+import org.telegram.messenger.TLRPC;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.PhotoCropActivity;
 
 import java.io.File;
 
-public class AvatarUpdater implements NotificationCenter.NotificationCenterDelegate {
+public class AvatarUpdater implements NotificationCenter.NotificationCenterDelegate, PhotoCropActivity.PhotoCropActivityDelegate {
     public String currentPicturePath;
     private TLRPC.PhotoSize smallPhoto;
     private TLRPC.PhotoSize bigPhoto;
     public String uploadingAvatar = null;
     File picturePath = null;
-    public Activity parentActivity = null;
-    public Fragment parentFragment = null;
+    public BaseFragment parentFragment = null;
     public AvatarUpdaterDelegate delegate;
     private boolean clearAfterUpdate = false;
     public boolean returnOnly = false;
@@ -46,7 +46,6 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
             clearAfterUpdate = true;
         } else {
             parentFragment = null;
-            parentActivity = null;
             delegate = null;
         }
     }
@@ -59,11 +58,7 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
                 takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, Uri.fromFile(image));
                 currentPicturePath = image.getAbsolutePath();
             }
-            if (parentFragment != null) {
-                parentFragment.startActivityForResult(takePictureIntent, 0);
-            } else if (parentActivity != null) {
-                parentActivity.startActivityForResult(takePictureIntent, 0);
-            }
+            parentFragment.startActivityForResult(takePictureIntent, 0);
         } catch (Exception e) {
             FileLog.e("tmessages", e);
         }
@@ -73,38 +68,34 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
         try {
             Intent photoPickerIntent = new Intent(Intent.ACTION_PICK);
             photoPickerIntent.setType("image/*");
-            if (parentFragment != null) {
-                parentFragment.startActivityForResult(photoPickerIntent, 1);
-            } else if (parentActivity != null) {
-                parentActivity.startActivityForResult(photoPickerIntent, 1);
-            }
+            parentFragment.startActivityForResult(photoPickerIntent, 1);
         } catch (Exception e) {
             FileLog.e("tmessages", e);
         }
     }
 
-    private void startCrop(String path) {
+    private void startCrop(String path, Uri uri) {
         try {
-            Intent cropIntent = new Intent("com.android.camera.action.CROP");
-            cropIntent.setDataAndType(Uri.fromFile(new File(path)), "image/*");
-            cropIntent.putExtra("crop", "true");
-            cropIntent.putExtra("aspectX", 1);
-            cropIntent.putExtra("aspectY", 1);
-            cropIntent.putExtra("outputX", 800);
-            cropIntent.putExtra("outputY", 800);
-            cropIntent.putExtra("scale", true);
-            cropIntent.putExtra("return-data", false);
-            picturePath = Utilities.generatePicturePath();
-            cropIntent.putExtra(MediaStore.EXTRA_OUTPUT, Uri.fromFile(picturePath));
-            cropIntent.putExtra("output", Uri.fromFile(picturePath));
-            if (parentFragment != null) {
-                parentFragment.startActivityForResult(cropIntent, 2);
-            } else if (parentActivity != null) {
-                parentActivity.startActivityForResult(cropIntent, 2);
+            LaunchActivity activity = (LaunchActivity)parentFragment.parentActivity;
+            if (activity == null) {
+                activity = (LaunchActivity)parentFragment.getActivity();
             }
+            if (activity == null) {
+                return;
+            }
+            Bundle params = new Bundle();
+            if (path != null) {
+                params.putString("photoPath", path);
+            } else if (uri != null) {
+                params.putParcelable("photoUri", uri);
+            }
+            PhotoCropActivity photoCropActivity = new PhotoCropActivity();
+            photoCropActivity.delegate = this;
+            photoCropActivity.setArguments(params);
+            activity.presentFragment(photoCropActivity, "crop", false);
         } catch (Exception e) {
             FileLog.e("tmessages", e);
-            Bitmap bitmap = FileLoader.loadBitmap(path, 800, 800);
+            Bitmap bitmap = FileLoader.loadBitmap(path, uri, 800, 800);
             processBitmap(bitmap);
         }
     }
@@ -113,36 +104,14 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == 0) {
                 Utilities.addMediaToGallery(currentPicturePath);
-                startCrop(currentPicturePath);
+                startCrop(currentPicturePath, null);
 
                 currentPicturePath = null;
             } else if (requestCode == 1) {
-                if (data == null) {
+                if (data == null || data.getData() == null) {
                     return;
                 }
-                Uri imageUri = data.getData();
-                Cursor cursor = null;
-                try {
-                    if (parentFragment != null) {
-                        cursor = parentFragment.getActivity().getContentResolver().query(imageUri, new String[]{android.provider.MediaStore.Images.ImageColumns.DATA}, null, null, null);
-                    } else if (parentActivity != null) {
-                        cursor = parentActivity.getContentResolver().query(imageUri, new String[]{android.provider.MediaStore.Images.ImageColumns.DATA}, null, null, null);
-                    }
-                } catch (Exception e) {
-                    FileLog.e("tmessages", e);
-                    return;
-                }
-                if (cursor == null) {
-                    return;
-                }
-                if (cursor.moveToFirst()) {
-                    String imageFilePath = cursor.getString(0);
-                    startCrop(imageFilePath);
-                }
-                cursor.close();
-            } else if (requestCode == 2) {
-                Bitmap bitmap = FileLoader.loadBitmap(picturePath.getAbsolutePath(), 800, 800);
-                processBitmap(bitmap);
+                startCrop(null, data.getData());
             }
         }
     }
@@ -169,6 +138,11 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
     }
 
     @Override
+    public void didFinishCrop(Bitmap bitmap) {
+        processBitmap(bitmap);
+    }
+
+    @Override
     public void didReceivedNotification(int id, final Object... args) {
         if (id == FileLoader.FileDidUpload) {
             String location = (String)args[0];
@@ -184,7 +158,6 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
                         uploadingAvatar = null;
                         if (clearAfterUpdate) {
                             parentFragment = null;
-                            parentActivity = null;
                             delegate = null;
                         }
                     }
@@ -199,10 +172,8 @@ public class AvatarUpdater implements NotificationCenter.NotificationCenterDeleg
                         NotificationCenter.Instance.removeObserver(AvatarUpdater.this, FileLoader.FileDidUpload);
                         NotificationCenter.Instance.removeObserver(AvatarUpdater.this, FileLoader.FileDidFailUpload);
                         uploadingAvatar = null;
-                        //delegate.didUploadedPhoto(null, null, null);
                         if (clearAfterUpdate) {
                             parentFragment = null;
-                            parentActivity = null;
                             delegate = null;
                         }
                     }
