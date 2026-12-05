@@ -179,9 +179,6 @@ public class Utilities {
         return null;
     }
 
-    static final Class<?>[] constructorSignature = new Class[] {Context.class, AttributeSet.class};
-
-    public static int externalCacheNotAvailableState = 0;
     /** UZ: boshqa ilovaga (pleyerga) fayl berish uchun FileProvider manzili / EN: content:// URI for handing a file to another app (player) */
     public static android.net.Uri fileUri(File f) {
         try {

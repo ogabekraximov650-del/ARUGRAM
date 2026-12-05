@@ -186,9 +186,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         final String log = org.telegram.tl2.DebugLog.all();
         AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
-        builder.setTitle(getStringEntry(R.string.Log));
+        builder.setTitle(LocaleController.getString("Log", R.string.Log));
         builder.setMessage(log.length() == 0 ? "(bo'sh)" : log);
-        builder.setPositiveButton(getStringEntry(R.string.Copy), new DialogInterface.OnClickListener() {
+        builder.setPositiveButton(LocaleController.getString("Copy", R.string.Copy), new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialogInterface, int i) {
                 try {
@@ -200,7 +200,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }
             }
         });
-        builder.setNegativeButton(getStringEntry(R.string.Done), null);
+        builder.setNegativeButton(LocaleController.getString("Done", R.string.Done), null);
         builder.show();
     }
 
@@ -757,7 +757,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     textView.setText(LocaleController.getString("ChatBackground", R.string.ChatBackground));
                     divider.setVisibility(View.VISIBLE);
                 } else if (i == sendLogsRow) {
-                    textView.setText(getStringEntry(R.string.Log));
+                    textView.setText(LocaleController.getString("Log", R.string.Log));
                     divider.setVisibility(View.VISIBLE);
                 } else if (i == clearLogsRow) {
                     textView.setText("Clear Logs");

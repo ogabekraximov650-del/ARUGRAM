@@ -66,7 +66,7 @@ public class ApplicationLoader extends Application {
         applicationInited = true;
 
         final java.lang.Thread.UncaughtExceptionHandler prevHandler = java.lang.Thread.getDefaultUncaughtExceptionHandler();
-        final java.io.File crashFile = new java.io.File(getFilesDir(), "crash.txt");
+        final java.io.File crashFile = new java.io.File(applicationContext.getFilesDir(), "crash.txt");
         java.lang.Thread.setDefaultUncaughtExceptionHandler(new java.lang.Thread.UncaughtExceptionHandler() {
             @Override
             public void uncaughtException(java.lang.Thread t, java.lang.Throwable e) {
