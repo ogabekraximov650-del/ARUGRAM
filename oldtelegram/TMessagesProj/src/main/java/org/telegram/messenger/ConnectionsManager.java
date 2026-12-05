@@ -14,6 +14,7 @@ import android.net.NetworkInfo;
 import android.util.Log;
 
 import org.telegram.TL.TLClassStore;
+import org.telegram.tl2.DebugLog;
 import org.telegram.TL.TLObject;
 import org.telegram.TL.TLRPC;
 import org.telegram.ui.ApplicationLoader;
@@ -422,6 +423,17 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 if (localResp != null) {
                     if (completionBlock != null) {
                         completionBlock.run(localResp, null);
+                    }
+                    return;
+                }
+                if (rpc.layer() > 0 && !org.telegram.tl2.Compat.isModernRequest(rpc)) {
+                    // UZ: bu so'rov zamonaviy Telegram'ga hali tarjima qilinmagan — xato qaytaramiz, ilova qulamaydi
+                    DebugLog.e("tmessages", "Compat: qo'llab-quvvatlanmaydi " + rpc.getClass().getSimpleName());
+                    if (completionBlock != null) {
+                        TLRPC.TL_error err = new TLRPC.TL_error();
+                        err.code = 400;
+                        err.text = "UNSUPPORTED_REQUEST";
+                        completionBlock.run(null, err);
                     }
                     return;
                 }
@@ -1611,7 +1623,10 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                                     uncomressed = Utilities.decompress(packet.packed_data, request.rawRequest);
                                 }
                                 if (uncomressed == null) {
-                                    throw new RuntimeException("failed to decomress responce for " + request.rawRequest);
+                                    TLRPC.TL_rpc_error failed = new TLRPC.TL_rpc_error();
+                                    failed.error_code = 400;
+                                    failed.error_message = "DECOMPRESS_FAILED";
+                                    uncomressed = failed;
                                 }
                                 resultContainer.result = uncomressed;
                             }

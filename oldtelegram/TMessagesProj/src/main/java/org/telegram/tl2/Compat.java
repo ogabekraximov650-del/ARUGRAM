@@ -264,6 +264,15 @@ public class Compat {
         return TObj.of("inputUser").put("user_id", uid).put("access_hash", h);
     }
 
+    static TObj inputPeerOfUser(TLRPC.InputUser u) {
+        if (u instanceof TLRPC.TL_inputUserSelf) {
+            return TObj.of("inputPeerSelf");
+        }
+        long uid = IdMap.toLong(u.user_id);
+        long h = u.access_hash != 0 ? u.access_hash : IdMap.getHash(uid);
+        return TObj.of("inputPeerUser").put("user_id", uid).put("access_hash", h);
+    }
+
     static ArrayList<Object> ids(ArrayList<Integer> a) {
         ArrayList<Object> r = new ArrayList<Object>();
         if (a != null) {
@@ -341,6 +350,26 @@ public class Compat {
                 return null;
             }
             return TObj.of("upload.getFile").put("location", loc).put("offset", (long) r.offset).put("limit", r.limit);
+        } else if (old instanceof TLRPC.TL_contacts_importContacts) {
+            ArrayList<Object> l = new ArrayList<Object>();
+            for (TLRPC.TL_inputPhoneContact c : ((TLRPC.TL_contacts_importContacts) old).contacts) {
+                l.add(TObj.of("inputPhoneContact").put("client_id", c.client_id).put("phone", c.phone)
+                        .put("first_name", c.first_name).put("last_name", c.last_name));
+            }
+            return TObj.of("contacts.importContacts").put("contacts", l);
+        } else if (old instanceof TLRPC.TL_contacts_block) {
+            return TObj.of("contacts.block").put("id", inputPeerOfUser(((TLRPC.TL_contacts_block) old).id));
+        } else if (old instanceof TLRPC.TL_contacts_unblock) {
+            return TObj.of("contacts.unblock").put("id", inputPeerOfUser(((TLRPC.TL_contacts_unblock) old).id));
+        } else if (old instanceof TLRPC.TL_contacts_getBlocked) {
+            TLRPC.TL_contacts_getBlocked r = (TLRPC.TL_contacts_getBlocked) old;
+            return TObj.of("contacts.getBlocked").put("offset", r.offset).put("limit", r.limit);
+        } else if (old instanceof TLRPC.TL_contacts_deleteContacts) {
+            ArrayList<Object> l = new ArrayList<Object>();
+            for (TLRPC.InputUser u : ((TLRPC.TL_contacts_deleteContacts) old).id) {
+                l.add(inputUser(u));
+            }
+            return TObj.of("contacts.deleteContacts").put("id", l);
         } else if (old instanceof TLRPC.TL_upload_saveFilePart) {
             TLRPC.TL_upload_saveFilePart r = (TLRPC.TL_upload_saveFilePart) old;
             return TObj.of("upload.saveFilePart").put("file_id", r.file_id).put("file_part", r.file_part).put("bytes", r.bytes);
@@ -947,6 +976,35 @@ public class Compat {
                 r.contacts.add(c);
             }
             return r;
+        } else if (o.is("contacts.importedContacts")) {
+            TLRPC.TL_contacts_importedContacts r = new TLRPC.TL_contacts_importedContacts();
+            for (Object u : o.list("users")) {
+                r.users.add(user((TObj) u));
+            }
+            for (Object x : o.list("imported")) {
+                TLRPC.TL_importedContact c = new TLRPC.TL_importedContact();
+                c.user_id = IdMap.toInt(((TObj) x).l("user_id"));
+                c.client_id = ((TObj) x).l("client_id");
+                r.imported.add(c);
+            }
+            return r;
+        } else if (o.is("contacts.blocked") || o.is("contacts.blockedSlice")) {
+            TLRPC.contacts_Blocked r = o.is("contacts.blocked") ? new TLRPC.TL_contacts_blocked() : new TLRPC.TL_contacts_blockedSlice();
+            for (Object u : o.list("users")) {
+                r.users.add(user((TObj) u));
+            }
+            for (Object x : o.list("blocked")) {
+                TObj b = (TObj) x;
+                TObj pid = b.o("peer_id");
+                if (pid != null && pid.is("peerUser")) {
+                    TLRPC.TL_contactBlocked cb = new TLRPC.TL_contactBlocked();
+                    cb.user_id = IdMap.toInt(pid.l("user_id"));
+                    cb.date = b.i("date");
+                    r.blocked.add(cb);
+                }
+            }
+            r.count = o.has("count") ? o.i("count") : r.blocked.size();
+            return r;
         } else if (o.is("contacts.contactsNotModified")) {
             return new TLRPC.TL_contacts_contactsNotModified();
         } else if (o.is("messages.affectedHistory") || o.is("messages.affectedMessages")) {
@@ -960,6 +1018,9 @@ public class Compat {
             return r;
         } else if (o.is("updateShortSentMessage") || o.is("updates") || o.is("updatesCombined") || o.is("updateShort")
                 || o.is("updatesTooLong") || o.is("updateShortMessage") || o.is("updateShortChatMessage")) {
+            if (request instanceof TLRPC.TL_contacts_deleteContacts) {
+                return new TLRPC.TL_boolTrue();
+            }
             if (request instanceof TLRPC.TL_messages_sendMessage) {
                 return sent(o);
             } else if (request instanceof TLRPC.TL_messages_sendMedia || request instanceof TLRPC.TL_messages_createChat
