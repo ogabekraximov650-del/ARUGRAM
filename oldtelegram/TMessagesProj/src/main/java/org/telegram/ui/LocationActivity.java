@@ -55,7 +55,6 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         @Override
         public void onActivityCreated(Bundle savedInstanceState) {
             super.onActivityCreated(savedInstanceState);
-            setupLocationListener();
             googleMap = null; // yangi Maps SDK'da getMap() yo'q; xarita API kalitisiz baribir ishlamaydi
             if (googleMap == null) {
                 return;
