@@ -175,33 +175,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                     delegate.needHideProgress();
                 }
                 if (error == null) {
-                    final TLRPC.TL_auth_authorization res = (TLRPC.TL_auth_authorization)response;
-                    Utilities.RunOnUIThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (delegate == null) {
-                                return;
-                            }
-                            if (timeTimer != null) {
-                                timeTimer.cancel();
-                                timeTimer = null;
-                            }
-                            UserConfig.clearConfig();
-                            MessagesStorage.Instance.cleanUp();
-                            MessagesController.Instance.cleanUp();
-                            ConnectionsManager.Instance.cleanUp();
-                            UserConfig.currentUser = res.user;
-                            UserConfig.clientActivated = true;
-                            UserConfig.clientUserId = res.user.id;
-                            UserConfig.saveConfig(true);
-                            ArrayList<TLRPC.User> users = new ArrayList<TLRPC.User>();
-                            users.add(UserConfig.currentUser);
-                            MessagesStorage.Instance.putUsersAndChats(users, null, true, true);
-                            MessagesController.Instance.users.put(res.user.id, res.user);
-                            MessagesController.Instance.checkAppAccount();
-                            delegate.needFinishActivity();
-                        }
-                    });
+                    handleAuth((TLRPC.TL_auth_authorization)response);
                 } else {
                     if (error.text.contains("PHONE_NUMBER_UNOCCUPIED") && registered == null) {
                         Utilities.RunOnUIThread(new Runnable() {
@@ -218,6 +192,13 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                                 }
                             }
                         });
+                    } else if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
+                        Utilities.RunOnUIThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                askPassword(null);
+                            }
+                        });
                     } else {
                         if (error.text.contains("PHONE_NUMBER_INVALID")) {
                             delegate.needShowAlert(ApplicationLoader.applicationContext.getString(R.string.InvalidPhoneNumber));
@@ -230,6 +211,98 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                         }
                     }
                 }
+            }
+        }, null, true, RPCRequest.RPCRequestClassGeneric | RPCRequest.RPCRequestClassFailOnServerErrors);
+    }
+
+    private void handleAuth(final TLRPC.TL_auth_authorization res) {
+        Utilities.RunOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                if (delegate == null) {
+                    return;
+                }
+                if (timeTimer != null) {
+                    timeTimer.cancel();
+                    timeTimer = null;
+                }
+                UserConfig.clearConfig();
+                MessagesStorage.Instance.cleanUp();
+                MessagesController.Instance.cleanUp();
+                ConnectionsManager.Instance.cleanUp();
+                UserConfig.currentUser = res.user;
+                UserConfig.clientActivated = true;
+                UserConfig.clientUserId = res.user.id;
+                UserConfig.saveConfig(true);
+                ArrayList<TLRPC.User> users = new ArrayList<TLRPC.User>();
+                users.add(UserConfig.currentUser);
+                MessagesStorage.Instance.putUsersAndChats(users, null, true, true);
+                MessagesController.Instance.users.put(res.user.id, res.user);
+                MessagesController.Instance.checkAppAccount();
+                delegate.needFinishActivity();
+            }
+        });
+    }
+
+    // UZ: ikki bosqichli parol (2FA) so'rash / EN: ask for the two-step verification password
+    private void askPassword(String hint) {
+        final EditText input = new EditText(getContext());
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint(hint == null || hint.length() == 0 ? "Password" : "Password (" + hint + ")");
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext());
+        b.setTitle("Two-step verification");
+        b.setView(input);
+        b.setCancelable(false);
+        b.setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(android.content.DialogInterface d, int which) {
+                checkPassword(input.getText().toString());
+            }
+        });
+        b.setNegativeButton("Cancel", null);
+        b.show();
+    }
+
+    private void checkPassword(final String password) {
+        delegate.needShowProgress();
+        ConnectionsManager.Instance.performRpc(new org.telegram.tl2.PasswordSrp.GetPassword(), new RPCRequest.RPCRequestDelegate() {
+            @Override
+            public void run(TLObject response, TLRPC.TL_error error) {
+                if (error != null || !(response instanceof org.telegram.tl2.PasswordSrp.Info)) {
+                    delegate.needHideProgress();
+                    delegate.needShowAlert(error != null ? error.text : "Password error");
+                    return;
+                }
+                final org.telegram.tl2.PasswordSrp.Info info = (org.telegram.tl2.PasswordSrp.Info)response;
+                org.telegram.tl2.PasswordSrp.CheckPassword req;
+                try {
+                    req = org.telegram.tl2.PasswordSrp.compute(info, password);
+                } catch (Exception e) {
+                    req = null;
+                }
+                if (req == null) {
+                    delegate.needHideProgress();
+                    delegate.needShowAlert("Password error");
+                    return;
+                }
+                ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
+                    @Override
+                    public void run(TLObject response, TLRPC.TL_error error) {
+                        delegate.needHideProgress();
+                        if (error == null && response instanceof TLRPC.TL_auth_authorization) {
+                            handleAuth((TLRPC.TL_auth_authorization)response);
+                        } else if (error != null && error.text.contains("PASSWORD_HASH_INVALID")) {
+                            Utilities.RunOnUIThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    askPassword(info.hint);
+                                }
+                            });
+                        } else {
+                            delegate.needShowAlert(error != null ? error.text : "Password error");
+                        }
+                    }
+                }, null, true, RPCRequest.RPCRequestClassGeneric | RPCRequest.RPCRequestClassFailOnServerErrors);
             }
         }, null, true, RPCRequest.RPCRequestClassGeneric | RPCRequest.RPCRequestClassFailOnServerErrors);
     }

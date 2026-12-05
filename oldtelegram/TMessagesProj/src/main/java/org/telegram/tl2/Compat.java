@@ -37,6 +37,12 @@ public class Compat {
         } else if (old instanceof TLRPC.TL_auth_sendCall) {
             TLRPC.TL_auth_sendCall r = (TLRPC.TL_auth_sendCall) old;
             return TObj.of("auth.resendCode").put("phone_number", r.phone_number).put("phone_code_hash", r.phone_code_hash);
+        } else if (old instanceof PasswordSrp.GetPassword) {
+            return TObj.of("account.getPassword");
+        } else if (old instanceof PasswordSrp.CheckPassword) {
+            PasswordSrp.CheckPassword r = (PasswordSrp.CheckPassword) old;
+            return TObj.of("auth.checkPassword").put("password", TObj.of("inputCheckPasswordSRP")
+                    .put("srp_id", r.srpId).put("A", r.a).put("M1", r.m1));
         } else if (old instanceof TLRPC.TL_help_getConfig) {
             return TObj.of("help.getConfig");
         } else if (old instanceof TLRPC.TL_auth_exportAuthorization) {
@@ -139,6 +145,20 @@ public class Compat {
             TLRPC.TL_auth_authorization r = new TLRPC.TL_auth_authorization();
             r.expires = 0;
             r.user = user(o.o("user"));
+            return r;
+        } else if (o.is("account.password")) {
+            PasswordSrp.Info r = new PasswordSrp.Info();
+            r.hasPassword = o.b("has_password");
+            r.srpB = (byte[]) o.get("srp_B");
+            r.srpId = o.l("srp_id");
+            r.hint = o.s("hint");
+            TObj algo = o.o("current_algo");
+            if (algo != null) {
+                r.salt1 = (byte[]) algo.get("salt1");
+                r.salt2 = (byte[]) algo.get("salt2");
+                r.g = algo.i("g");
+                r.p = (byte[]) algo.get("p");
+            }
             return r;
         } else if (o.is("auth.authorizationSignUpRequired")) {
             TLRPC.TL_rpc_error e = new TLRPC.TL_rpc_error();
