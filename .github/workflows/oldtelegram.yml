@@ -118,6 +118,24 @@ jobs:
           ls -la "$OUT"
           echo "dir=$OUT" >> "$GITHUB_OUTPUT"
 
+      # ── EMULATOR (Android 10, x86): o'rnatish xatosi, ochilishi va skrinshot ──
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator sinovi
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86
+          target: default
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: ${{ github.workspace }}
+          script: bash oldtelegram/ci/emulator_test.sh "${{ steps.apk.outputs.dir }}/oldtelegram-2013-${{ github.run_number }}.apk" "${{ runner.temp }}/emu"
+
       # ── TELEGRAM: "SAQLANGAN XABARLAR"GA YUBORISH (android-native.yml dagidek) ──
       - uses: actions/setup-python@v7
         with:
@@ -152,4 +170,5 @@ jobs:
           name: oldtelegram-${{ github.run_number }}
           path: |
             ${{ steps.apk.outputs.dir }}
+            ${{ runner.temp }}/emu
           retention-days: 30

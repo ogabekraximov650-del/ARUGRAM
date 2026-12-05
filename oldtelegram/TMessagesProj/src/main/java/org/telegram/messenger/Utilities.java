@@ -154,6 +154,54 @@ public class Utilities {
         return buffer.getInt();
     }
 
+    public static byte[] computeSHA256(byte[]... parts) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (byte[] p : parts) {
+                md.update(p);
+            }
+            return md.digest();
+        } catch (Throwable e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * UZ: MTProto 2.0 msg_key = SHA256(auth_key[88+x .. 120+x] + ochiq matn + to'ldirgich) ning o'rtadagi 128 biti (8..24). To'liq 32 bayt qaytadi.
+     * EN: MTProto 2.0 msg_key_large = SHA256(auth_key[88+x..120+x] + plaintext incl. padding); msg_key is bytes 8..24.
+     * RU: MTProto 2.0: msg_key_large = SHA256(chast auth_key + otkrytyj tekst s zapolneniem); msg_key = bajty 8..24.
+     */
+    public static byte[] mtproto2MsgKeyLarge(byte[] authKey, byte[] plaintextWithPadding, boolean incoming) {
+        int x = incoming ? 8 : 0;
+        byte[] part = new byte[32];
+        System.arraycopy(authKey, 88 + x, part, 0, 32);
+        return computeSHA256(part, plaintextWithPadding);
+    }
+
+    /** UZ/EN/RU: MTProto 2.0 AES-IGE kaliti va IV (SHA256 bilan). / MTProto 2.0 AES key and IV derived with SHA256. */
+    public static MessageKeyData generateMessageKeyDataV2(byte[] authKey, byte[] msgKey, boolean incoming) {
+        MessageKeyData keyData = new MessageKeyData();
+        int x = incoming ? 8 : 0;
+        byte[] a36 = new byte[36];
+        System.arraycopy(authKey, x, a36, 0, 36);
+        byte[] b36 = new byte[36];
+        System.arraycopy(authKey, 40 + x, b36, 0, 36);
+        byte[] a = computeSHA256(msgKey, a36);
+        byte[] b = computeSHA256(b36, msgKey);
+        byte[] key = new byte[32];
+        System.arraycopy(a, 0, key, 0, 8);
+        System.arraycopy(b, 8, key, 8, 16);
+        System.arraycopy(a, 24, key, 24, 8);
+        byte[] iv = new byte[32];
+        System.arraycopy(b, 0, iv, 0, 8);
+        System.arraycopy(a, 8, iv, 8, 16);
+        System.arraycopy(b, 24, iv, 24, 8);
+        keyData.aesKey = key;
+        keyData.aesIv = iv;
+        return keyData;
+    }
+
     public static MessageKeyData generateMessageKeyData(byte[] authKey, byte[] messageKey, boolean incoming) {
         MessageKeyData keyData = new MessageKeyData();
         if (authKey == null || authKey.length == 0) {

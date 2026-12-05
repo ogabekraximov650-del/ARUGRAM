@@ -45,6 +45,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     private ConcurrentHashMap<Integer, ArrayList<Long>> requestsByGuids = new ConcurrentHashMap<Integer, ArrayList<Long>>(100, 1.0f, 2);
     private ConcurrentHashMap<Long, Integer> requestsByClass = new ConcurrentHashMap<Long, Integer>(100, 1.0f, 2);
     public volatile int connectionState = 2;
+    private static final java.security.SecureRandom mtprotoRandom = new java.security.SecureRandom();
 
     private ArrayList<RPCRequest> requestQueue = new ArrayList<RPCRequest>();
     private ArrayList<RPCRequest> runningRequests = new ArrayList<RPCRequest>();
@@ -1326,24 +1327,31 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         innerOs.writeRaw(messageData);
         byte[] innerData = innerOs.toByteArray();
 
-        byte[] messageKeyFull = Utilities.computeSHA1(innerData);
+        // UZ: MTProto 2.0 — 12..1024 bayt tasodifiy to'ldirgich (jami 16 ga karrali), msg_key = SHA256 o'rtasi.
+        // EN: MTProto 2.0 — 12..1024 random padding bytes (total multiple of 16), msg_key from SHA256.
+        int padding = (16 - (innerData.length % 16)) % 16;
+        if (padding < 12) {
+            padding += 16;
+        }
+        padding += 16 * mtprotoRandom.nextInt(4);
+        byte[] padded = new byte[innerData.length + padding];
+        System.arraycopy(innerData, 0, padded, 0, innerData.length);
+        byte[] rnd = new byte[padding];
+        mtprotoRandom.nextBytes(rnd);
+        System.arraycopy(rnd, 0, padded, innerData.length, padding);
+
+        byte[] messageKeyFull = Utilities.mtproto2MsgKeyLarge(datacenter.authKey, padded, false);
         byte[] messageKey = new byte[16];
-        System.arraycopy(messageKeyFull, messageKeyFull.length - 16, messageKey, 0, 16);
+        System.arraycopy(messageKeyFull, 8, messageKey, 0, 16);
 
         if (quickAckId != null) {
             SerializedData data = new SerializedData(messageKeyFull);
             quickAckId.add(data.readInt32() & 0x7fffffff);
         }
 
-        MessageKeyData keyData = Utilities.generateMessageKeyData(datacenter.authKey, messageKey, false);
+        MessageKeyData keyData = Utilities.generateMessageKeyDataV2(datacenter.authKey, messageKey, false);
 
-        SerializedData dataForEncryption = new SerializedData();
-        dataForEncryption.writeRaw(innerData);
-        while (dataForEncryption.length() % 16 != 0) {
-            dataForEncryption.writeByte(0);
-        }
-
-        byte[] encryptedData = Utilities.aesIgeEncryption(dataForEncryption.toByteArray(), keyData.aesKey, keyData.aesIv, true, false);
+        byte[] encryptedData = Utilities.aesIgeEncryption(padded, keyData.aesKey, keyData.aesIv, true, false);
 
         SerializedData data = new SerializedData();
         data.writeRaw(datacenter.authKeyId);
@@ -1987,10 +1995,17 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             }
 
             byte[] messageKey = is.readData(16);
-            MessageKeyData keyData = Utilities.generateMessageKeyData(datacenter.authKey, messageKey, true);
+            MessageKeyData keyData = Utilities.generateMessageKeyDataV2(datacenter.authKey, messageKey, true);
 
             byte[] messageData = is.readData(data.length - 24);
             messageData = Utilities.aesIgeEncryption(messageData, keyData.aesKey, keyData.aesIv, false, false);
+            // UZ: MTProto 2.0 — msg_key ni ochilgan matndan qayta hisoblab tekshiramiz (buzilgan paket tashlanadi).
+            // EN: MTProto 2.0 — recompute msg_key from the decrypted plaintext; drop tampered packets.
+            byte[] check = Utilities.mtproto2MsgKeyLarge(datacenter.authKey, messageData, true);
+            if (check == null || !Arrays.equals(Arrays.copyOfRange(check, 8, 24), messageKey)) {
+                org.telegram.tl2.DebugLog.e("tmessages", "MTProto 2.0: msg_key mos kelmadi, paket tashlandi");
+                return;
+            }
 
             SerializedData messageIs = new SerializedData(messageData);
             long messageServerSalt = messageIs.readInt64();
