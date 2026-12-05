@@ -96,6 +96,24 @@ public class ApplicationActivity extends ActionBarActivity implements Notificati
         backStatusButton = statusView.findViewById(R.id.back_button);
         containerView = findViewById(R.id.container);
         statusText = (TextView)statusView.findViewById(R.id.status_text);
+        // UZ: "Updating..." / "Connecting..." yozuviga bosilsa, ulanish logi ko'rsatiladi (qotib qolganda sababni ko'rish uchun).
+        // EN: tapping the status text shows the connection log (to see why it is stuck).
+        View.OnClickListener logClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(ApplicationActivity.this);
+                    b.setTitle("Log (state " + ConnectionsManager.Instance.connectionState + ")");
+                    b.setMessage(org.telegram.tl2.DebugLog.tail());
+                    b.setPositiveButton("OK", null);
+                    b.show();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        };
+        statusView.setOnClickListener(logClick);
+        statusText.setOnClickListener(logClick);
         statusBackground.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {

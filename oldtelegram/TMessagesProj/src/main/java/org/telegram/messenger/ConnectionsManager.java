@@ -2268,6 +2268,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
     @Override
     public void tcpConnectionClosed(TcpConnection connection) {
+        org.telegram.tl2.DebugLog.d("tmessages", "tcp yopildi dc=" + connection.getDatacenterId() + " cls=" + connection.transportRequestClass);
         if (connection.getDatacenterId() == currentDatacenterId && (connection.transportRequestClass & RPCRequest.RPCRequestClassGeneric) != 0) {
             if (isNetworkOnline()) {
                 connectionState = 2;
@@ -2300,6 +2301,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
     @Override
     public void tcpConnectionConnected(TcpConnection connection) {
+        org.telegram.tl2.DebugLog.d("tmessages", "tcp ulandi dc=" + connection.getDatacenterId() + " cls=" + connection.transportRequestClass);
         Datacenter datacenter = datacenterWithId(connection.getDatacenterId());
         if (datacenter.authKey != null) {
             processRequestQueue(connection.transportRequestClass, connection.getDatacenterId());
