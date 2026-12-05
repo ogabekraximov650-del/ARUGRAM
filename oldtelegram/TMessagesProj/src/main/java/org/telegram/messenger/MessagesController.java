@@ -3423,6 +3423,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     markUpdated();
                 } else {
                     org.telegram.tl2.DebugLog.e("tmessages", "getState xato: " + error.code + " " + error.text);
+                    org.telegram.tl2.DebugLog.toast();
                     markUpdated();
                 }
             }
@@ -3452,6 +3453,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
             public void run() {
                 if (gettingDifference && diffStartedAt == diffStamp) {
                     org.telegram.tl2.DebugLog.e("tmessages", "getDifference javobi kelmadi (25s)");
+                    org.telegram.tl2.DebugLog.toast();
                     gettingDifference = false;
                     markUpdated();
                 }
@@ -3479,6 +3481,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                 if (error == null) {
                     final TLRPC.updates_Difference res = (TLRPC.updates_Difference)response;
                     gettingDifferenceAgain = res instanceof TLRPC.TL_updates_differenceSlice;
+                    org.telegram.tl2.DebugLog.d("tmessages", "difference " + res.getClass().getSimpleName() + " xabar=" + res.new_messages.size() + " yangilanish=" + res.other_updates.size());
 
                     final HashMap<Integer, TLRPC.User> usersDict = new HashMap<Integer, TLRPC.User>();
                     for (TLRPC.User user : res.users) {
@@ -3654,6 +3657,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     FileLog.e("tmessages", "messages = " + res.new_messages.size() + " users = " + res.users.size() + " chats = " + res.chats.size() + " other updates = " + res.other_updates.size());
                 } else {
                     org.telegram.tl2.DebugLog.e("tmessages", "getDifference xato: " + error.code + " " + error.text);
+                    org.telegram.tl2.DebugLog.toast();
                     markUpdated();
                     loadCurrentState();
                     FileLog.e("tmessages", "get difference error, don't know what to do :(");

@@ -29,6 +29,20 @@ public class DebugLog {
         add("E " + s);
     }
 
+    /** UZ: oxirgi yozuvlarni ekranda (Toast) ko'rsatadi — qotib qolganda sababni ko'rish uchun / EN: shows the last lines on screen */
+    public static void toast() {
+        final String t = tail();
+        org.telegram.messenger.Utilities.RunOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    android.widget.Toast.makeText(org.telegram.ui.ApplicationLoader.applicationContext, t, android.widget.Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                }
+            }
+        });
+    }
+
     public static synchronized String tail() {
         StringBuilder b = new StringBuilder();
         for (String l : lines) {
