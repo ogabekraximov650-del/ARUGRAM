@@ -1,0 +1,78 @@
+/* ARUManga Mini App — umumiy stillar. Klasslar `mw-` prefiks bilan. */
+
+:root {
+  --mw-bg: #0A0A0C;
+  --mw-text: #F5F5F5;
+  --mw-text-dim: #8E8E93;
+  --mw-accent: #7C5CFF;
+  --mw-glass: rgba(255, 255, 255, 0.06);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--mw-bg);
+  color: var(--mw-text);
+  font-family: Roboto, -apple-system, 'Segoe UI', sans-serif;
+  overscroll-behavior: none;
+}
+
+#app { min-height: 100vh; }
+
+.mw-router { min-height: 100vh; display: flex; flex-direction: column; }
+
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 120px;
+}
+
+@keyframes mw-slide-in {
+  from { transform: translateX(24%); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes mw-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mw-slide-in { animation: mw-slide-in 0.24s ease-out; }
+.mw-fade-in { animation: mw-fade-in 0.2s ease-out; }
+
+/* Bosh sahifa */
+.mw-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.mw-home-logo {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.mw-home-logo span { color: var(--mw-accent); }
+
+.mw-home-sub { color: var(--mw-text-dim); font-size: 14px; }
+
+.mw-home-user {
+  margin-top: 8px;
+  padding: 12px 18px;
+  background: var(--mw-glass);
+  border-radius: 14px;
+  font-size: 15px;
+}
