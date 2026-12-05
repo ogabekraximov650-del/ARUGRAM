@@ -319,9 +319,9 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
     private void askPassword(String hint) {
         final EditText input = new EditText(getContext());
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint(hint == null || hint.length() == 0 ? "Password" : "Password (" + hint + ")");
+        input.setHint(hint == null || hint.length() == 0 ? "Password" : "Parol (" + hint + ")");
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext());
-        b.setTitle("Two-step verification");
+        b.setTitle("Ikki bosqichli parol");
         b.setView(input);
         b.setCancelable(false);
         b.setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
@@ -330,7 +330,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                 checkPassword(input.getText().toString());
             }
         });
-        b.setNegativeButton("Cancel", null);
+        b.setNegativeButton("Bekor qilish", null);
         b.show();
     }
 
@@ -341,7 +341,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
             public void run(TLObject response, TLRPC.TL_error error) {
                 if (error != null || !(response instanceof org.telegram.tl2.PasswordSrp.Info)) {
                     delegate.needHideProgress();
-                    delegate.needShowAlert(error != null ? error.text : "Password error");
+                    delegate.needShowAlert(error != null ? error.text : "Parol xatosi");
                     return;
                 }
                 final org.telegram.tl2.PasswordSrp.Info info = (org.telegram.tl2.PasswordSrp.Info)response;
@@ -353,7 +353,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                 }
                 if (req == null) {
                     delegate.needHideProgress();
-                    delegate.needShowAlert("Password error");
+                    delegate.needShowAlert("Parol xatosi");
                     return;
                 }
                 ConnectionsManager.Instance.performRpc(req, new RPCRequest.RPCRequestDelegate() {
@@ -370,7 +370,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                                 }
                             });
                         } else {
-                            delegate.needShowAlert(error != null ? error.text : "Password error");
+                            delegate.needShowAlert(error != null ? error.text : "Parol xatosi");
                         }
                     }
                 }, null, true, RPCRequest.RPCRequestClassGeneric | RPCRequest.RPCRequestClassFailOnServerErrors);

@@ -166,6 +166,31 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return true;
     }
 
+    // UZ: ulanish logini ko'rsatish va nusxalash / EN: show and copy the connection log
+    private void showLog() {
+        if (parentActivity == null) {
+            return;
+        }
+        final String log = org.telegram.tl2.DebugLog.all();
+        AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
+        builder.setTitle(getStringEntry(R.string.Log));
+        builder.setMessage(log.length() == 0 ? "(bo'sh)" : log);
+        builder.setPositiveButton(getStringEntry(R.string.Copy), new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialogInterface, int i) {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("log", log));
+                    Toast.makeText(ApplicationLoader.applicationContext, "Nusxalandi", Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    FileLog.e("tmessages", e);
+                }
+            }
+        });
+        builder.setNegativeButton(getStringEntry(R.string.Done), null);
+        builder.show();
+    }
+
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
@@ -228,7 +253,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                         fragment.setArguments(bundle);
                         ((ApplicationActivity)parentActivity).presentFragment(fragment, "chat" + Math.random(), false);
                     } else if (i == sendLogsRow) {
-                        sendLogs();
+                        showLog();
                     } else if (i == sendByEnterRow) {
                         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
                         boolean send = preferences.getBoolean("send_by_enter", false);
@@ -617,7 +642,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     textView.setText(getStringEntry(R.string.ChatBackground));
                     divider.setVisibility(View.VISIBLE);
                 } else if (i == sendLogsRow) {
-                    textView.setText("Send Logs");
+                    textView.setText(getStringEntry(R.string.Log));
                     divider.setVisibility(View.VISIBLE);
                 } else if (i == askQuestionRow) {
                     textView.setText(getStringEntry(R.string.AskAQuestion));

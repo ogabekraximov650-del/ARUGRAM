@@ -14,7 +14,7 @@ public class DebugLog {
 
     public static synchronized void add(String s) {
         lines.add(new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()) + " " + s);
-        while (lines.size() > 14) {
+        while (lines.size() > 150) {
             lines.remove(0);
         }
     }
@@ -43,9 +43,19 @@ public class DebugLog {
         });
     }
 
-    public static synchronized String tail() {
+    /** UZ: butun log (nusxalash uchun) / EN: the whole log (for copying) */
+    public static synchronized String all() {
         StringBuilder b = new StringBuilder();
         for (String l : lines) {
+            b.append(l).append("\n");
+        }
+        return b.toString();
+    }
+
+    public static synchronized String tail() {
+        StringBuilder b = new StringBuilder();
+        for (int i = Math.max(0, lines.size() - 14); i < lines.size(); i++) {
+            String l = lines.get(i);
             String x = l.replace("org.telegram.messenger.", "");
             b.append(x.length() > 110 ? x.substring(0, 110) : x).append("\n");
         }
