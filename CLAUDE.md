@@ -20,6 +20,10 @@ qarorning sababi: `KEYINGI_VAZIFA.md` (katta fayl, kerakli bo'limni
   tilda tushuntiring. Taxmin qilmang — kodni o'qib tasdiqlang.
 - Commit xabarlari ham o'zbek tilida (mavjud tarixdagidek).
 
+## Emulator (foydalanuvchi talabi, QAT'IY)
+
+- Workflow'larga emulator sinovini QO'SHMANG (oldtelegram.yml va boshqalar). Muammo bo'lsa foydalanuvchi ekrandagi log/skrinshotni yuboradi, shu orqali tuzatiladi.
+
 ## Git
 
 - **Faqat `main` branchga push qiling** (foydalanuvchi talabi).
