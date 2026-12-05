@@ -8168,3 +8168,11 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 **Tekshirilgan (emulator, haqiqiy server):** ulanish, kalit almashish, `auth.sendCode` → "Your code" ekrani.
 **Tekshirilmagan:** kodni tasdiqlash va undan keyingi barcha ekranlar (chatlar, xabarlar, kontaktlar, rasm yuklash) — kod yozilgan, lekin haqiqiy akkauntda sinalmagan.
 **Qo'llab-quvvatlanmaydi hozircha:** rasm/video yuborish, uzatish (forward), qidiruv, kontakt import, yashirin chat (secret chat), 2FA parol, guruh yaratish/tahrirlash (so'rovlar tarjima qilinmagan: `Compat.toModern2` ga qo'shish kerak).
+
+## oldtelegram: Telegram for Android 1.3.2 ga yangilandi
+
+- Manba: DrKLO/Telegram `d52ade48` (2013-12-20, "update to 1.3.2"); `oldtelegram/UPSTREAM.txt` APK izohiga shu yerdan olinadi.
+- ActionBarSherlock olib tashlandi, o'rniga `appcompat-v7:21.0.3` + `support-v4:21.0.3` (19.1.0 aar sifatida yo'q). `Theme.TMessages.AlertDialog` bizniki (oq matnli tugmalar tuzatilgan).
+- `tl2` tarjima qatlami (`Compat`, `Codec`, ...) yangi `MessagesStorage.last*Value` / `ApplicationLoader.applicationContext` ga moslandi; MTProto 2.0 `ConnectionsManager` da.
+- Emulatorda ishga tushishi tekshirildi (login ekrani ochiladi, crash yo'q); emulator qadami workflow'dan olib tashlandi.
+- Tekshirilmagan: eski bazadan (1.0 → 1.3.2) yangilanish yo'li, "Updating..." holati, bildirishnomalar.
