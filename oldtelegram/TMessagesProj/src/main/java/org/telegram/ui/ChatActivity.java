@@ -2668,7 +2668,8 @@ public class ChatActivity extends BaseFragment implements SizeNotifierRelativeLa
 
             if (type == 8 || type == 9) {
                 TLRPC.User fwdUser = MessagesController.Instance.users.get(message.messageOwner.fwd_from_id);
-                forwardedUserText.setText(Html.fromHtml(getStringEntry(R.string.From) + " <b>" + Utilities.formatName(fwdUser.first_name, fwdUser.last_name) + "</b>"));
+                String fwdName = fwdUser == null ? "" : Utilities.formatName(fwdUser.first_name, fwdUser.last_name);
+                forwardedUserText.setText(Html.fromHtml(getStringEntry(R.string.From) + " <b>" + fwdName + "</b>"));
             } else if (type == 2 || type == 3 || type == 6 || type == 7) {
 
                 int width = (int)(Math.min(displaySize.x, displaySize.y) / 2.5f);

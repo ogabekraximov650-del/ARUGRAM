@@ -1,0 +1,8 @@
+<resources>
+    <!-- UZ: Android 5+ da Material dialogi: oq fon, aniq ko'rinadigan tugmalar. EN: Material dialog on Android 5+. -->
+    <style name="Theme.TMessages.AlertDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#2481cc</item>
+        <item name="android:textColorPrimary">#222222</item>
+        <item name="android:textColorSecondary">#555555</item>
+    </style>
+</resources>

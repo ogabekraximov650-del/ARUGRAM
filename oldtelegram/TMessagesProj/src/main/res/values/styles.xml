@@ -14,6 +14,7 @@
         <item name="android:listViewStyle">@style/Theme.TMessages.ListView</item>
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector</item>
         <item name="android:editTextStyle">@style/Theme.TMessages.EditText</item>
+        <item name="android:alertDialogTheme">@style/Theme.TMessages.AlertDialog</item>
 
 
         <item name="actionBarStyle">@style/ActionBar.Transparent.TMessages</item>
@@ -23,6 +24,10 @@
         <item name="windowActionBarOverlay">true</item>
         <item name="itemTextAppearance">@style/ActionBar.Transparent.TMessages.Item</item>
     </style>
+
+    <!-- UZ: dialog tugmalari yozuvi oqarib ko'rinmasdi (yangi Android'da eski mavzu). Aniq oq fonli, to'q yozuvli dialog.
+         EN: dialog button labels were washed out on new Android; use an explicit light dialog. -->
+    <style name="Theme.TMessages.AlertDialog" parent="android:Theme.Holo.Light.Dialog.Alert" />
 
     <style name="Theme.TMessages.Gallery" parent="Theme.Sherlock">
         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Gallery</item>
