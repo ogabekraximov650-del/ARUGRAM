@@ -606,6 +606,11 @@ public class MessagesActivity extends BaseFragment implements NotificationCenter
                 searchDialogs(s);
                 if (s.length() != 0) {
                     searchWas = true;
+                    // UZ: ro'yxat tarkibi o'zgargani haqida AVVAL xabar beramiz, aks holda setEmptyView qulaydi (IllegalStateException).
+                    // EN: notify the adapter BEFORE setEmptyView triggers a layout, otherwise ListView throws IllegalStateException.
+                    if (messagesListViewAdapter != null) {
+                        messagesListViewAdapter.notifyDataSetChanged();
+                    }
                     if (messagesListView != null) {
                         if (messagesListView.getPaddingLeft() != (int)(14 * density)) {
                             messagesListView.setPadding((int)(14 * density), messagesListView.getPaddingTop(), (int)(14 * density), messagesListView.getPaddingBottom());
@@ -645,6 +650,9 @@ public class MessagesActivity extends BaseFragment implements NotificationCenter
                 searchDialogs(null);
                 searching = false;
                 searchWas = false;
+                if (messagesListViewAdapter != null) {
+                    messagesListViewAdapter.notifyDataSetChanged();
+                }
                 if (messagesListView != null) {
                     messagesListView.setEmptyView(empryView);
                     searchEmptyView.setVisibility(View.GONE);
