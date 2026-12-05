@@ -10,8 +10,10 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.os.Build;
 import android.util.Base64;
 
 import org.telegram.TL.TLClassStore;
@@ -23,6 +25,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,6 +33,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.TcpConnectionDelegate {
+    public static boolean DEBUG_VERSION = false;
+    public static String APP_HASH = "5bce48dc7d331e62c955669eb7233217";
+    public static String HOCKEY_APP_HASH = "your-hockeyapp-api-key-here";
+
     private HashMap<Integer, Datacenter> datacenters = new HashMap<Integer, Datacenter>();
     private HashMap<Long, ArrayList<Long>> processedMessageIdsSet = new HashMap<Long, ArrayList<Long>>();
     private HashMap<Long, Integer> nextSeqNoInSession = new HashMap<Long, Integer>();
@@ -65,6 +72,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     private boolean updatingDcSettings = false;
     private int updatingDcStartTime = 0;
     private int lastDcUpdateTime = 0;
+    private int currentAppVersion = 0;
 
     public static ConnectionsManager Instance = new ConnectionsManager();
 
@@ -76,6 +84,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     private int nextSleepTimeout = 60000;
 
     public ConnectionsManager() {
+        currentAppVersion = ApplicationLoader.getAppVersion();
         lastOutgoingMessageId = 0;
         movingToDatacenterId = DEFAULT_DATACENTER_ID;
         loadSession();
@@ -1767,12 +1776,14 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         found = true;
 
                         boolean discardResponse = false;
+                        boolean isError = false;
                         if (request.completionBlock != null) {
                             TLRPC.TL_error implicitError = null;
                             if (resultContainer.result instanceof TLRPC.TL_gzip_packed) {
                                 TLRPC.TL_gzip_packed packet = (TLRPC.TL_gzip_packed)resultContainer.result;
                                 TLObject uncomressed = Utilities.decompress(packet.packed_data, request.rawRequest);
                                 if (uncomressed == null) {
+                                    System.gc();
                                     uncomressed = Utilities.decompress(packet.packed_data, request.rawRequest);
                                 }
                                 if (uncomressed == null) {
@@ -1851,6 +1862,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
                             if (!discardResponse) {
                                 if (implicitError != null || resultContainer.result instanceof TLRPC.TL_error) {
+                                    isError = true;
                                     request.completionBlock.run(null, implicitError != null ? implicitError : (TLRPC.TL_error) resultContainer.result);
                                 } else {
                                     request.completionBlock.run(resultContainer.result, null);
@@ -1858,6 +1870,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                             }
 
                             if (implicitError != null && implicitError.code == 401) {
+                                isError = true;
                                 if (datacenter.datacenterId == currentDatacenterId || datacenter.datacenterId == movingToDatacenterId) {
                                     if ((request.flags & RPCRequest.RPCRequestClassGeneric) != 0) {
                                         Utilities.RunOnUIThread(new Runnable() {
@@ -1881,6 +1894,15 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                         }
 
                         if (!discardResponse) {
+                            if (request.initRequest && !isError) {
+                                if (datacenter.lastInitVersion != currentAppVersion) {
+                                    datacenter.lastInitVersion = currentAppVersion;
+                                    saveSession();
+                                    FileLog.e("tmessages", "init connection completed");
+                                } else {
+                                    FileLog.e("tmessages", "rpc is init, but init connection already completed");
+                                }
+                            }
                             rpcCompleted(resultMid);
                         } else {
                             request.runningMessageId = 0;
@@ -2289,6 +2311,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
             MessageKeyData keyData = Utilities.generateMessageKeyDataV2(datacenter.authKey, messageKey, true);
 
             byte[] messageData = is.readData(data.length - 24);
+
             messageData = Utilities.aesIgeEncryption(messageData, keyData.aesKey, keyData.aesIv, false, false);
             if (messageData == null) {
                 FileLog.e("tmessages", "Error: can't decrypt message data " + connection);
@@ -2316,6 +2339,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
 
             long messageId = messageIs.readInt64();
             int messageSeqNo = messageIs.readInt32();
+            int messageLength = messageIs.readInt32();
 
             if (isMessageIdProcessed(messageSessionId, messageId)) {
                 doNotProcess = true;
@@ -2330,9 +2354,19 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                 set.add(messageId);
             }
 
-            if (!doNotProcess) {
-                int messageLength = messageIs.readInt32();
+            byte[] realMessageKeyFull = Utilities.computeSHA1(messageData, 0, Math.min(messageLength + 32, messageData.length));
+            if (realMessageKeyFull == null) {
+                return;
+            }
+            byte[] realMessageKey = new byte[16];
+            System.arraycopy(realMessageKeyFull, realMessageKeyFull.length - 16, realMessageKey, 0, 16);
 
+            if (!Arrays.equals(messageKey, realMessageKey)) {
+                FileLog.e("tmessages", "***** Error: invalid message key");
+                return;
+            }
+
+            if (!doNotProcess) {
                 int constructor = messageIs.readInt32();
                 TLObject message = TLClassStore.Instance().TLdeserialize(messageIs, constructor, getRequestWithMessageId(messageId));
 
