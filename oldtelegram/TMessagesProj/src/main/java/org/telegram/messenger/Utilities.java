@@ -75,6 +75,16 @@ public class Utilities {
     static final Class<?>[] constructorSignature = new Class[] {Context.class, AttributeSet.class};
 
     public static int externalCacheNotAvailableState = 0;
+    /** UZ: boshqa ilovaga (pleyerga) fayl berish uchun FileProvider manzili / EN: content:// URI for handing a file to another app (player) */
+    public static android.net.Uri fileUri(File f) {
+        try {
+            return android.support.v4.content.FileProvider.getUriForFile(ApplicationLoader.applicationContext,
+                    ApplicationLoader.applicationContext.getPackageName() + ".fileprovider", f);
+        } catch (Exception e) {
+            return android.net.Uri.fromFile(f);
+        }
+    }
+
     public static File getCacheDir() {
         if (externalCacheNotAvailableState == 1 || externalCacheNotAvailableState == 0 && Environment.getExternalStorageState().startsWith(Environment.MEDIA_MOUNTED)) {
             externalCacheNotAvailableState = 1;

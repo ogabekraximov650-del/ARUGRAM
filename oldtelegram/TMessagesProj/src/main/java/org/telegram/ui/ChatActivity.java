@@ -3394,7 +3394,8 @@ public class ChatActivity extends BaseFragment implements SizeNotifierRelativeLa
                                     if (f.exists()) {
                                         try {
                                             Intent intent = new Intent(Intent.ACTION_VIEW);
-                                            intent.setDataAndType(Uri.fromFile(f), "video/mp4");
+                                            intent.setDataAndType(Utilities.fileUri(f), "video/mp4");
+                                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                             startActivity(intent);
                                         } catch (Exception e) {
                                             AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
@@ -3417,7 +3418,8 @@ public class ChatActivity extends BaseFragment implements SizeNotifierRelativeLa
                                     if (cacheFile.exists()) {
                                         try {
                                             Intent intent = new Intent(Intent.ACTION_VIEW);
-                                            intent.setDataAndType(Uri.fromFile(cacheFile), "video/mp4");
+                                            intent.setDataAndType(Utilities.fileUri(cacheFile), "video/mp4");
+                                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                             startActivity(intent);
                                         } catch (Exception e) {
                                             AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
@@ -3527,7 +3529,8 @@ public class ChatActivity extends BaseFragment implements SizeNotifierRelativeLa
                                     if (f.exists()) {
                                         try {
                                             Intent intent = new Intent(Intent.ACTION_VIEW);
-                                            intent.setDataAndType(Uri.fromFile(f), "video/mp4");
+                                            intent.setDataAndType(Utilities.fileUri(f), "video/mp4");
+                                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                             startActivity(intent);
                                         } catch (Exception e) {
                                             AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
@@ -3551,7 +3554,8 @@ public class ChatActivity extends BaseFragment implements SizeNotifierRelativeLa
                                     if (cacheFile.exists()) {
                                         try {
                                             Intent intent = new Intent(Intent.ACTION_VIEW);
-                                            intent.setDataAndType(Uri.fromFile(cacheFile), "video/*");
+                                            intent.setDataAndType(Utilities.fileUri(cacheFile), "video/*");
+                                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                             startActivity(intent);
                                         } catch (Exception e) {
                                             AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);

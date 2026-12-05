@@ -24,7 +24,7 @@ import java.net.URLConnection;
 import java.util.Scanner;
 
 public class FileLoadOperation {
-    private int downloadChunkSize = 1024 * 32;
+    private int downloadChunkSize = 1024 * 512;
 
     public int datacenter_id;
     public TLRPC.InputFileLocation location;

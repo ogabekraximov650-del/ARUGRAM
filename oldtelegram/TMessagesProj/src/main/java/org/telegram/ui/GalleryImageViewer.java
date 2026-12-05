@@ -907,7 +907,8 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
                                 File f = new File(message.messageOwner.attachPath);
                                 if (f.exists()) {
                                     Intent intent = new Intent(Intent.ACTION_VIEW);
-                                    intent.setDataAndType(Uri.fromFile(f), "video/mp4");
+                                    intent.setDataAndType(Utilities.fileUri(f), "video/mp4");
+                                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                     startActivity(intent);
                                 } else {
                                     loadFile = true;
@@ -916,7 +917,8 @@ public class GalleryImageViewer extends AbstractGalleryActivity implements Notif
                                 File cacheFile = new File(Utilities.getCacheDir(), fileName);
                                 if (cacheFile.exists()) {
                                     Intent intent = new Intent(Intent.ACTION_VIEW);
-                                    intent.setDataAndType(Uri.fromFile(cacheFile), "video/mp4");
+                                    intent.setDataAndType(Utilities.fileUri(cacheFile), "video/mp4");
+                                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                     startActivity(intent);
                                 } else {
                                     loadFile = true;
