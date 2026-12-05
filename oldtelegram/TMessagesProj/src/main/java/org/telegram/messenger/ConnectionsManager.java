@@ -55,7 +55,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
     public int movingToDatacenterId;
     private long lastOutgoingMessageId = 0;
     private int useDifferentBackend = 0;
-    private final int SESSION_VERSION = 2;
+    private final int SESSION_VERSION = 3;
     public int timeDifference = 0;
     public int currentPingTime;
     private int lastDestroySessionRequestTime;
