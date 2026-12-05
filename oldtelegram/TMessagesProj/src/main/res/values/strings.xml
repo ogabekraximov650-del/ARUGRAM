@@ -106,6 +106,7 @@
     <string name="YouLeft">Siz bu guruhni tark etdingiz</string>
     <string name="DeleteThisGroup">Bu guruhni o\'chirish</string>
     <string name="SlideToCancel">BEKOR QILISH UCHUN SURING</string>
+    <string name="SaveToDownloads">Yuklamalarga saqlash</string>
 
     <!--notification-->
     <string name="EncryptedChatRequested">Maxfiy suhbat so\'raldi</string>
@@ -243,6 +244,7 @@
     <string name="SendByEnter">Enter bilan yuborish</string>
     <string name="TerminateAllSessions">Boshqa barcha seanslarni tugatish</string>
     <string name="AutomaticPhotoDownload">RASMLARNI AVTOMATIK YUKLASH</string>
+    <string name="AutomaticAudioDownload">AUDIONI AVTOMATIK YUKLASH</string>
     <string name="AutomaticPhotoDownloadGroups">Guruhlar</string>
     <string name="AutomaticPhotoDownloadPrivateChats">Shaxsiy suhbatlar</string>
     <string name="Events">HODISALAR</string>
@@ -306,7 +308,7 @@
     <string name="ActionYouCreateGroup">Siz guruhni yaratdingiz</string>
     <string name="ActionKickUserYou">un1 sizni chiqardi</string>
     <string name="ActionAddUserYou">un1 sizni qo\'shdi</string>
-    <string name="UnsuppotedMedia">Bu xabar Telegramning sizdagi versiyasida qo\'llab-quvvatlanmaydi.</string>
+    <string name="UnsuppotedMedia">Bu xabar Telegramning sizdagi versiyasida qo\'llab-quvvatlanmaydi. Ko\'rish uchun ilovani yangilang: http://telegram.org/update</string>
     <string name="AttachPhoto">Rasm</string>
     <string name="AttachVideo">Video</string>
     <string name="AttachLocation">Joylashuv</string>

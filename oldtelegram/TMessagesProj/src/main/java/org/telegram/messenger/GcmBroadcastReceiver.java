@@ -14,34 +14,77 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.PowerManager;
 
+import org.json.JSONObject;
+import org.telegram.ui.ApplicationLoader;
+
 public class GcmBroadcastReceiver extends BroadcastReceiver {
 
     public static final int NOTIFICATION_ID = 1;
+    private static PowerManager.WakeLock wakeLock = null;
+    private static final Integer sync = 1;
 
     @Override
     public void onReceive(final Context context, final Intent intent) {
         FileLog.d("tmessages", "GCM received intent: " + intent);
 
         if (intent.getAction().equals("com.google.android.c2dm.intent.RECEIVE")) {
-            PowerManager pm = (PowerManager)context.getSystemService(Context.POWER_SERVICE);
-            final PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lock");
-            wl.acquire();
+            synchronized (sync) {
+                try {
+                    if (wakeLock == null) {
+                        PowerManager pm = (PowerManager)context.getSystemService(Context.POWER_SERVICE);
+                        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lock");
+                    }
+                    if (!wakeLock.isHeld()) {
+                        wakeLock.acquire(5000);
+                    }
+                } catch (Exception e) {
+                    try {
+                        if (wakeLock != null) {
+                            wakeLock.release();
+                        }
+                    } catch (Exception e2) {
+                        FileLog.e("tmessages", e2);
+                    }
+                    FileLog.e("tmessages", e);
+                }
+            }
 
-//            SharedPreferences preferences = context.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
-//            boolean globalEnabled = preferences.getBoolean("EnableAll", true);
-//            if (!globalEnabled) {
-//                FileLog.d("tmessages", "GCM disabled");
-//                return;
-//            }
-
-            Thread thread = new Thread(new Runnable() {
+            Utilities.RunOnUIThread(new Runnable() {
+                @Override
                 public void run() {
-                    ConnectionsManager.Instance.resumeNetworkMaybe();
-                    wl.release();
+                    ApplicationLoader.postInitApplication();
+
+                    AwakeService.startService();
+
+                    try {
+                        String key = intent.getStringExtra("loc_key");
+                        if ("DC_UPDATE".equals(key)) {
+                            String data = intent.getStringExtra("custom");
+                            JSONObject object = new JSONObject(data);
+                            int dc = object.getInt("dc");
+                            String addr = object.getString("addr");
+                            String[] parts = addr.split(":");
+                            if (parts.length != 2) {
+                                return;
+                            }
+                            String ip = parts[0];
+                            int port = Integer.parseInt(parts[1]);
+                            ConnectionsManager.getInstance().applyDcPushUpdate(dc, ip, port);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e("tmessages", e);
+                    }
+
+                    /*SharedPreferences preferences = context.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+                    boolean globalEnabled = preferences.getBoolean("EnableAll", true);
+                    if (!globalEnabled) {
+                        FileLog.d("tmessages", "GCM disabled");
+                        return;
+                    }*/
+
+                    ConnectionsManager.getInstance().resumeNetworkMaybe();
                 }
             });
-            thread.setPriority(Thread.MAX_PRIORITY);
-            thread.start();
         } else if (intent.getAction().equals("com.google.android.c2dm.intent.REGISTRATION")) {
             String registration = intent.getStringExtra("registration_id");
             if (intent.getStringExtra("error") != null) {

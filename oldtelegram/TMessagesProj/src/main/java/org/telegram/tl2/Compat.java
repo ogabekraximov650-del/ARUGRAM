@@ -1076,7 +1076,7 @@ public class Compat {
             r.mtime = o.i("mtime");
             byte[] raw = (byte[]) o.get("bytes");
             if (raw != null) {
-                org.telegram.messenger.ByteBufferDesc bb = org.telegram.messenger.BuffersStorage.Instance.getFreeBuffer(raw.length);
+                org.telegram.messenger.ByteBufferDesc bb = org.telegram.messenger.BuffersStorage.getInstance().getFreeBuffer(raw.length);
                 bb.buffer.put(raw);
                 bb.buffer.position(0);
                 r.bytes = bb;
