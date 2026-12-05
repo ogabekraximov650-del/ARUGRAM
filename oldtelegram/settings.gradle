@@ -7,5 +7,3 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'oldtelegram'
 include ':TMessagesProj'
-// ActionBarSherlock 4.4.0 manba kodi CI'da (`oldtelegram.yml`) klonlanadi (eski 2013 ko'rinishi saqlansin).
-include ':actionbarsherlock'

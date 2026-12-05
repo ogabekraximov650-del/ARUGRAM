@@ -35,55 +35,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ── ActionBarSherlock 4.4.0 (2013-yilgi tepa panel; ko'rinish o'zgarmasligi uchun manba kodi bilan) ──
-      - name: ActionBarSherlock 4.4.0 manbasi
-        run: |
-          git clone --depth 1 --branch 4.4.0 https://github.com/JakeWharton/ActionBarSherlock.git "$RUNNER_TEMP/abs"
-          cp -r "$RUNNER_TEMP/abs/actionbarsherlock" actionbarsherlock
-          ls actionbarsherlock
-          # AGP 8: manifestdagi `package` va `uses-sdk` taqiqlangan.
-          sed -i -E 's/ package="[^"]*"//; /<uses-sdk/d' actionbarsherlock/AndroidManifest.xml
-          # Yangi android.jar'da yo'q (yashirin) atributlar: resurs yig'ilmay qoladi.
-          grep -rln 'android:popupPromptView' actionbarsherlock/res | xargs -r sed -i '/android:popupPromptView/d'
-          cat actionbarsherlock/AndroidManifest.xml
-          # Zamonaviy support-v4 / Android SDK'da yo'q bo'lgan eski chaqiruvlar (ko'rinishga ta'siri yo'q).
-          ABSSRC=actionbarsherlock/src
-          sed -i 's/mFragments\.mAdded/getSupportFragmentManager().getFragments()/g' $ABSSRC/android/support/v4/app/Watson.java
-          sed -i '/import android.support.v4.view.KeyEventCompat;/d; s/KeyEventCompat\.hasNoModifiers(event)/event.hasNoModifiers()/g' $ABSSRC/com/actionbarsherlock/widget/SearchView.java
-          sed -i '/import android.util.FloatMath;/d; s/FloatMath\.floor(/Math.floor(/g; s/FloatMath\.ceil(/Math.ceil(/g' $ABSSRC/com/actionbarsherlock/internal/nineoldandroids/view/animation/AnimatorProxy.java
-          cat > actionbarsherlock/build.gradle <<'GRADLE'
-          apply plugin: 'com.android.library'
-          android {
-              namespace 'com.actionbarsherlock'
-              compileSdk 34
-              defaultConfig { minSdk 21 }
-              buildFeatures { buildConfig true }
-              sourceSets {
-                  main {
-                      manifest.srcFile 'AndroidManifest.xml'
-                      java.srcDirs = ['src']
-                      res.srcDirs = ['res']
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_1_8
-                  targetCompatibility JavaVersion.VERSION_1_8
-              }
-              lint { abortOnError false }
-          }
-          dependencies {
-              implementation 'com.android.support:support-v4:28.0.0'
-          }
-          GRADLE
-          sed -i 's/^          //' actionbarsherlock/build.gradle
-
       # ── Telegram API kalitlari (GitHub Secrets) — eski kodda qattiq yozilgan qiymatlar almashtiriladi ──
       - name: API id va hash
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
-          F=TMessagesProj/src/main/java/org/telegram/ui/ScreenSlidePageFragmentPhone.java
+          F=TMessagesProj/src/main/java/org/telegram/ui/LoginActivityPhoneView.java
           if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
             sed -i "s/req.api_hash = \"[0-9a-f]*\";/req.api_hash = \"$TG_API_HASH\";/; s/req.api_id = [0-9]*;/req.api_id = $TG_API_ID;/" "$F"
             sed -i "s/API_ID = [0-9]*;/API_ID = $TG_API_ID;/" TMessagesProj/src/main/java/org/telegram/messenger/ConnectionsManager.java
@@ -117,6 +75,24 @@ jobs:
           "$APKSIGNER" verify --print-certs "$OUT/oldtelegram-2013-$N.apk" | head -3
           ls -la "$OUT"
           echo "dir=$OUT" >> "$GITHUB_OUTPUT"
+
+      # ── EMULATOR (Android 10, x86): o'rnatish xatosi, ochilishi va skrinshot ──
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator sinovi
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86
+          target: default
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: ${{ github.workspace }}
+          script: bash oldtelegram/ci/emulator_test.sh "${{ steps.apk.outputs.dir }}/oldtelegram-2013-${{ github.run_number }}.apk" "${{ runner.temp }}/emu"
 
       # ── TELEGRAM: "SAQLANGAN XABARLAR"GA YUBORISH (android-native.yml dagidek) ──
       - uses: actions/setup-python@v7
@@ -153,4 +129,5 @@ jobs:
           name: oldtelegram-${{ github.run_number }}
           path: |
             ${{ steps.apk.outputs.dir }}
+            ${{ runner.temp }}/emu
           retention-days: 30

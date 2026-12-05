@@ -1,6 +1,6 @@
 repo=DrKLO/Telegram
-commit=90d8e8a3
-date=2013-11-04
+commit=d52ade48
+date=2013-12-20
 year=2013
-title=update to 1.2.7
-version=1.2.7
+title=update to 1.3.2
+version=1.3.2
