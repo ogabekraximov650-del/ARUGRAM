@@ -23,6 +23,7 @@
     <string name="Chats">Chats</string>
     <string name="Search">Search</string>
     <string name="NewMessages">New messages</string>
+    <string name="YouHaveNewMessage">You have a new message</string>
     <string name="Settings">Settings</string>
     <string name="Contacts">Contacts</string>
     <string name="SearchMsgHint">Search chats</string>
