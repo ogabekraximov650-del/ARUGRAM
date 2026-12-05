@@ -18,6 +18,10 @@ public class PasswordSrp {
 
     /** UZ: account.getPassword so'rovi / EN: account.getPassword request */
     public static class GetPassword extends TLObject {
+        @Override
+        public Class<? extends TLObject> responseClass() {
+            return Info.class;
+        }
     }
 
     /** UZ: auth.checkPassword so'rovi / EN: auth.checkPassword request */
@@ -25,6 +29,11 @@ public class PasswordSrp {
         public long srpId;
         public byte[] a;
         public byte[] m1;
+
+        @Override
+        public Class<? extends TLObject> responseClass() {
+            return org.telegram.TL.TLRPC.TL_auth_authorization.class;
+        }
     }
 
     /** UZ: account.password javobi (SRP parametrlari) / EN: account.password response (SRP parameters) */

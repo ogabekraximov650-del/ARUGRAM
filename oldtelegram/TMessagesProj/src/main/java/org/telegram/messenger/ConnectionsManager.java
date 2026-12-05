@@ -1845,6 +1845,7 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
                                     }
                                     implicitError = new TLRPC.TL_error();
                                     implicitError.code = -1000;
+                                    implicitError.text = "INVALID_RESPONSE_CLASS " + (request.rawRequest == null ? "null" : request.rawRequest.getClass().getSimpleName());
                                 }
                             }
 
