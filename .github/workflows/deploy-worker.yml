@@ -141,7 +141,13 @@ jobs:
             fi
           fi
           # Neon (Postgres): GitHub Secret `NEON_URL` (postgresql://...) berilsa baza Neon'ga o'tadi (gateway kaliti — SUPABASE_DBK). Bo'sh bo'lsa — Supabase.
-          put NEON_URL "${{ secrets.NEON_URL }}"
+          # Baza Supabase'ga qaytarildi (2026-12-05): Neon sirri yo'q qilinadi, shunda worker `supabase_cfg` orqali Supabase'ga ulanadi.
+          # Neon'ga qaytish uchun `tool/migrate/neon.enc` ni qaytaring yoki GitHub Secret `NEON_URL` bering.
+          if [ -n "${{ secrets.NEON_URL }}" ]; then
+            put NEON_URL "${{ secrets.NEON_URL }}"
+          else
+            wrangler secret delete NEON_URL --env production --force || true
+          fi
           # Neon ulanish qatori shifrlangan faylda: `tool/migrate/neon.enc` (JSON {"url"}, AES-256-CBC/PBKDF2, kalit — ENCODE_TOKEN). Berilsa GitHub Secret'dan USTUN.
           if [ -f ../tool/migrate/neon.enc ]; then
             K=$(printf '%s' "${{ secrets.ENCODE_TOKEN }}" | tr -d '[:space:]')
