@@ -3080,7 +3080,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     markUpdated();
                 }
             }
-        }, 25000, false);
+        }, 25000);
         TLRPC.TL_updates_getDifference req = new TLRPC.TL_updates_getDifference();
         req.pts = MessagesStorage.lastPtsValue;
         req.date = MessagesStorage.lastDateValue;

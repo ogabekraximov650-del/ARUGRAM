@@ -245,11 +245,11 @@ public class Compat {
             return r;
         } else if (s != null && s.is("userStatusOffline")) {
             TLRPC.TL_userStatusOffline r = new TLRPC.TL_userStatusOffline();
-            r.was_online = s.i("was_online");
+            r.expires = s.i("was_online");
             return r;
         } else if (s != null) {
             TLRPC.TL_userStatusOffline r = new TLRPC.TL_userStatusOffline();
-            r.was_online = (int) (System.currentTimeMillis() / 1000) - 86400;
+            r.expires = (int) (System.currentTimeMillis() / 1000) - 86400;
             return r;
         }
         return new TLRPC.TL_userStatusEmpty();
@@ -1074,7 +1074,13 @@ public class Compat {
             TLRPC.TL_upload_file r = new TLRPC.TL_upload_file();
             r.type = new TLRPC.TL_storage_fileUnknown();
             r.mtime = o.i("mtime");
-            r.bytes = (byte[]) o.get("bytes");
+            byte[] raw = (byte[]) o.get("bytes");
+            if (raw != null) {
+                org.telegram.messenger.ByteBufferDesc bb = org.telegram.messenger.BuffersStorage.Instance.getFreeBuffer(raw.length);
+                bb.buffer.put(raw);
+                bb.buffer.position(0);
+                r.bytes = bb;
+            }
             return r;
         }
         return null;

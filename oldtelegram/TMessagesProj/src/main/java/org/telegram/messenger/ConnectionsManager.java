@@ -606,6 +606,10 @@ public class ConnectionsManager implements Action.ActionDelegate, TcpConnection.
         return performRpc(rpc, completionBlock, progressBlock, null, requiresCompletion, requestClass, datacenterId);
     }
 
+    TLObject wrapInLayer(TLObject object, int datacenterId, RPCRequest request) {
+        return wrapInLayer(object);
+    }
+
     TLObject wrapInLayer(TLObject object) {
         TLObject wrapped = org.telegram.tl2.Compat.wrap(object);
         return wrapped != null ? wrapped : object;
