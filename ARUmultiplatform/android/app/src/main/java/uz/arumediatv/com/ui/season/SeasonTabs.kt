@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -262,6 +263,8 @@ private fun clockMs(ms: Long): String {
 @Composable
 fun EpisodesTab(
     canWatch: Boolean,
+    animeId: Long = 0,
+    seasonId: Long = 0,
     subscribed: Boolean = true,
     filtered: Boolean = false,
     loading: Boolean,
@@ -288,7 +291,7 @@ fun EpisodesTab(
             }
             Column(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare, locked = !subscribed && !e.free) }
+                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare, locked = !subscribed && !e.free, animeId = animeId, seasonId = seasonId) }
                 }
             }
         }
@@ -296,7 +299,7 @@ fun EpisodesTab(
 }
 
 @Composable
-private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, locked: Boolean = false) {
+private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, locked: Boolean = false, animeId: Long = 0, seasonId: Long = 0) {
     val shape = RoundedCornerShape(16.dp)
     var expanded by remember { mutableStateOf(false) }
     var showFrames by remember { mutableStateOf(false) }
@@ -366,7 +369,7 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
                 Icon(AruIcons.Share, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
             }
             // Kadrlar: shu qismning kadri (galereya belgisi) — ulashish va yuklash tugmalarining O'RTASIDA.
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { showFrames = true }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { showFrames = !showFrames }, contentAlignment = Alignment.Center) {
                 Icon(AruIcons.Frames, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
             }
             // Yuklash holati: bosilsa sifatlar ochiladi (adashib katta yuklash boshlanmasin).
@@ -385,29 +388,13 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
             }
             Spacer(Modifier.width(8.dp))
         }
-        if (showFrames) {
-            AlertDialog(
-                onDismissRequest = { showFrames = false },
-                containerColor = AruColors.Card,
-                shape = RoundedCornerShape(20.dp),
-                title = { Text("${e.number}-qism kadri", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
-                text = {
-                    if (hist != null) {
-                        Column {
-                            uz.arumediatv.com.ui.library.HistoryFrame(hist, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(AruColors.CardAlt))
-                            Text("${clockMs(hist.positionMs)} dan davom etasiz", color = AruColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                        }
-                    } else Text("Bu qism hali ko'rilmagan — kadr yo'q", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-                },
-                confirmButton = { TextButton(onClick = { showFrames = false }) { Text("Yopish", color = AruColors.Accent, fontWeight = FontWeight.Bold) } },
-            )
-        }
         if (resumable) {
             Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Brush.horizontalGradient(listOf(AruColors.Accent, AruColors.Accent2))))
             }
             Spacer(Modifier.height(10.dp))
         }
+        if (showFrames) FramesPanel(animeId, seasonId, e.id)
         if (expanded) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
                 e.qualities.forEach { q -> QualityRow(e, q, { onPlay(e, q) }, { onDeleted(e, q) }) }
@@ -699,4 +686,39 @@ fun EpisodeListSheet(episodes: List<Episode>, currentId: Long?, onPick: (Episode
                 }
             }
         }    }
+}
+
+/** Qism kadrlari (Telegram slaydshou kadrlari): yuklash paneli kabi tile ostida ochiladi; o'ngga-chapga surib ko'riladi (Telegram slaydshousidagidek). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FramesPanel(animeId: Long, seasonId: Long, epId: Long) {
+    var frames by remember(epId) { mutableStateOf<List<ByteArray>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(animeId, seasonId, epId) { frames = uz.arumediatv.com.data.EpisodeFrames.load(animeId, seasonId, epId) }
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        val l = frames
+        when {
+            l == null -> Text("Kadrlar yuklanmoqda…", color = AruColors.TextDim, fontSize = 12.sp)
+            l.isEmpty() -> Text("Bu qism uchun kadrlar hali tayyor emas", color = AruColors.TextDim, fontSize = 12.sp)
+            else -> {
+                val pager = androidx.compose.foundation.pager.rememberPagerState { l.size }
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { i ->
+                        val bmp = remember(l[i]) { uz.arumediatv.com.data.EpisodeFrames.decode(l[i], 1280) }
+                        if (bmp != null) androidx.compose.foundation.Image(
+                            bmp.asImageBitmap(), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Text(
+                        "${pager.currentPage + 1}/${l.size}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(l.size) { i ->
+                            Box(Modifier.size(if (i == pager.currentPage) 7.dp else 5.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.45f)))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

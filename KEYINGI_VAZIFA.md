@@ -8208,3 +8208,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - **O'CHIQ:** hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi.
 - **Obunasiz pullik qism bosilsa:** to'liq ekranli "Obuna kerak" EMAS — faqat pleyer oynasida "Obuna sotib olish" tugmasi; pastda ma'lumot, qismlar, bo'limlar va izohlar ko'rinib turadi. Server to'sig'i (`paid_episode_denied`) o'zgarmadi.
 - **Fayllar:** `worker/src/lib.rs`; Kotlin: `AuthService.kt`, `SyncQueue.kt`, `AppServices.kt`, `SeasonData.kt` (`Episode.free`), `ProfileOverlays.kt`, `SeasonScreen.kt`, `SeasonTabs.kt`; web: `sync.js`, `services/user-settings.js`, `screens/settings.js`, `player/player-screen.js`, `css/player.css`.
+
+## Qism kadrlari tugmasi (Telegram slaydshou kadrlari) — 2026-12
+
+- Qism qatorida ulashish va yuklash orasida galereya belgisi. Bosilsa yuklash paneli kabi qator ostida ochiladi va Telegram posti uchun olingan 2..10 ta kadr o'ngga-chapga surib ko'riladi (hisoblagich, nuqtalar).
+- Worker: `GET /api/epizods/<a>/<s>/<e>/frames` (`announce::frames_stream`) — saqlangan shifrlangan kadr hujjatini (`epizod_db.collage_*`) ochib `[4 bayt uzunlik][JPEG]` oqimi qaytaradi; kadr yo'q bo'lsa 404. Yo'l `/api/epizods/` ostida (anon-capable ro'yxat o'zgarmadi).
+- Ilova: `data/EpisodeFrames.kt` (disk keshi `frames_<a>_<s>_<e>.bin`), `SeasonTabs.kt` `FramesPanel`. Web: `player-screen.js` `showFrames`, `css/player.css`.

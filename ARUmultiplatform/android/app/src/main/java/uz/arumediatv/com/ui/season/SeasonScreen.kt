@@ -602,7 +602,7 @@ fun SeasonScreen(
                         },
                     )
                     1 -> EpisodesTab(
-                        canWatch = canWatch, loading = loadingEps, episodes = visible, subscribed = sub, filtered = byAccount && !sub,
+                        canWatch = canWatch, loading = loadingEps, episodes = visible, animeId = season.animeId, seasonId = season.seasonId, subscribed = sub, filtered = byAccount && !sub,
                         currentId = current?.id, currentQuality = chosenQuality?.takeIf { chosenEp == current?.id },
                         onPlay = { e, q ->
                             if (q != null) { chosenQuality = q; chosenEp = e.id }

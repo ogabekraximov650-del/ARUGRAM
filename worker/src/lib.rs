@@ -16942,6 +16942,13 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                     };
                 }
 
+                // Qism kadrlari (Telegram slaydshou posti uchun olingan 2..10 ta kadr): ochilgan holda, `[u32 uzunlik][JPEG]...` oqimi.
+                if parts.len() == 4 && parts[3] == "frames" && method == Method::Get {
+                    let ids: Vec<i64> = parts[..3].iter().filter_map(|p| p.parse().ok()).collect();
+                    if ids.len() != 3 { return json_resp(&json!({"error": "Noto'g'ri manzil"}), 400); }
+                    return announce::frames_stream(&env, ids[0], ids[1], ids[2]).await;
+                }
+
                 if parts.len() == 2 && method == Method::Get {
                     let res = turso_exec(&env,
                         "SELECT * FROM epizod_db WHERE anime_id = ? AND season_id = ? ORDER BY epizod_number ASC",

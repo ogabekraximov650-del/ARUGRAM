@@ -383,6 +383,24 @@ async fn stored_collage(env: &Env, a: i64, s: i64, e: i64) -> Option<Vec<Vec<u8>
     split_frames(&decrypt(&bytes, &key)).ok()
 }
 
+/// `GET /api/epizods/<a>/<s>/<e>/frames`: qismning saqlangan kadrlari (ilova/veb "Kadrlar" oynasi). Javob: `[4 bayt uzunlik (big-endian)][JPEG]` takrori.
+/// Kadrlar o'zgarmaydi — kesh uzoq. Yo'q bo'lsa 404.
+pub(crate) async fn frames_stream(env: &Env, a: i64, s: i64, e: i64) -> Result<Response> {
+    let Some(frames) = stored_collage(env, a, s, e).await else {
+        return Response::error("{\"error\":\"kadrlar yo'q\"}", 404);
+    };
+    let mut out: Vec<u8> = Vec::with_capacity(frames.iter().map(|f| f.len() + 4).sum());
+    for f in &frames {
+        out.extend_from_slice(&(f.len() as u32).to_be_bytes());
+        out.extend_from_slice(f);
+    }
+    let mut r = Response::from_bytes(out)?;
+    let h = r.headers_mut();
+    let _ = h.set("Content-Type", "application/octet-stream");
+    let _ = h.set("Cache-Control", "public, max-age=3600");
+    Ok(r)
+}
+
 async fn post(env: &Env, ch: i64, a: i64, s: i64, e: i64) -> std::result::Result<(), String> {
     let (season, text, markup) = compose(env, a, s, e).await?;
     // Qism uchun kadrlar saqlangan bo'lsa (shifrlangan hujjat, `epizod_db.collage_file_id`) — worker shifrdan yechib, afisha O'RNIGA albom qiladi.

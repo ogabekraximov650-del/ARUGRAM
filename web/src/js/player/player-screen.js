@@ -6,7 +6,7 @@
 // Telegram orqali keladi (`source.js` + `engine.js`).
 
 import { createEnhancer } from './enhance.js';
-import { api, imageUrl, currentUser } from '../api.js';
+import { api, imageUrl, currentUser, API_BASE } from '../api.js';
 import { openBilling } from '../screens/billing.js';
 import { onSettings } from '../services/user-settings.js';
 import { push, back as routerBack } from '../router.js';
@@ -343,18 +343,32 @@ function buildPlayer(el, route, season, opts) {
         <div class="dlb" data-k="${esc(epKey(e))}"></div>
       </div>
       <div class="dlq" hidden></div>
+      <div class="frq" hidden></div>
       ${resumable ? `<div class="bar"><div class="fill" style="width:${(frac * 100).toFixed(1)}%"></div></div>` : ''}
     </div>`;
   }
 
-  /** Qism kadri (galereya tugmasi: ulashish va yuklash orasida). */
-  async function showFrame(e) {
-    const u = await thumbOfEpisode(e).catch(() => null);
-    mdDialog({
-      title: `${epNum(e)}-qism kadri`,
-      html: u ? `<img src="${u}" style="width:100%;border-radius:12px;display:block">` : "<div style=\"opacity:.7\">Kadr hali tayyor emas</div>",
-      dismiss: 'Yopish',
-    });
+  /** Qism kadrlari (Telegram slaydshou kadrlari): qator ostida ochiladi, o'ngga-chapga surib ko'riladi. */
+  async function showFrames(e, box) {
+    box.dataset.ok = '1';
+    box.innerHTML = '<div class="frs">Kadrlar yuklanmoqda\u2026</div>';
+    let urls = [];
+    try {
+      const r = await fetch(`${API_BASE}/api/epizods/${A}/${S}/${epId(e)}/frames`);
+      if (r.ok) {
+        const b = new Uint8Array(await r.arrayBuffer());
+        for (let p = 0; p + 4 <= b.length;) {
+          const n = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0; p += 4;
+          if (n < 3 || p + n > b.length) break;
+          urls.push(URL.createObjectURL(new Blob([b.slice(p, p + n)], { type: 'image/jpeg' }))); p += n;
+        }
+      }
+    } catch (_) { /* */ }
+    if (disposed) return;
+    if (!urls.length) { box.dataset.ok = ''; box.innerHTML = '<div class="frs">Bu qism uchun kadrlar hali tayyor emas</div>'; return; }
+    box.innerHTML = `<div class="frp">${urls.map((u) => `<img src="${u}" alt="">`).join('')}</div><div class="frc">1/${urls.length}</div>`;
+    const sc = box.querySelector('.frp'); const cn = box.querySelector('.frc');
+    sc.addEventListener('scroll', () => { cn.textContent = `${Math.round(sc.scrollLeft / sc.clientWidth) + 1}/${urls.length}`; }, { passive: true });
   }
 
   function shareEpisode(e) {
@@ -402,7 +416,11 @@ function buildPlayer(el, route, season, opts) {
         else playEpisode(e, { resumeMs: savedPosMs(e) });
       });
       n.querySelector('.share').addEventListener('click', () => e && shareEpisode(e));
-      n.querySelector('.frm').addEventListener('click', () => e && showFrame(e));
+      n.querySelector('.frm').addEventListener('click', () => {
+        const q = n.querySelector('.frq');
+        q.hidden = !q.hidden;
+        if (!q.hidden && e && !q.dataset.ok) showFrames(e, q);
+      });
       n.querySelector('.dlb').addEventListener('click', () => {
         const q = n.querySelector('.dlq');
         q.hidden = !q.hidden;
