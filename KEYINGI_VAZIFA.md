@@ -8226,3 +8226,8 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Nima: `VdDownloads.WINDOWS_AT_ONCE` 3 → 6. Har 18 MiB oyna avval Telegram → Cloudflare keshga isitiladi (sekin qadam), keyin telefonga olinadi; parallel oynalar ko'paygani sari isitish ham parallel bo'lib, umumiy tezlik oshadi.
 - Nega: foydalanuvchi "yuklab olish sekin" dedi; ketma-ket isitish tor joy edi.
 - Fayl: `ARUmultiplatform/android/app/.../vd/VdDownloads.kt`.
+
+## To'liq Cloudflare keshga isitish (vd)
+
+- Nima: `VdWarm.warmAll(name, total)` — ko'rish (`AruPlayer`) yoki yuklab olish (`VdDownloads.start`) boshlanganda faylning BARCHA 18 MiB oynalari ketma-ket Cloudflare keshga isitiladi (fonda, faqat serverda; telefon trafigi ketmaydi). Xato bo'lsa keyingi safar qayta uriniladi; `forget` belgini tozalaydi.
+- Nega: foydalanuvchi talabi — bo'laklar to'liq keshda tursin, keyingi ko'rish/yuklash tez bo'lsin.
