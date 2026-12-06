@@ -4,14 +4,10 @@ name: Android ommaviy APK (arumediatv) — Telegram kanalga yuklash
 #     yuklanadi, bazaga (config) yoziladi; worker yuklashda bo'laklarni birlashtiradi (`worker/src/appapk.rs`).
 # EN: Public APK build, split at 18 MiB, stored in the VD channel, stitched by the worker on download.
 # RU: Публичный APK, делится по 18 MiB, хранится в канале VD, воркер склеивает при скачивании.
+# UZ: push'da AVTOMATIK ISHLAMAYDI (foydalanuvchi talabi) — faqat foydalanuvchi "yangila" desa qo'lda (workflow_dispatch) ishga tushiriladi.
+# EN: never runs on push; only manually when the user asks. RU: не запускается на push, только вручную по просьбе пользователя.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'ARUmultiplatform/android/**'
-      - 'branding/android-res/**'
-      - 'tool/apk/**'
-      - '.github/workflows/android-public.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
