@@ -8231,3 +8231,8 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 
 - Nima: `VdWarm.warmAll(name, total)` — ko'rish (`AruPlayer`) yoki yuklab olish (`VdDownloads.start`) boshlanganda faylning BARCHA 18 MiB oynalari ketma-ket Cloudflare keshga isitiladi (fonda, faqat serverda; telefon trafigi ketmaydi). Xato bo'lsa keyingi safar qayta uriniladi; `forget` belgini tozalaydi.
 - Nega: foydalanuvchi talabi — bo'laklar to'liq keshda tursin, keyingi ko'rish/yuklash tez bo'lsin.
+
+## Yuklanmalar → anime: ikki tugma
+
+- Nima: `DownloadsAnimeScreen` tepasida "Yuklangan qismlar" (hozirgi ro'yxat) va "Barcha qismlar" (bo'limning hamma qismi; bosilsa `QualitySheet` — sifat tanlab yuklash). `LibraryScreen.TabButton` `internal` qilindi.
+- Fayllar: `ui/library/DownloadsScreens.kt`, `ui/library/LibraryScreen.kt`.

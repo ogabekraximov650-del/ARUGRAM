@@ -124,7 +124,7 @@ fun LibraryScreen(onOpenSeason: (Season) -> Unit, onLogin: () -> Unit, onOpenDow
 }
 
 @Composable
-private fun TabButton(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun TabButton(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val textColor by animateColorAsState(if (active) Color.White else Color.White.copy(alpha = 0.6f), label = "tab")
     Box(

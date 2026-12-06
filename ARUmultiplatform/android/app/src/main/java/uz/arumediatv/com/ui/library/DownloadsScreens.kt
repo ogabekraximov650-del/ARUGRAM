@@ -173,6 +173,18 @@ fun DownloadsAnimeScreen(
     var askFull by remember { mutableStateOf<DownloadItem?>(null) }
     var qualitiesFor by remember { mutableStateOf<DownloadItem?>(null) }
     var clearFor by remember { mutableStateOf<List<DownloadItem>?>(null) }
+    var tab by remember { mutableStateOf(0) }
+    val sid = if (seasonId != 0L) seasonId else items?.firstOrNull { it.animeId == animeId }?.seasonId ?: 0L
+    var allEps by remember { mutableStateOf<List<Episode>?>(null) }
+    LaunchedEffect(tab, animeId, sid) {
+        if (tab == 1 && sid != 0L) {
+            allEps = AppServices.seasonData.cachedEpisodes(animeId, sid)
+            AppServices.seasonData.fetchEpisodes(animeId, sid)?.let { allEps = it }
+            if (allEps == null) allEps = emptyList()
+        }
+    }
+    val seasonNo = rows.firstOrNull()?.first()?.sectionNo ?: seasonsState.items.firstOrNull { it.animeId == animeId && it.seasonId == sid }?.sectionNo ?: 0
+    val poster = rows.firstOrNull()?.first()?.poster ?: seasonsState.items.firstOrNull { it.animeId == animeId && it.seasonId == sid }?.photoUrl.orEmpty()
 
     Column(Modifier.fillMaxSize().background(AruColors.Bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +195,35 @@ fun DownloadsAnimeScreen(
             Spacer(Modifier.width(14.dp))
             Text(title.ifEmpty { "Yuklanmalar" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TabButton("Yuklangan qismlar", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            TabButton("Barcha qismlar", tab == 1, Modifier.weight(1f)) { tab = 1 }
+        }
         when {
+            tab == 1 -> {
+                val eps = allEps
+                if (eps == null) LoadingBox()
+                else if (eps.isEmpty()) EmptyState(Icons.Filled.PlayArrow, "Qismlar mavjud emas")
+                else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(eps.sortedBy { it.number }, key = { it.id }) { ep ->
+                        val have = rows.firstOrNull { it.first().episodeId == ep.id }
+                        val shape = RoundedCornerShape(14.dp)
+                        val pick = DownloadItem(animeId, sid, seasonNo, ep.id, ep.number, title, poster, "", "", "", VideoStat())
+                        Row(
+                            Modifier.fillMaxWidth().clip(shape).background(AruColors.Card).border(1.dp, AruColors.Border, shape)
+                                .clickable { qualitiesFor = pick }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${ep.number}-qism", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (ep.name.isNotEmpty()) Text(ep.name, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (have != null) Text(if (have.any { (live[it.url] ?: it.stat).complete }) "Yuklangan" else "Qisman yuklangan", color = AruColors.Accent2, fontSize = 11.5.sp)
+                            }
+                            IconBtn(AruIcons.Download, Color.White.copy(alpha = 0.7f)) { qualitiesFor = pick }
+                        }
+                    }
+                }
+            }
             items == null -> LoadingBox()
             rows.isEmpty() -> EmptyState(Icons.Filled.PlayArrow, "Yuklab olingan qism yo'q")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
