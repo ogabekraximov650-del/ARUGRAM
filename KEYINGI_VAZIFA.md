@@ -8188,3 +8188,8 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - **Fayllar:** `worker/src/lib.rs`, `worker/src/vd.rs`, `ARUmultiplatform/android/app/.../data/{Thumbs,SyncQueue,LibraryStore}.kt`, `vd/VdImages.kt`.
 - **Kanal hujjati nomi va file_id (2026-12, davomi):** kadr fayli endi `frame_<id>_<qism>_<vaqt>.jpg`; kanalda hujjat `img_<foydalanuvchi>_<qism>_1.bin` (`vd.rs` `doc_stem`). Telegram `file_id` (`vd_queue.chunk_ids` ning birinchisi) `watch_history_db.thumb_tg_id` ga yoziladi (migratsiya `mig_hist_thumb_tg`); mijozga qaytarilmaydi. Server nomni `frame_<id>_<qism>_` bilan tekshiradi.
 - **Orqa fonda yuklash (2026-12, davomi):** Wi-Fi sharti olib tashlandi. Kadr yasalayotganda (`ThumbStore.load` -> `kickBackfill`) tarixdagi hamma qismning diskdagi tayyor kadrlari ketma-ket (`scheduleUpload`, 1,5 s tanaffus) yuklanib, `thumbs` orqali bazaga yoziladi. Qatorda `thumbFile` yo'q (yoki joy 2 daqiqadan uzoq) bo'lsa kadr yasaladi va yuklanadi. Navbatdagi (yuborilmagan) kadr qayta yuklanmaydi; `mergeHistory` mahalliy nomni saqlaydi; nom serverga 30 s da ulanadi.
+
+## Bot kartasi: "Tomosha qilish" bosilganda faqat 3 qator (2026-12)
+
+- **Talab (foydalanuvchi):** e'londagi "Tomosha qilish" bosilganda botda faqat anime nomi, "N-bo'lim M-qism" va tarjimon chiqsin, tagida "Web appda tomosha qilish" tugmasi; qolgan matn va rasm kerak emas (ko'p vaqt olardi).
+- **Qilingan:** `worker/src/announce.rs` `watch_card` qayta yozildi: BITTA SQL (bo'lim + tarjimon + qism raqami), rasm yo'q (`cover_file_id`/`sendPhoto` olib tashlandi), oddiy `sendMessage` + `web_app` tugmasi (`?w=<anime>_<bo'lim>_<qism>`). Bot menyu tugmasi (`setChatMenuButton`) xabardan KEYIN o'rnatiladi. Matn `watch_text` (test bilan).

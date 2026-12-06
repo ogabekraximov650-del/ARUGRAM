@@ -606,95 +606,72 @@ pub(crate) fn parse_watch(arg: &str) -> Option<(i64, i64, Option<i64>)> {
     Some((n[0], n[1], n.get(2).copied()))
 }
 
-fn line(icon: &str, label: &str, value: &str) -> String {
-    let v = value.trim();
-    if v.is_empty() { String::new() } else { format!("{icon} <b>{label}:</b> {}\n", html_escape(v)) }
-}
-
-/// Botda ochiladigan karta: anime rasmi va TAVSIFDAN BOSHQA hamma ma'lumot (bo'lim nomi, nechta
-/// bo'lim va qism, yili, janr, studiya, tarjimon, turi, holati, yosh, davlat), tagida Mini App
-/// tugmasi — u aynan shu anime va qismni ochadi (`web/src/js/app.js`, `?w=`).
+/// Botda ochiladigan karta (foydalanuvchi talabi, 2026-12): FAQAT kanal postidagidek uch qator — anime nomi, "N-bo'lim M-qism", tarjimon — va tagida
+/// "Web appda tomosha qilish" tugmasi (aynan shu qismni ochadi, `web/src/js/app.js`, `?w=`). Rasm va boshqa matn YO'Q, bazaga BITTA so'rov: karta tez chiqadi.
+/// EN: only name, "N-bo'lim M-qism" and translator, plus a web-app button; one DB query, no photo, so the card appears fast.
 pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i64>) {
-    let Some(mut season) = turso_exec(env, "SELECT * FROM season_db WHERE anime_id=? AND season_id=?",
-        vec![TursoArg::int(a), TursoArg::int(s)]).await.ok().and_then(|r| first_row(&r)) else {
+    let row = turso_exec(env,
+        "SELECT s.nomi, s.bolim_id, s.turi, s.epizod_count,
+                COALESCE(NULLIF((SELECT t.name FROM translator_db t JOIN anime_db an ON an.translator_id = t.id WHERE an.id = s.anime_id), ''), s.tarjimon) AS tarjimon,
+                (SELECT x.epizod_number FROM epizod_db x WHERE x.anime_id = s.anime_id AND x.season_id = s.season_id AND x.epizod_id = ?) AS ep_no
+           FROM season_db s WHERE s.anime_id=? AND s.season_id=?",
+        vec![TursoArg::int(e.unwrap_or(-1)), TursoArg::int(a), TursoArg::int(s)]).await
+        .ok().and_then(|r| first_row(&r));
+    let Some(season) = row else {
         tg_send_help(env, chat).await;
         return;
     };
-    // Tarjimon nomi — anime biriktirilgan tarjimondan (eski matn maydoni faqat zaxira).
-    if let Some(n) = turso_exec(env, "SELECT t.name FROM translator_db t JOIN anime_db an ON an.translator_id = t.id WHERE an.id=?", vec![TursoArg::int(a)]).await
-        .ok().and_then(|r| first_row(&r)).and_then(|r| r["name"].as_str().map(|x| x.trim().to_string())).filter(|x| !x.is_empty()) {
-        season["tarjimon"] = json!(n);
-    }
-    let anime = turso_exec(env, "SELECT name, davlat FROM anime_db WHERE id=?", vec![TursoArg::int(a)]).await
-        .ok().and_then(|r| first_row(&r)).unwrap_or(json!({}));
-    let seasons = turso_exec(env, "SELECT COUNT(*) AS n FROM season_db WHERE anime_id=?", vec![TursoArg::int(a)]).await
-        .ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "n")).unwrap_or(0);
-    let eps = turso_exec(env,
-        "SELECT COUNT(*) AS n FROM epizod_db WHERE anime_id=? AND season_id=?
-           AND (COALESCE(url_360p,'')<>'' OR COALESCE(url_480p,'')<>'' OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>'')",
-        vec![TursoArg::int(a), TursoArg::int(s)]).await
-        .ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "n")).unwrap_or(0);
-    let ep_number = match e {
-        Some(e) => turso_exec(env, "SELECT epizod_number FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_id=?",
-            vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await.ok()
-            .and_then(|r| first_row(&r)).map(|r| jint(&r, "epizod_number")),
-        None => None,
-    };
-    let st = |k: &str| season[k].as_str().unwrap_or("").to_string();
-    let is_film = st("turi").trim().eq_ignore_ascii_case("film");
-    let mut t = format!("\u{1F3AC} <b>{}</b>\n", html_escape(st("nomi").trim()));
-    let anime_name = anime["name"].as_str().unwrap_or("").trim().to_string();
-    if !anime_name.is_empty() && anime_name != st("nomi").trim() {
-        t.push_str(&format!("\u{1F4DA} {}\n", html_escape(&anime_name)));
-    }
-    t.push('\n');
-    if let Some(n) = ep_number {
-        t.push_str(&line("\u{25B6}\u{FE0F}", "Qism", &episode_text(&season, n)));
-    }
-    t.push_str(&line("\u{1F522}", "Bo'limlar", &if seasons > 0 { format!("{seasons} ta") } else { String::new() }));
-    t.push_str(&line("\u{1F39E}", if is_film { "Filmlar" } else { "Qismlar" },
-        &if eps > 0 { format!("{eps} ta") } else { String::new() }));
-    t.push_str(&line("\u{1F4C5}", "Yili", &st("yili")));
-    t.push_str(&line("\u{1F3AD}", "Janr", &st("janri")));
-    t.push_str(&line("\u{1F3E2}", "Studiya", &st("studio")));
-    t.push_str(&line("\u{1F399}", "Tarjimon", &st("tarjimon")));
-    let tur = [st("turi"), st("holati")].iter().filter(|x| !x.trim().is_empty()).cloned().collect::<Vec<_>>().join(" \u{00B7} ");
-    t.push_str(&line("\u{1F4FA}", "Turi", &tur));
-    t.push_str(&line("\u{1F51E}", "Yosh chegarasi", &if jint(&season, "yosh") > 0 { format!("{}+", jint(&season, "yosh")) } else { String::new() }));
-    let davlat = st("davlat");
-    t.push_str(&line("\u{1F30D}", "Davlat", if davlat.trim().is_empty() { anime["davlat"].as_str().unwrap_or("") } else { &davlat }));
-    t.push_str(&line("\u{1F3AC}", "Rejissyor", &st("rejissyor")));
-
+    let text = watch_text(&season);
     let url = match e {
         Some(e) => format!("{}/?w={a}_{s}_{e}", tma::WEB_URL),
         None => format!("{}/?w={a}_{s}", tma::WEB_URL),
     };
-    let markup = json!({"inline_keyboard": [[{"text": "Tomosha qilish", "web_app": {"url": url}}]]});
-    // Bot menyu tugmasi ham (eski odatdagidek).
+    let markup = json!({"inline_keyboard": [[{"text": "Web appda tomosha qilish", "web_app": {"url": url}}]]});
+    let r = tg_api(env, "sendMessage", json!({"chat_id": chat, "text": text, "parse_mode": "HTML",
+        "disable_web_page_preview": true, "reply_markup": markup})).await;
+    if r.is_err() {
+        // HTML rad etilsa — oddiy matn bilan.
+        let plain = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
+        let _ = tg_api(env, "sendMessage", json!({"chat_id": chat, "text": plain, "reply_markup": markup})).await;
+    }
+    // Bot menyu tugmasi — xabardan KEYIN (karta kechikmasin).
     let _ = tg_api(env, "setChatMenuButton", json!({
         "chat_id": chat,
         "menu_button": {"type": "web_app", "text": "ARUmediaTV", "web_app": {"url": tma::WEB_URL}},
     })).await;
+}
 
-    let photo = bare_name(season["photo_url"].as_str().unwrap_or(""));
-    let ch = channel(env);
-    let file_id = if photo.is_empty() || ch == 0 { None } else { cover_file_id(env, &photo, ch).await.ok() };
-    let r = match &file_id {
-        Some(fid) => tg_api(env, "sendPhoto", json!({"chat_id": chat, "photo": fid, "caption": t,
-            "parse_mode": "HTML", "reply_markup": markup})).await,
-        None => tg_api(env, "sendMessage", json!({"chat_id": chat, "text": t, "parse_mode": "HTML",
-            "disable_web_page_preview": true, "reply_markup": markup})).await,
+/// Karta matni (HTML): nom, "N-bo'lim M-qism" (qism berilmasa — faqat bo'lim; film bo'lsa "Film"), tarjimon.
+fn watch_text(season: &Value) -> String {
+    let mut out = vec![html_escape(season["nomi"].as_str().unwrap_or("").trim())];
+    let ep_no = if season["ep_no"].is_null() { None } else { Some(jint(season, "ep_no")) };
+    let part = match ep_no {
+        Some(n) => episode_text(season, n),
+        None if season["turi"].as_str().unwrap_or("").trim().eq_ignore_ascii_case("film") => episode_text(season, 0),
+        None => format!("{}-bo'lim", jint(season, "bolim_id").max(1)),
     };
-    if r.is_err() {
-        // Rasm yoki matn rad etilsa — hech bo'lmasa tugmali oddiy xabar.
-        let _ = tg_api(env, "sendMessage", json!({"chat_id": chat, "text": t, "parse_mode": "HTML",
-            "reply_markup": markup})).await;
+    out.push(html_escape(&part));
+    let tarjimon = season["tarjimon"].as_str().unwrap_or("").trim();
+    if !tarjimon.is_empty() {
+        out.push(html_escape(tarjimon));
     }
+    out.join("\n")
 }
 
 #[cfg(test)]
 mod watch_link_tests {
-    use super::parse_watch;
+    use super::{parse_watch, watch_text};
+    use serde_json::json;
+
+    #[test]
+    fn card_text_is_three_lines() {
+        let s = json!({"nomi": "Bleach <1>", "bolim_id": 1, "turi": "serial", "tarjimon": "Aru", "ep_no": 71});
+        assert_eq!(watch_text(&s), "Bleach &lt;1&gt;\n1-bo'lim 71-qism\nAru");
+        let s = json!({"nomi": "X", "bolim_id": 2, "turi": "serial", "tarjimon": "", "ep_no": null});
+        assert_eq!(watch_text(&s), "X\n2-bo'lim");
+        let s = json!({"nomi": "F", "turi": "film", "epizod_count": 1, "tarjimon": "T", "ep_no": null});
+        assert_eq!(watch_text(&s), "F\nFilm\nT");
+    }
 
     #[test]
     fn parses_numeric_and_legacy_links() {
