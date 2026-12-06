@@ -8191,5 +8191,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 
 ## Bot kartasi: "Tomosha qilish" bosilganda faqat 3 qator (2026-12)
 
-- **Talab (foydalanuvchi):** e'londagi "Tomosha qilish" bosilganda botda faqat anime nomi, "N-bo'lim M-qism" va tarjimon chiqsin, tagida "Web appda tomosha qilish" tugmasi; qolgan matn va rasm kerak emas (ko'p vaqt olardi).
-- **Qilingan:** `worker/src/announce.rs` `watch_card` qayta yozildi: BITTA SQL (bo'lim + tarjimon + qism raqami), rasm yo'q (`cover_file_id`/`sendPhoto` olib tashlandi), oddiy `sendMessage` + `web_app` tugmasi (`?w=<anime>_<bo'lim>_<qism>`). Bot menyu tugmasi (`setChatMenuButton`) xabardan KEYIN o'rnatiladi. Matn `watch_text` (test bilan).
+- **Talab (foydalanuvchi):** e'londagi "Tomosha qilish" bosilganda botda faqat anime nomi, "N-bo'lim M-qism" va tarjimon chiqsin, tagida "Web appni ochish" tugmasi; qolgan matn va rasm kerak emas (ko'p vaqt olardi).
+- **Qilingan:** `worker/src/announce.rs` `watch_card` qayta yozildi: BITTA SQL (bo'lim + tarjimon + qism raqami), rasm yo'q (`cover_file_id`/`sendPhoto` olib tashlandi), oddiy `sendMessage` + `web_app` tugmasi "Web appni ochish" (`?w=<anime>_<bo'lim>_<qism>`). Bot menyu tugmasi (`setChatMenuButton`) xabardan KEYIN o'rnatiladi. Matn `watch_text` (test bilan).

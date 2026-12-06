@@ -607,7 +607,7 @@ pub(crate) fn parse_watch(arg: &str) -> Option<(i64, i64, Option<i64>)> {
 }
 
 /// Botda ochiladigan karta (foydalanuvchi talabi, 2026-12): FAQAT kanal postidagidek uch qator — anime nomi, "N-bo'lim M-qism", tarjimon — va tagida
-/// "Web appda tomosha qilish" tugmasi (aynan shu qismni ochadi, `web/src/js/app.js`, `?w=`). Rasm va boshqa matn YO'Q, bazaga BITTA so'rov: karta tez chiqadi.
+/// "Web appni ochish" tugmasi (aynan shu qismni ochadi, `web/src/js/app.js`, `?w=`). Rasm va boshqa matn YO'Q, bazaga BITTA so'rov: karta tez chiqadi.
 /// EN: only name, "N-bo'lim M-qism" and translator, plus a web-app button; one DB query, no photo, so the card appears fast.
 pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i64>) {
     let row = turso_exec(env,
@@ -626,7 +626,7 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
         Some(e) => format!("{}/?w={a}_{s}_{e}", tma::WEB_URL),
         None => format!("{}/?w={a}_{s}", tma::WEB_URL),
     };
-    let markup = json!({"inline_keyboard": [[{"text": "Web appda tomosha qilish", "web_app": {"url": url}}]]});
+    let markup = json!({"inline_keyboard": [[{"text": "Web appni ochish", "web_app": {"url": url}}]]});
     let r = tg_api(env, "sendMessage", json!({"chat_id": chat, "text": text, "parse_mode": "HTML",
         "disable_web_page_preview": true, "reply_markup": markup})).await;
     if r.is_err() {
