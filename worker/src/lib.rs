@@ -1932,6 +1932,11 @@ async fn init_db(env: &Env) -> bool {
         }
         config_put(env, "mig_hist_thumb", "1").await;
     }
+    // Kadrning Telegram `file_id` si (kanaldagi hujjat; `vd_queue.chunk_ids` ning birinchisi) — qism qatorida ham saqlanadi (foydalanuvchi talabi).
+    if ok && config_get(env, "mig_hist_thumb_tg").await.is_none() {
+        let _ = turso_exec(env, "ALTER TABLE watch_history_db ADD COLUMN thumb_tg_id TEXT DEFAULT ''", vec![]).await;
+        config_put(env, "mig_hist_thumb_tg", "1").await;
+    }
 
     // Anibla'dan to'g'ridan-to'g'ri ilovaga qism (`anibla.rs`, "Anibla orqali"):
     // `target` — "anime/bo'lim" (yangi qism) yoki "anime/bo'lim/raqam" (almashtirish).
@@ -6071,12 +6076,16 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         );
         let file = t["thumb_file"].as_str().unwrap_or("");
         if aid <= 0 || eid <= 0 || !tg_safe_name(file) || file.len() > 120
-            || !file.starts_with(&format!("frame_{me}_")) || !file.ends_with(".jpg") { continue; }
+            || !file.starts_with(&format!("frame_{me}_{eid}_")) || !file.ends_with(".jpg") { continue; }
         let ms = t["thumb_ms"].as_i64().unwrap_or(0).max(0);
         let src: String = bare_name(t["thumb_src"].as_str().unwrap_or("")).chars().take(160).collect();
         thumb_olds.push((aid, sid, eid, file.to_string()));
+        // Telegram `file_id` (birinchi bo'lak): fayl hali tayyor bo'lmasa bo'sh qoladi.
+        let tg_id: String = vd::meta_one(env, file).await
+            .and_then(|m| m["chunk_ids"].as_str().and_then(|c| c.split(',').next()).map(String::from))
+            .unwrap_or_default();
         thumb_args.push(vec![
-            TursoArg::text(file), TursoArg::int(ms), TursoArg::text(&src), TursoArg::int(now_ms()),
+            TursoArg::text(file), TursoArg::int(ms), TursoArg::text(&src), TursoArg::text(&tg_id), TursoArg::int(now_ms()),
             TursoArg::int(me), TursoArg::int(aid), TursoArg::int(sid), TursoArg::int(eid),
         ]);
     }
@@ -6130,8 +6139,8 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
     }
     for a in &thumb_args {
         stmts.push((
-            "UPDATE watch_history_db SET thumb_file=?1, thumb_ms=?2, thumb_src=?3, srv_at=?4
-              WHERE user_id=?5 AND anime_id=?6 AND season_id=?7 AND epizod_id=?8",
+            "UPDATE watch_history_db SET thumb_file=?1, thumb_ms=?2, thumb_src=?3, thumb_tg_id=?4, srv_at=?5
+              WHERE user_id=?6 AND anime_id=?7 AND season_id=?8 AND epizod_id=?9",
             a.clone(),
         ));
     }

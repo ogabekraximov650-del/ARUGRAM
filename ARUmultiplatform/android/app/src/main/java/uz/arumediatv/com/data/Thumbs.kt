@@ -215,7 +215,7 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
                     val token = uz.arumediatv.com.AppServices.auth.sessionToken ?: return@withLock
                     val uid = uz.arumediatv.com.AppServices.auth.user.value?.id ?: return@withLock
                     val jpg = bytes ?: diskJpeg(item) ?: return@withLock
-                    val name = "frame_${uid}_${System.currentTimeMillis()}.jpg"
+                    val name = "frame_${uid}_${item.epizodId}_${System.currentTimeMillis()}.jpg"
                     val tmp = File(appCtx.cacheDir, name)
                     try {
                         tmp.writeBytes(jpg)

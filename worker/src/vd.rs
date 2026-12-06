@@ -1411,6 +1411,13 @@ pub(crate) fn doc_stem(name: &str, vid: i64) -> (String, &'static str) {
             }
         }
     }
+    // Tarix kadri: `frame_<foydalanuvchi>_<qism>_<vaqt>.jpg` -> kanalda `img_<foydalanuvchi>_<qism>_<bo'lak>.bin` (foydalanuvchi talabi, 2026-12).
+    if let Some(rest) = name.strip_prefix("frame_") {
+        let p: Vec<&str> = rest.strip_suffix(".jpg").unwrap_or("").split('_').collect();
+        if p.len() == 3 && p.iter().all(|x| all_digits(x)) {
+            return (format!("img_{}_{}", p[0], p[1]), "bin");
+        }
+    }
     (format!("{}_{vid}", doc_prefix(name)), "bin")
 }
 
@@ -1852,6 +1859,8 @@ mod tests {
         assert_eq!(doc_stem("ep_11_2_5_1080p_1794890313239.mp4", 7), ("vid_1080p_11_2_5".to_string(), "mp4"));
         assert_eq!(doc_stem("orig_5.mp4", 9), ("vid_9".to_string(), "bin"));
         assert_eq!(doc_stem("avatar_7_1794.jpg", 3), ("img_3".to_string(), "bin"));
+        assert_eq!(doc_stem("frame_7_42_1794.jpg", 3), ("img_7_42".to_string(), "bin"));
+        assert_eq!(doc_stem("frame_7_1794.jpg", 3), ("img_3".to_string(), "bin")); // eski nom (qism raqamisiz)
         assert_eq!(doc_stem("ep_3_1_21_360p_1794890313239_f.mp4", 1).1, "bin"); // fMP4 / noto'g'ri nom -> eski ko'rinish
         assert_eq!(doc_prefix("avatar_7_1794.jpg"), "img");
     }
