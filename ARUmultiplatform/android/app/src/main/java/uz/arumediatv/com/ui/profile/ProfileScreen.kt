@@ -364,10 +364,10 @@ fun ProfileScreen(onLogin: () -> Unit, onBotLogin: () -> Unit, onEdit: () -> Uni
             title = { Text("ARUMEDIATV") },
             text = {
                 Text(
-                    "Versiya: ${BuildConfig.VERSION_NAME} (${BuildConfig.APP_VERSION})\n" +
-                        "Server: ${BuildConfig.API_BASE.removePrefix("https://")}\n" +
+                    "Versiya nomi: ${BuildConfig.VERSION_NAME}\n" +
+                        "Versiya idsi: ${BuildConfig.VERSION_CODE}\n" +
                         "Yadro: ${if (RustCore.available) RustCore.version().ifEmpty { "yuklangan" } else (RustCore.loadError ?: "yuklanmagan")}\n" +
-                        "Kotlin + Jetpack Compose + Rust",
+                        "Dasturlash tillari: Kotlin, Jetpack Compose, Rust",
                 )
             },
             confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Yopish") } },
