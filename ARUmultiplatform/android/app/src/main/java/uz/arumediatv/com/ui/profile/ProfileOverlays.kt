@@ -256,8 +256,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             SectionLabel("KO'RSATISH")
             SwitchRow(
                 "Animelarni account holatiga qarab ko'rsatish",
-                "Yoqilsa: obunangiz bo'lsa hamma qism ko'rinadi, obuna bo'lmasa pleyer sahifasida faqat bepul qismlar ko'rinadi (kartada jami qismlar soni ko'rinib turadi). " +
-                    "O'chiq bo'lsa: hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi. Tanlovingiz hisobda saqlanadi.",
+                "Yoqilsa, obunasiz faqat bepul qismlar ko'rinadi. O'chiq bo'lsa hammasi ko'rinadi, pullik qism esa obunasiz ochilmaydi.",
                 checked = u?.acctFilter ?: false, enabled = u != null,
             ) { on -> auth.updateSettings(acctFilter = on) }
             SectionLabel("MAXFIYLIK")

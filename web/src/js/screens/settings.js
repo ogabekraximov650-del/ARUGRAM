@@ -43,7 +43,7 @@ export function openSettings() {
         <div class="ss-sec">KO'RSATISH</div>
         <div style="height:6px"></div>
         ${rowHtml('__acct', "Animelarni account holatiga qarab ko'rsatish",
-    "Yoqilsa: obunangiz bo'lsa hamma qism ko'rinadi, obuna bo'lmasa pleyer sahifasida faqat bepul qismlar ko'rinadi (kartada jami qismlar soni ko'rinib turadi). O'chiq bo'lsa: hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi. Tanlovingiz hisobda saqlanadi.",
+    "Yoqilsa, obunasiz faqat bepul qismlar ko'rinadi. O'chiq bo'lsa hammasi ko'rinadi, pullik qism esa obunasiz ochilmaydi.",
     acctFilter())}
         <div class="ss-sec" style="margin-top:18px">MAXFIYLIK</div>
         <div class="ss-note" style="margin-top:6px">Statistikangiz odatda OCHIQ turadi. Yashirmoqchi bo'lganingizning tugmasini yoqing — yoqilgani boshqalarga umuman ko'rinmaydi.</div>
@@ -73,7 +73,7 @@ export function openSettings() {
         if (!currentUser()) return;
         if (id === '__acct') {
           updateSettings({ acctFilter: on });
-          toast(on ? "Animelar account holatiga qarab ko'rsatiladi" : "Hamma qism ko'rsatiladi, pullik qism obunasiz ochilmaydi");
+          toast(on ? "Obunasiz faqat bepul qismlar ko'rinadi" : "Hamma qism ko'rinadi");
           return;
         }
         if (id === '__chan') {
