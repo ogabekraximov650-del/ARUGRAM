@@ -145,7 +145,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             mapView.onCreate(null);
             try {
                 MapsInitializer.initialize(getParentActivity());
-                googleMap = mapView.getMap();
+                googleMap = null; // UZ: yangi Maps SDK da getMap() yo'q; xarita API kalitisiz baribir ishlamaydi / EN: getMap() removed in new Maps SDK
             } catch (Exception e) {
                 FileLog.e("tmessages", e);
             }

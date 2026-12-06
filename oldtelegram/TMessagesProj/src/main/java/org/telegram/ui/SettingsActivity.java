@@ -214,11 +214,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     // UZ: ulanish logini ko'rsatish va nusxalash / EN: show and copy the connection log
     private void showLog() {
-        if (parentActivity == null) {
+        if (getParentActivity() == null) {
             return;
         }
         final String log = org.telegram.tl2.DebugLog.all();
-        AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         builder.setTitle(LocaleController.getString("Log", R.string.Log));
         builder.setMessage(log.length() == 0 ? "(bo'sh)" : log);
         builder.setPositiveButton(LocaleController.getString("Copy", R.string.Copy), new DialogInterface.OnClickListener() {

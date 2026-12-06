@@ -3925,19 +3925,19 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                                     String ext = fileName.substring(idx + 1);
                                     realMimeType = myMime.getMimeTypeFromExtension(ext.toLowerCase());
                                     if (realMimeType != null) {
-                                        Utilities.setViewData(intent, f, realMimeType);
+                                        AndroidUtilities.setViewData(intent, f, realMimeType);
                                     } else {
-                                        Utilities.setViewData(intent, f, "text/plain");
+                                        AndroidUtilities.setViewData(intent, f, "text/plain");
                                     }
                                 } else {
-                                    Utilities.setViewData(intent, f, "text/plain");
+                                    AndroidUtilities.setViewData(intent, f, "text/plain");
                                 }
                             }
                             if (realMimeType != null) {
                                 try {
                                     getParentActivity().startActivity(intent);
                                 } catch (Exception e) {
-                                    AndroidUtilities.setViewData(intent, f, "text/plain");
+                                    AndroidAndroidUtilities.setViewData(intent, f, "text/plain");
                                     getParentActivity().startActivity(intent);
                                 }
                             } else {

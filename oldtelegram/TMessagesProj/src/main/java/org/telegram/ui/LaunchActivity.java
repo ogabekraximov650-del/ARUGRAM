@@ -89,7 +89,7 @@ public class LaunchActivity extends ActionBarActivity implements NotificationCen
             return;
         }
         getWindow().setBackgroundDrawableResource(R.drawable.transparent);
-        getWindow().setFormat(PixelFormat.RGB_565);
+        getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
 
         if (!UserConfig.isClientActivated()) {
             Intent intent = getIntent();
