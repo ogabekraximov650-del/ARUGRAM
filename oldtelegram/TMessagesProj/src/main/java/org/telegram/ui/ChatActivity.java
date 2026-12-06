@@ -3937,7 +3937,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                                 try {
                                     getParentActivity().startActivity(intent);
                                 } catch (Exception e) {
-                                    AndroidAndroidUtilities.setViewData(intent, f, "text/plain");
+                                    AndroidUtilities.setViewData(intent, f, "text/plain");
                                     getParentActivity().startActivity(intent);
                                 }
                             } else {
