@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import uz.arumediatv.com.AppServices
 import uz.arumediatv.com.data.DownloadItem
 import uz.arumediatv.com.data.Episode
@@ -173,7 +174,9 @@ fun DownloadsAnimeScreen(
     var askFull by remember { mutableStateOf<DownloadItem?>(null) }
     var qualitiesFor by remember { mutableStateOf<DownloadItem?>(null) }
     var clearFor by remember { mutableStateOf<List<DownloadItem>?>(null) }
-    var tab by remember { mutableStateOf(0) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState { 2 }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val tab = pager.currentPage
     val sid = if (seasonId != 0L) seasonId else items?.firstOrNull { it.animeId == animeId }?.seasonId ?: 0L
     var allEps by remember { mutableStateOf<List<Episode>?>(null) }
     LaunchedEffect(tab, animeId, sid) {
@@ -196,11 +199,12 @@ fun DownloadsAnimeScreen(
             Text(title.ifEmpty { "Yuklanmalar" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TabButton("Yuklangan qismlar", tab == 0, Modifier.weight(1f)) { tab = 0 }
-            TabButton("Barcha qismlar", tab == 1, Modifier.weight(1f)) { tab = 1 }
+            TabButton("Yuklangan qismlar", tab == 0, Modifier.weight(1f)) { scope.launch { pager.animateScrollToPage(0) } }
+            TabButton("Barcha qismlar", tab == 1, Modifier.weight(1f)) { scope.launch { pager.animateScrollToPage(1) } }
         }
+        androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
         when {
-            tab == 1 -> {
+            page == 1 -> {
                 val eps = allEps
                 if (eps == null) LoadingBox()
                 else if (eps.isEmpty()) EmptyState(Icons.Filled.PlayArrow, "Qismlar mavjud emas")
@@ -239,6 +243,7 @@ fun DownloadsAnimeScreen(
                     )
                 }
             }
+        }
         }
     }
 

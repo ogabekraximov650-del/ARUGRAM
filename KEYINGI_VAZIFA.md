@@ -8236,3 +8236,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 
 - Nima: `DownloadsAnimeScreen` tepasida "Yuklangan qismlar" (hozirgi ro'yxat) va "Barcha qismlar" (bo'limning hamma qismi; bosilsa `QualitySheet` — sifat tanlab yuklash). `LibraryScreen.TabButton` `internal` qilindi.
 - Fayllar: `ui/library/DownloadsScreens.kt`, `ui/library/LibraryScreen.kt`.
+
+- Yuklanmalar → anime: ikki bo'lim `HorizontalPager` bilan chapga/o'ngga surib ham almashadi (tugmalar bilan sinxron).
