@@ -87,8 +87,12 @@ pub(crate) async fn register(env: &Env, b: &Value) -> Result<Response> {
 
 /// `GET /api/app/apk/info` (ochiq): sahifada ko'rsatish uchun versiya va hajm (kalit va `file_id` lar QAYTMAYDI).
 pub(crate) async fn info(env: &Env) -> Result<Response> {
-    let Some(m) = load(env).await else { return json_resp(&json!({"error": "apk yo'q"}), 404) };
-    let mut r = json_resp(&json!({"version": m["version"], "code": m["code"], "size": m["size"], "build": m["build"], "at": m["at"]}), 200)?;
+    let bot = crate::bot_username(env).await;
+    let body = match load(env).await {
+        Some(m) => json!({"version": m["version"], "code": m["code"], "size": m["size"], "build": m["build"], "at": m["at"], "bot": bot}),
+        None => json!({"bot": bot}),
+    };
+    let mut r = json_resp(&body, 200)?;
     set_cors(&mut r);
     Ok(r)
 }
