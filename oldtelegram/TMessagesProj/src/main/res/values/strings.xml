@@ -249,6 +249,7 @@
     <string name="AutomaticPhotoDownloadPrivateChats">Shaxsiy suhbatlar</string>
     <string name="Events">HODISALAR</string>
     <string name="ContactJoined">Kontakt Telegramga qo\'shildi</string>
+    <string name="Pebble">PEBBLE</string>
 
     <!--media view-->
     <string name="NoMedia">Hozircha umumiy media yo\'q</string>

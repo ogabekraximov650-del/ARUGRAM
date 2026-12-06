@@ -1,6 +1,6 @@
 repo=DrKLO/Telegram
-commit=4ede3110
+commit=d4703e32
 date=2014-03-23
 year=2014
-title=Update to 1.4.6
-version=1.4.6
+title=Update to 1.4.7
+version=1.4.7

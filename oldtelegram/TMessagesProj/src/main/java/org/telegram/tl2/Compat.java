@@ -10,6 +10,7 @@ import android.util.Log;
 import org.telegram.messenger.TLObject;
 import org.telegram.messenger.TLRPC;
 import org.telegram.messenger.ConnectionsManager;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.SerializedData;
 import org.telegram.messenger.AbsSerializedData;
 
@@ -78,7 +79,7 @@ public class Compat {
             return null;
         }
         DebugLog.d("tmessages", "Compat: yuborildi " + q.name);
-        TObj init = TObj.of("initConnection").put("api_id", ConnectionsManager.API_ID).put("device_model", "Android")
+        TObj init = TObj.of("initConnection").put("api_id", BuildVars.APP_ID).put("device_model", "Android")
                 .put("system_version", "SDK " + android.os.Build.VERSION.SDK_INT).put("app_version", "1.2.4")
                 .put("system_lang_code", "en").put("lang_pack", "").put("lang_code", "en").put("query", q);
         TObj inv = TObj.of("invokeWithLayer").put("layer", Schema.LAYER).put("query", init);
