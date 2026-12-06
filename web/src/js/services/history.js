@@ -167,6 +167,7 @@ class WatchHistory {
     this._pending = null;
     this._flushedStamp = '';
     this._pendingNewView = false;
+    this._startWatched = 0; // qism ochilgandagi jami tomosha vaqti (ms): ko'rish shundan keyin 1 daqiqa ko'rilganda sanaladi
     this._subs = new Set();
   }
 
@@ -194,7 +195,7 @@ class WatchHistory {
     if (!same) this._pendingNewView = true;
     const carried = same ? (prev.watched_ms || 0) : 0;
     const saved = before?.watchedMs || 0;
-    if (!same) this._flushedStamp = '';
+    if (!same) { this._flushedStamp = ''; this._startWatched = saved; }
     this._pending = {
       anime_id: a,
       season_id: s,
@@ -244,10 +245,12 @@ class WatchHistory {
     if (duration <= 0 || position < MIN_FLUSH_MS) return;
     const watched = p.watched_ms || 0;
     const stamp = `${position}/${watched}/${p.last_quality}`;
-    if (!this._pendingNewView && stamp === this._flushedStamp) return;
+    // Ko'rish faqat qism haqiqatan 1 daqiqa ko'rilgach sanaladi (server ham shunday hal qiladi).
+    const counted = this._pendingNewView && watched - this._startWatched >= 60000;
+    if (!counted && stamp === this._flushedStamp) return;
     this._flushedStamp = stamp;
-    const row = { ...p, updated_at: Date.now(), new_view: this._pendingNewView };
-    this._pendingNewView = false;
+    const row = { ...p, updated_at: Date.now(), new_view: counted };
+    if (counted) this._pendingNewView = false;
     this._applyLocal(row);
     putHistory(row);
   }

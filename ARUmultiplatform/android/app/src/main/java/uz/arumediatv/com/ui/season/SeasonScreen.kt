@@ -96,7 +96,7 @@ private class HistoryDraft(
     val quality: String,
     var watchedMs: Long,
     var newView: Boolean = true,
-    /** Qism ochilgan paytdagi tomosha vaqti: ko'rish faqat SHUNDAN KEYIN haqiqatan 10 soniya ko'rilganda hisoblanadi. */
+    /** Qism ochilgan paytdagi tomosha vaqti: ko'rish faqat SHUNDAN KEYIN haqiqatan 1 daqiqa ko'rilganda hisoblanadi. */
     val startWatched: Long = 0,
     /** Bu foydalanuvchi shu qismni ilgari ko'rgan (1) yoki yo'q (0): Tarix yozuvida saqlanadi, qayta ochilganda +1 bo'lmasin. */
     var viewsSoFar: Int = 0,
@@ -196,9 +196,9 @@ fun SeasonScreen(
     fun flushHistory(sync: Boolean = true) {
         val d = draft ?: return
         if (d.durationMs <= 0 || d.positionMs < 1000) return
-        // UZ: ko'rish faqat haqiqatan 10 soniya ko'rilgach hisoblanadi (sahifa ochilishi/to'xtatilgan qism ko'rish emas) va BIR odam shu qismni
-        //     bir marta ko'radi (server ham shunday): oldin ko'rgan bo'lsa qayta ochilganda +1 bo'lmaydi. EN: count a view only after 10 s of real playback, once per episode.
-        val counted = d.newView && d.watchedMs - d.startWatched >= 10_000
+        // UZ: ko'rish faqat haqiqatan 1 daqiqa ko'rilgach hisoblanadi (sahifa ochilishi/to'xtatilgan qism ko'rish emas) va BIR odam shu qismni
+        //     bir marta ko'radi (server ham shunday): oldin ko'rgan bo'lsa qayta ochilganda +1 bo'lmaydi. EN: count a view only after 1 minute of real playback, once per episode.
+        val counted = d.newView && d.watchedMs - d.startWatched >= 60_000
         val stamp = "${d.positionMs}/${d.watchedMs}/${d.quality}/$counted"
         if (sync && stamp != d.lastSyncStamp) {
             d.lastSyncStamp = stamp

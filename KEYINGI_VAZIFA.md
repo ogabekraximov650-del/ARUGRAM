@@ -8214,3 +8214,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Qism qatorida ulashish va yuklash orasida galereya belgisi. Bosilsa yuklash paneli kabi qator ostida ochiladi va Telegram posti uchun olingan 2..10 ta kadr o'ngga-chapga surib ko'riladi (hisoblagich, nuqtalar).
 - Worker: `GET /api/epizods/<a>/<s>/<e>/frames` (`announce::frames_stream`) — saqlangan shifrlangan kadr hujjatini (`epizod_db.collage_*`) ochib `[4 bayt uzunlik][JPEG]` oqimi qaytaradi; kadr yo'q bo'lsa 404. Yo'l `/api/epizods/` ostida (anon-capable ro'yxat o'zgarmadi).
 - Ilova: `data/EpisodeFrames.kt` (disk keshi `frames_<a>_<s>_<e>.bin`), `SeasonTabs.kt` `FramesPanel`. Web: `player-screen.js` `showFrames`, `css/player.css`.
+
+## Ko'rish faqat 1 daqiqa ko'rilgach hisoblanadi — 2026-12
+
+- Talab: tarjimon/anime/bo'lim "Ko'rishlar" soniga qism faqat kamida 1 daqiqa ko'rilgach qo'shiladi (avval 10 soniya).
+- Qaror SERVERDA (`/api/sync`, `VIEW_MIN_MS = 60_000`): odam shu qismni birinchi marta ko'rganda va uning jami tomosha vaqti (`watched_ms`) >= 1 daqiqa bo'lsa +1; ilovaning `new_view` belgisiga qaralmaydi (eski ilovalar ham to'g'ri sanaladi).
+- Ilova (`SeasonScreen.kt`) va web (`services/history.js`) mahalliy hisobni ham 1 daqiqaga ko'chirdi. Ilgari sanalgan ko'rishlar o'zgarmaydi (qayta hisoblanmadi).

@@ -5049,6 +5049,8 @@ const SEEN_EVERY_MS: i64 = 12 * 3_600_000;
 // o'qirdi. Endi tasdiqlangan sessiya shu izolyat xotirasida 60 soniya
 // turadi — shu vaqt ichidagi keyingi so'rovlar bazaga bormaydi.
 const SESSION_MEMO_MS: i64 = 60_000;
+/// Qism "ko'rildi" deb sanalishi uchun eng kam tomosha vaqti (ms): 1 daqiqa.
+const VIEW_MIN_MS: i64 = 60_000;
 thread_local! {
     static SESSION_MEMO: std::cell::RefCell<std::collections::HashMap<String, (Value, i64)>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
@@ -6008,8 +6010,9 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         // Ko'rish — ODAM BOSHIGA BITTA: umumiy hisob faqat shu
         // odam shu qismni BIRINCHI marta ko'rganda oshadi.
         let first_time = known.is_none() || old_v == 0;
-        let view_inc = if h["new_view"].as_bool().unwrap_or(false)
-            && first_time && views_left > 0 { views_left -= 1; 1 } else { 0 };
+        // Foydalanuvchi talabi (2026-12): ko'rish (tarjimon/anime sahifasidagi "Ko'rishlar") faqat shu qism kamida 1 DAQIQA ko'rilgach hisoblanadi.
+        // Qaror serverda: ilovaning `new_view` belgisiga qaralmaydi (eski ilova 10 soniyada yuborsa ham, 1 daqiqaga yetmaguncha sanalmaydi).
+        let view_inc = if first_time && capped >= VIEW_MIN_MS && views_left > 0 { views_left -= 1; 1 } else { 0 };
 
         hist_args.push(vec![
             TursoArg::int(me), TursoArg::int(aid), TursoArg::int(sid), TursoArg::int(eid),
