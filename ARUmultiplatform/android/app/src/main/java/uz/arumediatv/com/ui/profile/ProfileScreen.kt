@@ -364,8 +364,8 @@ fun ProfileScreen(onLogin: () -> Unit, onBotLogin: () -> Unit, onEdit: () -> Uni
             title = { Text("ARUMEDIATV") },
             text = {
                 Text(
-                    "Versiya nomi: 0.0.1\n" +
-                        "Versiya idsi: ${BuildConfig.VERSION_CODE % 1000}\n" +
+                    "Versiya nomi: ${BuildConfig.VERSION_NAME}\n" +
+                        "Versiya idsi: ${BuildConfig.VERSION_CODE}\n" +
                         "Yadro: ${if (RustCore.available) RustCore.version().ifEmpty { "yuklangan" } else (RustCore.loadError ?: "yuklanmagan")}\n" +
                         "Dasturlash tillari: Kotlin, Jetpack Compose, Rust",
                 )

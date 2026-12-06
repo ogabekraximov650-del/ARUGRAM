@@ -27,7 +27,9 @@ jobs:
       run:
         working-directory: ARUmultiplatform/android
     env:
-      VERSION_CODE: ${{ github.run_number }}
+      # Versiya nomi va idsi FAQAT foydalanuvchi aytganda o'zgaradi (avtomatik oshirilmaydi).
+      VERSION_CODE: '1'
+      VERSION_NAME: '0.0.1'
 
     steps:
       - uses: actions/checkout@v7
