@@ -7,9 +7,7 @@
 // o'sha mantiq JS'da (`searchFilter`). Ro'yxat Bosh sahifa bilan
 // umumiy `seasonsRepo` dan olinadi — qo'shimcha so'rov yo'q.
 
-import { icon, spinner, bindTap, bindImages, isPaid, paidBadge } from '../ui.js';
-import { imageUrl } from '../api.js';
-import { esc } from '../format.js';
+import { icon, spinner, bindTap, cardsHtml, bindCardsProgressive, cardWidth } from '../ui.js';
 import { seasonsRepo } from '../seasons.js';
 import { hooks } from '../hooks.js';
 
@@ -23,20 +21,17 @@ export function searchFilter(list, query) {
   });
 }
 
-function cardHtml(s) {
-  const photo = `${s.photo_url ?? ''}`;
-  const url = imageUrl(photo);
-  return `<div class="srch-card">
-    <div class="srch-img">
-      ${url ? `<img class="srch-poster" alt="" decoding="async" loading="lazy" src="${esc(url)}">` : ''}
-      ${isPaid(s) ? `<div class="srch-paid">${paidBadge()}</div>` : ''}
-    </div>
-    <div class="srch-info">
-      <div class="srch-name">${esc(s.nomi ?? '')}</div>
-      <div class="srch-genre">${esc(`${s.janri ?? ''}`.split(',').map((x) => x.trim()).filter(Boolean).join(', '))}</div>
-    </div>
-  </div>`;
+// Qidiruvdan ochilgan animelar (eng oxirgisi tepada, 40 tagacha) shu qurilmada eslab qolinadi (ilovadagi `SearchRecent` kabi).
+const RECENT_KEY = 'aru_search_recent';
+function loadRecent() {
+  try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => Array.isArray(x) && x.length === 2) : []; } catch (_) { return []; }
 }
+function rememberRecent(s) {
+  const k = [Number(s.anime_id), Number(s.season_id)];
+  const l = [k, ...loadRecent().filter((x) => !(x[0] === k[0] && x[1] === k[1]))].slice(0, 40);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(l)); } catch (_) { /* */ }
+}
+const rankOf = (s, rec) => { const i = rec.findIndex((x) => x[0] === Number(s.anime_id) && x[1] === Number(s.season_id)); return i < 0 ? Infinity : i; };
 
 export function createSearch(page) {
   page.style.overflow = 'hidden';
@@ -80,15 +75,18 @@ export function createSearch(page) {
       return;
     }
     const list = results;
-    body.innerHTML = `<div class="srch-grid">${list.map(cardHtml).join('')}</div><div class="bottom-space"></div>`;
-    body.querySelectorAll('.srch-card').forEach((el, i) => bindTap(el, () => hooks.openSeason(list[i])));
-    bindImages(body, 'img.srch-poster');
+    const w = cardWidth(page.clientWidth);
+    body.innerHTML = `<div class="grid">${cardsHtml(list, w)}</div><div class="bottom-space"></div>`;
+    bindCardsProgressive(body.querySelector('.grid'), list, w, (s) => { rememberRecent(s); hooks.openSeason(s); });
   }
 
   async function search(query) {
     const my = ++seq;
     if (!query.trim()) {
-      results = [];
+      // Bo'sh qidiruv — oxirgi ochilgan animelar (tarix).
+      if (seasonsRepo.items.length === 0) { try { await seasonsRepo.load(); } catch (_) { /* */ } if (my !== seq) return; }
+      const rec = loadRecent();
+      results = seasonsRepo.items.filter((x) => rankOf(x, rec) !== Infinity).sort((x, y) => rankOf(x, rec) - rankOf(y, rec));
       hasSearched = false;
       render();
       return;
@@ -100,7 +98,7 @@ export function createSearch(page) {
       if (my !== seq) return;
       searching = false;
     }
-    results = searchFilter(seasonsRepo.items, query);
+    { const rec = loadRecent(); results = searchFilter(seasonsRepo.items, query).sort((x, y) => rankOf(x, rec) - rankOf(y, rec)); }
     hasSearched = true;
     body.scrollTop = 0;
     render();
@@ -111,15 +109,13 @@ export function createSearch(page) {
   bindTap(clearBtn, () => {
     seq++;
     input.value = '';
-    results = [];
-    hasSearched = false;
     searching = false;
-    render();
+    search('');
   }, { scale: false });
 
-  render();
+  search('');
   return {
-    onShow() {},
+    onShow() { if (!input.value.trim()) search(''); },
     onHide() { input.blur(); },
   };
 }

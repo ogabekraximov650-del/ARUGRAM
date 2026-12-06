@@ -207,9 +207,8 @@ function ageColor(yosh) {
 
 export const isPaid = (s) => s && s.free === false;
 
-export const paidBadge = (compact = false) => (compact
-  ? `<span class="paid-badge compact">${icon('workspace_premium', { size: 13, color: C.gold })}</span>`
-  : `<span class="paid-badge">${icon('workspace_premium', { size: 12, color: C.gold })}<span class="t">Pullik</span></span>`);
+// "Pullik" belgisi web app'da ko'rsatilmaydi (foydalanuvchi talabi, 2026-12).
+export const paidBadge = () => '';
 
 export function ageBadge(yosh) {
   return `<span class="age-badge" style="background:${ageColor(yosh)}">${yosh}+</span>`;

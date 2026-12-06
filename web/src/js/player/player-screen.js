@@ -528,7 +528,6 @@ function buildPlayer(el, route, season, opts) {
       return `<div class="pl-sn${isCur ? ' cur' : ''}" data-i="${i}">
         <div class="ph">${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
         <div class="tx"><div class="n1">${esc(nm || `${b}-bo'lim`)}</div><div class="n2">${esc(b)}-bo'lim \u00B7 ${toI(s.epizod_count)} qism</div></div>
-        ${s.free === false ? `<span class="pl-sn-paid">Pullik</span>` : ''}
         ${isCur ? icon('play_arrow', { size: 24, color: '#E2620F' }) : ''}</div>`;
     }).join('') + '</div>';
     pane.querySelectorAll('.pl-sn').forEach((n) => n.addEventListener('click', () => {
