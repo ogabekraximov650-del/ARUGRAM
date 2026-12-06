@@ -5,6 +5,9 @@
 <resources>
     <string name="AppName">Telegram</string>
 
+    <string name="LanguangeName">English</string>
+    <string name="LanguangeNameInEnglish">English</string>
+
     <!--signin view-->
     <string name="YourPhone">Telefon raqamingiz</string>
     <string name="StartText">Mamlakat kodini tasdiqlang\nva telefon raqamingizni kiriting.</string>
@@ -107,6 +110,7 @@
     <string name="DeleteThisGroup">Bu guruhni o\'chirish</string>
     <string name="SlideToCancel">BEKOR QILISH UCHUN SURING</string>
     <string name="SaveToDownloads">Yuklamalarga saqlash</string>
+    <string name="ApplyLocalizationFile">Mahalliylashtirish faylini qo\'llash</string>
 
     <!--notification-->
     <string name="EncryptedChatRequested">Maxfiy suhbat so\'raldi</string>
@@ -250,6 +254,7 @@
     <string name="Events">HODISALAR</string>
     <string name="ContactJoined">Kontakt Telegramga qo\'shildi</string>
     <string name="Pebble">PEBBLE</string>
+    <string name="Language">Language</string>
 
     <!--media view-->
     <string name="NoMedia">Hozircha umumiy media yo\'q</string>
@@ -268,7 +273,7 @@
     <!--photo gallery view-->
     <string name="ShowAllMedia">Barcha mediani ko\'rsatish</string>
     <string name="SaveToGallery">Galereyaga saqlash</string>
-    <string name="Of">/</string>
+    <string name="Of">%1$d / %2$d</string>
     <string name="Gallery">Galereya</string>
 
     <!--button titles-->

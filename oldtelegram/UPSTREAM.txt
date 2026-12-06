@@ -1,6 +1,6 @@
 repo=DrKLO/Telegram
-commit=d4703e32
-date=2014-03-23
+commit=1eeb12f6
+date=2014-03-26
 year=2014
-title=Update to 1.4.7
-version=1.4.7
+title=Icon for group chats in messages list (1.4.9)
+version=1.4.9
