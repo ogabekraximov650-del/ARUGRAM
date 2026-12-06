@@ -8238,3 +8238,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Fayllar: `ui/library/DownloadsScreens.kt`, `ui/library/LibraryScreen.kt`.
 
 - Yuklanmalar → anime: ikki bo'lim `HorizontalPager` bilan chapga/o'ngga surib ham almashadi (tugmalar bilan sinxron).
+
+- Yuklanmalar → anime: "Yuklangan qismlar"da bor qism "Barcha qismlar" ro'yxatida ko'rsatilmaydi (faqat hali yuklanmaganlar).

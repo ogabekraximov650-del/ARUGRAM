@@ -205,12 +205,12 @@ fun DownloadsAnimeScreen(
         androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
         when {
             page == 1 -> {
-                val eps = allEps
+                val have0 = rows.map { it.first().episodeId }.toSet()
+                val eps = allEps?.filter { it.id !in have0 }
                 if (eps == null) LoadingBox()
-                else if (eps.isEmpty()) EmptyState(Icons.Filled.PlayArrow, "Qismlar mavjud emas")
+                else if (eps.isEmpty()) EmptyState(Icons.Filled.PlayArrow, if (allEps.isNullOrEmpty()) "Qismlar mavjud emas" else "Barcha qismlar yuklab olingan")
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(eps.sortedBy { it.number }, key = { it.id }) { ep ->
-                        val have = rows.firstOrNull { it.first().episodeId == ep.id }
                         val shape = RoundedCornerShape(14.dp)
                         val pick = DownloadItem(animeId, sid, seasonNo, ep.id, ep.number, title, poster, "", "", "", VideoStat())
                         Row(
@@ -221,7 +221,6 @@ fun DownloadsAnimeScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("${ep.number}-qism", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 if (ep.name.isNotEmpty()) Text(ep.name, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (have != null) Text(if (have.any { (live[it.url] ?: it.stat).complete }) "Yuklangan" else "Qisman yuklangan", color = AruColors.Accent2, fontSize = 11.5.sp)
                             }
                             IconBtn(AruIcons.Download, Color.White.copy(alpha = 0.7f)) { qualitiesFor = pick }
                         }
