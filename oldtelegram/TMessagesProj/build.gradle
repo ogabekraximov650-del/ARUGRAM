@@ -73,4 +73,5 @@ dependencies {
     implementation 'com.google.android.gms:play-services-maps:16.1.0'
     implementation 'com.google.android.gms:play-services-gcm:16.1.0'
     implementation files('libs/HockeySDK-3.0.0.jar')
+    implementation 'com.googlecode.mp4parser:isoparser:1.0.6'
 }

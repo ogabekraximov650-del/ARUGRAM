@@ -343,7 +343,7 @@ public class LoginActivitySmsView extends SlideView implements NotificationCente
                 }
                 destroyTimer();
                 UserConfig.clearConfig();
-                MessagesStorage.getInstance().cleanUp();
+                MessagesStorage.getInstance().cleanUp(true);
                 MessagesController.getInstance().cleanUp();
                 ConnectionsManager.getInstance().cleanUp();
                 UserConfig.setCurrentUser(res.user);
