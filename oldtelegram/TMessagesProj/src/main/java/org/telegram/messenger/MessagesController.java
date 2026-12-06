@@ -697,7 +697,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                                 MessagesStorage.lastSeqValue = res.seq;
                                 MessagesStorage.lastPtsValue = res.pts;
                                 MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                            } else if (MessagesStorage.lastSeqValue != res.seq) {
+                            } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                                 FileLog.e("tmessages", "need get diff TL_messages_deleteHistory, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                                 if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                                     if (updatesStartWaitTime == 0) {
@@ -1450,7 +1450,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                                 MessagesStorage.lastSeqValue = res.seq;
                                 MessagesStorage.lastPtsValue = res.pts;
                                 MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                            } else if (MessagesStorage.lastSeqValue != res.seq) {
+                            } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                                 FileLog.e("tmessages", "need get diff TL_messages_readHistory, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                                 if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                                     if (updatesStartWaitTime == 0) {
@@ -2279,7 +2279,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                             MessagesStorage.lastDateValue = res.date;
                             MessagesStorage.lastPtsValue = res.pts;
                             MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                        } else if (MessagesStorage.lastSeqValue != res.seq) {
+                        } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                             FileLog.e("tmessages", "need get diff TL_messages_sentMessage, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                             if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                                 if (updatesStartWaitTime == 0) {
@@ -2303,7 +2303,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                             MessagesStorage.lastPtsValue = res.pts;
                             MessagesStorage.lastDateValue = res.message.date;
                             MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                        } else if (MessagesStorage.lastSeqValue != res.seq) {
+                        } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                             FileLog.e("tmessages", "need get diff messages_StatedMessage, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                             if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                                 if (updatesStartWaitTime == 0) {
@@ -2329,7 +2329,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                             MessagesStorage.lastSeqValue = res.seq;
                             MessagesStorage.lastPtsValue = res.pts;
                             MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                        } else if (MessagesStorage.lastSeqValue != res.seq) {
+                        } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                             FileLog.e("tmessages", "need get diff messages_StatedMessages, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                             if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                                 if (updatesStartWaitTime == 0) {
@@ -2623,7 +2623,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     MessagesStorage.lastSeqValue = res.seq;
                     MessagesStorage.lastPtsValue = res.pts;
                     MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                } else if (MessagesStorage.lastSeqValue != res.seq) {
+                } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                     FileLog.e("tmessages", "need get diff TL_messages_createChat, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                     if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                         if (updatesStartWaitTime == 0) {
@@ -2705,7 +2705,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     MessagesStorage.lastSeqValue = res.seq;
                     MessagesStorage.lastPtsValue = res.pts;
                     MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                } else if (MessagesStorage.lastSeqValue != res.seq) {
+                } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                     FileLog.e("tmessages", "need get diff TL_messages_addChatUser, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                     if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                         if (updatesStartWaitTime == 0) {
@@ -2787,7 +2787,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     MessagesStorage.lastSeqValue = res.seq;
                     MessagesStorage.lastPtsValue = res.pts;
                     MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                } else if (MessagesStorage.lastSeqValue != res.seq) {
+                } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                     FileLog.e("tmessages", "need get diff TL_messages_deleteChatUser, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                     if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                         if (updatesStartWaitTime == 0) {
@@ -2847,7 +2847,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     MessagesStorage.lastSeqValue = res.seq;
                     MessagesStorage.lastPtsValue = res.pts;
                     MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                } else if (MessagesStorage.lastSeqValue != res.seq) {
+                } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                     FileLog.e("tmessages", "need get diff TL_messages_editChatTitle, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                     if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                         if (updatesStartWaitTime == 0) {
@@ -2913,7 +2913,7 @@ public class MessagesController implements NotificationCenter.NotificationCenter
                     MessagesStorage.lastSeqValue = res.seq;
                     MessagesStorage.lastPtsValue = res.pts;
                     MessagesStorage.getInstance().saveDiffParams(MessagesStorage.lastSeqValue, MessagesStorage.lastPtsValue, MessagesStorage.lastDateValue, MessagesStorage.lastQtsValue);
-                } else if (MessagesStorage.lastSeqValue != res.seq) {
+                } else if (MessagesStorage.lastSeqValue != res.seq && res.seq != 0) {
                     FileLog.e("tmessages", "need get diff TL_messages_editChatPhoto, seq: " + MessagesStorage.lastSeqValue + " " + res.seq);
                     if (gettingDifference || updatesStartWaitTime == 0 || updatesStartWaitTime != 0 && updatesStartWaitTime + 1500 > System.currentTimeMillis()) {
                         if (updatesStartWaitTime == 0) {
