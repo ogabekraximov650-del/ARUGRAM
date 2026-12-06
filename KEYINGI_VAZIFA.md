@@ -8244,3 +8244,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Yuklanmalar → anime → "Barcha qismlar": ro'yxat ochilganda yuklangan qismlarning eng katta raqamidan keyingi qismga avtomatik o'tadi (masalan 100-qismgacha yuklangan bo'lsa 101-qism tepada).
 
 - Profil → "Ilova haqida": "Server" qatori olib tashlandi; endi "Versiya nomi", "Versiya idsi" (`BuildConfig.VERSION_CODE`), "Yadro", "Dasturlash tillari".
+
+- "Ilova haqida": "Versiya nomi" doim `0.0.1` deb ko'rsatiladi (faqat matn; haqiqiy `versionName` va serverga ketadigan `X-App-Version` o'zgarmagan), "Versiya idsi" — `versionCode % 1000` (avvalgi "+243" dagi raqam).
