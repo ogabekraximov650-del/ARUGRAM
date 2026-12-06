@@ -8247,8 +8247,8 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 
 - "Ilova haqida": "Versiya nomi" doim `0.0.1` deb ko'rsatiladi (faqat matn; haqiqiy `versionName` va serverga ketadigan `X-App-Version` o'zgarmagan), "Versiya idsi" — `versionCode % 1000` (avvalgi "+243" dagi raqam).
 
-## Versiya qotirildi (user APK)
+## Versiya: faqat ommaviy APK qotirilgan
 
-- `android-native.yml`: `VERSION_NAME=0.0.1`, `VERSION_CODE=1` (avval `run_number`). Versiya nomi va idsi FAQAT foydalanuvchi aytganda qo'lda o'zgartiriladi; gradle default ham `0.0.1`. Serverda `app_min_version` bo'sh — bloklash yo'q.
-- Ogohlantirish: eski build (id 243 va h.k.) ustiga id=1 o'rnatilmaydi (Android pasaytirishga ruxsat bermaydi) — avval eskisini o'chirish kerak.
-- "Ilova haqida" endi haqiqiy `VERSION_NAME` va `VERSION_CODE` ni ko'rsatadi.
+- Ommaviy APK (`android-public.yml`): `VERSION_NAME=0.0.1`, `VERSION_CODE=1` — faqat foydalanuvchi aytganda o'zgaradi.
+- Oddiy CI build'lari (`android-native.yml`, admin/user) AVVALGIDEK: `VERSION_CODE=run_number`, nom `0.1.0`. (Bir marta xato qilib ularni ham 1 ga qotirgandim — Android pasaytirishga ruxsat bermagani uchun o'rnatilmadi; qaytarildi.)
+- "Ilova haqida" haqiqiy `VERSION_NAME` va `VERSION_CODE` ni ko'rsatadi.

@@ -7,7 +7,7 @@ plugins {
 // CI beradi (`.github/workflows/android-native.yml`); mahalliy yig'ishda — standart qiymatlar.
 val ciVersionCode = (System.getenv("VERSION_CODE") ?: "1").toIntOrNull() ?: 1
 // Versiya nomi: oddiy yig'ishda 0.1.0; `android-public.yml` (ommaviy APK) 0.0.1 beradi.
-val ciVersionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.0.1"
+val ciVersionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
 val ciKeystore = System.getenv("KS_FILE") ?: "${rootDir}/../../ci/release.keystore"
 val ciStorePass = System.getenv("KS_PASS")?.takeIf { it.isNotBlank() } ?: "arumedia"
 
