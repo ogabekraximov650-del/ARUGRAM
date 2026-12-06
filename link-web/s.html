@@ -13,7 +13,9 @@
   main{width:100%;max-width:420px;background:var(--card);border-radius:24px;padding:28px 22px;text-align:center;border:1px solid #ffffff14}
   h1{font-size:20px;margin:0 0 6px}
   p{color:var(--dim);font-size:14px;line-height:1.5;margin:6px 0 18px}
-  .btn{display:block;width:100%;padding:15px;border-radius:16px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;border:0;margin-top:10px}
+  .btn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 22px 8px 8px;border-radius:999px;background:#ffffff0f;border:1px solid #ffffff1f;color:#fff;text-decoration:none;font-weight:700;font-size:16px;margin-top:12px}
+  .btn .ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff8a3d,#c2410c);font-size:13px;font-weight:800;font-style:normal}
+  .btn span.t{flex:1;text-align:center;padding-right:46px}
   .btn.alt{background:#ffffff14;font-weight:600}
 </style>
 </head>
@@ -21,29 +23,19 @@
 <main>
   <h1>ARUMEDIATV</h1>
   <p id="info">Qismni ilovada ochish uchun tugmani bosing.</p>
-  <a id="open" class="btn" href="#">Ilovada ochish</a>
-  <a id="dl" class="btn alt" href="https://arumediatv.uzcom.workers.dev/api/app/apk" style="display:none">Ilovani yuklab olish</a>
+  <a id="dl" class="btn" href="https://arumediatv.uzcom.workers.dev/api/app/apk"><i class="ic">ARU</i><span class="t">Ilovani yuklab olish</span></a>
   <p id="hint" style="display:none;font-size:13px;opacity:.7">O'rnatgach shu havolani qayta bosing.</p>
 </main>
 <script>
 (function () {
-  // UZ: havola yo'li /s/<anime>/<bo'lim>/<qism>. EN: path is /s/<anime>/<season>/<episode>. RU: путь /s/<аниме>/<сезон>/<серия>.
+  // UZ: ilova o'rnatilgan bo'lsa App Links havolani o'zi ochadi; bu sahifa faqat ilova yo'q bo'lganda ko'rinadi.
+  // EN: with the app installed App Links open it directly; this page only shows when it is missing.
   var p = location.pathname.replace(/^\/+|\/+$/g, "").split("/");
   var ok = p[0] === "s" && p.length >= 3 && p.length <= 4 && p.slice(1).every(function (x) { return /^\d+$/.test(x); });
-  var open = document.getElementById("open");
-  if (!ok) { document.getElementById("info").textContent = "Havola noto'g'ri."; open.style.display = "none"; return; }
-  var path = "/" + p.join("/");
-  var ua = navigator.userAgent || "";
-  var android = /Android/i.test(ua);
-  // Android: o'rnatilgan ilova bo'lsa App Links o'zi ochadi (bu sahifa umuman ko'rinmaydi). Brauzerlarning ichki oynasi
-  // (Telegram, Instagram) havolani ilovaga bermasa — shu tugma intent:// orqali ochadi.
-  var intentUrl = "intent://" + location.host + path + "#Intent;scheme=https;package=uz.arumediatv.com;end";
-  if (android) {
-    open.href = intentUrl;
-    document.getElementById("dl").style.display = "block";
-    document.getElementById("hint").style.display = "block";
-  }
-  else { open.style.display = "none"; document.getElementById("info").textContent = "Bu havola Android ilovasi uchun. Telefoningizda oching."; }
+  var info = document.getElementById("info");
+  if (!ok) { info.textContent = "Havola noto'g'ri."; document.getElementById("dl").style.display = "none"; return; }
+  info.textContent = "Qismni ko'rish uchun ilovani yuklab oling.";
+  document.getElementById("hint").style.display = "block";
 })();
 </script>
 </body>
