@@ -48,7 +48,7 @@ object VdImages {
         if (batch.isEmpty()) return
         val names = batch.map { it.name }.distinct()
         // Ommaviy rasmlar sessiyasiz (`imginfo`), yozishma/to'plam fayllari (`chat_`, `pki_`) — sessiya va ruxsat bilan (`info`).
-        val priv = names.filter { it.startsWith("chat_") || it.startsWith("pki_") }
+        val priv = names.filter { it.startsWith("chat_") || it.startsWith("pki_") || it.startsWith("frame_") }
         val pub = names - priv.toSet()
         val files = JSONObject()
         var netOk = true

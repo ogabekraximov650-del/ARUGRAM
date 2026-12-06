@@ -54,6 +54,8 @@ class SyncQueue(
         const val FAVORITE = "favorite"
         const val SETTINGS = "settings"
         const val PACK = "pack"
+        /** Tomosha tarixi kadri: yuklangan fayl nomi qism qatoriga ulanadi (`thumbs` massivi). */
+        const val THUMB = "thumb"
     }
 
     val hasPendingSettings: Boolean get() = synchronized(rows) { load(); rows.any { it.optString("kind") == Kind.SETTINGS } }
@@ -161,6 +163,20 @@ class SyncQueue(
         )
     }
 
+    /**
+     * UZ: tarix kadri shifrlanib yuklandi (`frame_<id>_<vaqt>.jpg`) — nom, kadr olingan millisekund va manba video fayl serverga qism qatori bilan
+     * ulanadi (`watch_history_db.thumb_file/thumb_ms/thumb_src`). Tarix kabi 10 daqiqalik paketda ketadi.
+     * EN: a history frame was uploaded (encrypted); its file name, the position it was taken at and the source video file are linked to the history row.
+     */
+    fun putThumb(animeId: Long, seasonId: Long, episodeId: Long, file: String, ms: Long, src: String) {
+        if (animeId <= 0 || episodeId <= 0 || file.isBlank()) return
+        put(
+            Kind.THUMB, "t:$animeId:$seasonId:$episodeId",
+            JSONObject().put("anime_id", animeId).put("season_id", seasonId).put("epizod_id", episodeId)
+                .put("thumb_file", file).put("thumb_ms", ms).put("thumb_src", src),
+        )
+    }
+
     /** Hisobdan chiqilganda (navbat boshqa odamniki bo'lib qolmasin). */
     fun clear() {
         synchronized(rows) {
@@ -221,6 +237,7 @@ class SyncQueue(
         val ratings = JSONArray()
         val favorites = JSONArray()
         val packOps = JSONArray()
+        val thumbs = JSONArray()
         var settings: JSONObject? = null
         for (e in batch) {
             val d = e.optJSONObject("data") ?: continue
@@ -229,13 +246,14 @@ class SyncQueue(
                 Kind.RATING -> ratings.put(d)
                 Kind.FAVORITE -> favorites.put(d)
                 Kind.PACK -> packOps.put(d)
+                Kind.THUMB -> thumbs.put(d)
                 Kind.SETTINGS -> settings = d
             }
         }
         val traffic = trafficPending()
         val body = JSONObject()
             .put("batch_id", "${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}")
-            .put("history", history).put("ratings", ratings).put("favorites", favorites).put("packs", packOps)
+            .put("history", history).put("ratings", ratings).put("favorites", favorites).put("packs", packOps).put("thumbs", thumbs)
             .put("traffic_bytes", traffic)
         settings?.let { body.put("settings", it) }
 
@@ -275,7 +293,7 @@ class SyncQueue(
             save()
         }
         // Tarix — 10 daqiqalik paket; baho/sevimli/to'plam/sozlama (kam uchraydi, foydalanuvchi kutadi) — 30 soniyada.
-        if (kind == Kind.HISTORY) schedule(FLUSH_DELAY_MS) else schedule(OTHER_DELAY_MS, force = true)
+        if (kind == Kind.HISTORY || kind == Kind.THUMB) schedule(FLUSH_DELAY_MS) else schedule(OTHER_DELAY_MS, force = true)
     }
 
     @Volatile

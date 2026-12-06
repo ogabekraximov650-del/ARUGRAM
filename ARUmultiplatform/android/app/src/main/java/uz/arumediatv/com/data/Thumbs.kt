@@ -72,16 +72,17 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         val key = keyOf(item)
         mem.get(key)?.let { return it }
         // Diskda tayyor kadr bor — navbatni kutmasdan darhol (aylantirganda kadr yo'qolib qolmasin).
-        withContext(Dispatchers.IO) { fromDisk(key) }?.let { mem.put(key, it); return it }
+        withContext(Dispatchers.IO) { fromDisk(key) }?.let { mem.put(key, it); scheduleUpload(item); return it }
         // Joy biroz o'zgargan bo'lsa (kalit joyni o'z ichiga oladi) ham diskdagi kadr yaroqli: tarmoqdan qayta olinmaydi, xotiradan chiqadi.
-        withContext(Dispatchers.IO) { nearOnDisk(item) }?.let { mem.put(key, it); return it }
+        withContext(Dispatchers.IO) { nearOnDisk(item) }?.let { mem.put(key, it); scheduleUpload(item); return it }
         val last = failedAt[key]
         if (last != null && System.currentTimeMillis() - last < RETRY_MS) return null
         val mine = CompletableDeferred<Bitmap?>()
         inflight.putIfAbsent(key, mine)?.let { return it.await() }
         scope.launch {
             val bmp = try {
-                queue.withLock { build(item, key) }
+                // Serverda shu qismning tayyor kadri bor (boshqa qurilmadan yoki oldingi o'rnatishdan) — avval o'sha; yo'q bo'lsa videodan yasaladi.
+                fetchRemote(item, key) ?: queue.withLock { build(item, key) }
             } catch (_: Throwable) {
                 null
             }
@@ -159,6 +160,15 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
             if (source != null) grab(source, item.positionMs) else null
         }
         if (bytes == null) return null
+        store(item, key, bytes)
+        // Yangi kadr shifrlanib kanalga yuklanadi (worker shifrlaydi) va qism qatoriga ulanadi.
+        scheduleUpload(item, bytes, item.positionMs, Names.fileNameOf(src))
+        return decodeSmall(bytes)
+    }
+
+    /** Kadrni diskka (shifrlab) yozadi va shu qismning eski kadrlarini o'chiradi. */
+    private fun store(item: HistoryItem, key: String, bytes: ByteArray) {
+        val f = file(key)
         try {
             f.writeBytes(SecureStore.seal(bytes))
         } catch (_: Exception) {
@@ -167,7 +177,79 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         val prefix = "thumb_${identity(item)}_"
         dir.listFiles()?.forEach { if (it.name.startsWith(prefix) && it.name != f.name) it.delete() }
         mem.remove("latest:" + identity(item))
-        return decodeSmall(bytes)
+    }
+
+    /**
+     * UZ: serverdagi tayyor kadr (`thumbFile`) — to'xtagan joyga [NEAR_MS] dan yaqin bo'lsa yuklab olinadi (shifrni ilova ochadi), diskka yoziladi.
+     * Uzoq bo'lsa (joy ancha o'zgargan) yoki fayl yo'q bo'lsa `null` — videodan yangisi yasaladi va eskisini almashtiradi.
+     * EN: the server's ready frame, used when it is within [NEAR_MS] of the current position; otherwise null (a new one is built and replaces it).
+     */
+    private suspend fun fetchRemote(item: HistoryItem, key: String): Bitmap? {
+        if (item.thumbFile.isEmpty() || Math.abs(item.thumbMs - item.positionMs) > NEAR_MS) return null
+        val bytes = withContext(Dispatchers.IO) { withTimeoutOrNull(30_000) { uz.arumediatv.com.vd.VdImages.fetch(item.thumbFile) } } ?: return null
+        val bmp = withContext(Dispatchers.IO) { decodeSmall(bytes) } ?: return null
+        withContext(Dispatchers.IO) { store(item, key, bytes) }
+        return bmp
+    }
+
+    private val upMutex = Mutex()
+    private val upBusy = ConcurrentHashMap.newKeySet<String>()
+    private val upFailAt = ConcurrentHashMap<String, Long>()
+
+    /**
+     * UZ: kadrni serverga yuklaydi, agar serverda shu qismning YAQIN kadri hali yo'q bo'lsa (`thumbFile` bo'sh yoki joy ancha uzoq). Bir marta, ketma-ket,
+     * pleyer ochiq bo'lmaganda. [bytes] berilmasa diskdagi kadr olinadi. Chat videolari (anime yo'q) yuklanmaydi.
+     * EN: uploads the frame (encrypted by the worker) when the server has no nearby frame for this episode; sequential, not while the player is open.
+     */
+    private fun scheduleUpload(item: HistoryItem, bytes: ByteArray? = null, ms: Long = item.positionMs, srcName: String = "") {
+        if (item.animeId <= 0L || item.epizodId <= 0L || item.positionMs <= 0) return
+        if (item.thumbFile.isNotEmpty() && Math.abs(item.thumbMs - item.positionMs) <= NEAR_MS) return
+        val id = identity(item)
+        if (upFailAt[id]?.let { System.currentTimeMillis() - it < UP_RETRY_MS } == true) return
+        if (!upBusy.add(id)) return
+        scope.launch {
+            var ok = false
+            try {
+                upMutex.withLock {
+                    while (uz.arumediatv.com.AppServices.playerBusy.get() > 0) delay(1000)
+                    val token = uz.arumediatv.com.AppServices.auth.sessionToken ?: return@withLock
+                    val uid = uz.arumediatv.com.AppServices.auth.user.value?.id ?: return@withLock
+                    val jpg = bytes ?: diskJpeg(item) ?: return@withLock
+                    val name = "frame_${uid}_${System.currentTimeMillis()}.jpg"
+                    val tmp = File(appCtx.cacheDir, name)
+                    try {
+                        tmp.writeBytes(jpg)
+                        val up = uz.arumediatv.com.vd.VdUpload.upload(tmp.absolutePath, name, token) { _, _ -> }
+                        if (up.error != null) return@withLock
+                    } finally {
+                        runCatching { tmp.delete() }
+                    }
+                    val src = srcName.ifEmpty { Names.fileNameOf(item.thumbUrl.ifEmpty { item.videoUrl }) }
+                    uz.arumediatv.com.AppServices.sync.putThumb(item.animeId, item.seasonId, item.epizodId, name, ms, src)
+                    uz.arumediatv.com.AppServices.library.applyThumb(item.animeId, item.seasonId, item.epizodId, name, ms)
+                    ok = true
+                }
+            } catch (_: Throwable) {
+            }
+            // Muvaffaqiyatsiz bo'lsa 5 daqiqadan keyin qayta uriniladi.
+            upBusy.remove(id)
+            if (!ok) upFailAt[id] = System.currentTimeMillis() else upFailAt.remove(id)
+        }
+    }
+
+    /** Diskdagi (aniq yoki yaqin) kadrning ochiq JPEG baytlari. */
+    private fun diskJpeg(item: HistoryItem): ByteArray? {
+        val exact = file(keyOf(item))
+        val f = if (exact.exists()) exact else {
+            val prefix = "thumb_${identity(item)}_"
+            dir.listFiles()?.mapNotNull { x ->
+                if (!x.name.startsWith(prefix) || !x.name.endsWith(".bin")) return@mapNotNull null
+                val pos = x.name.removePrefix(prefix).removeSuffix(".bin").toLongOrNull() ?: return@mapNotNull null
+                val d = Math.abs(pos - item.positionMs)
+                if (d <= NEAR_MS) x to d else null
+            }?.minByOrNull { it.second }?.first
+        } ?: return null
+        return try { SecureStore.open(f.readBytes()) } catch (_: Exception) { null }
     }
 
     private suspend fun grab(source: String, ms: Long): ByteArray? = withContext(Dispatchers.IO) {
@@ -221,6 +303,7 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
 
     private companion object {
         const val RETRY_MS = 20_000L
+        const val UP_RETRY_MS = 5 * 60_000L
         /** Diskdagi kadr shu masofagacha (2 daqiqa) yaqin joyda bo'lsa qayta yasalmaydi. */
         const val NEAR_MS = 120_000L
     }

@@ -8176,3 +8176,13 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - `tl2` tarjima qatlami (`Compat`, `Codec`, ...) yangi `MessagesStorage.last*Value` / `ApplicationLoader.applicationContext` ga moslandi; MTProto 2.0 `ConnectionsManager` da.
 - Emulatorda ishga tushishi tekshirildi (login ekrani ochiladi, crash yo'q); emulator qadami workflow'dan olib tashlandi.
 - Tekshirilmagan: eski bazadan (1.0 → 1.3.2) yangilanish yo'li, "Updating..." holati, bildirishnomalar.
+
+## Tomosha tarixi kadri serverga: shifrlanib yuklanadi (2026-12)
+
+- **Talab (foydalanuvchi):** ilova to'xtagan joydan kadr yasagach uni kanalga yuklasin; bazada kadr fayli va manbasi yozilsin; yangi o'rnatilgan ilova avval TAYYOR kadrni olsin, yo'q bo'lsa avvalgidek videodan baytlarni olib yasab yuklasin. Har qismga BITTA joriy kadr (almashtiriladi). Fayl worker orqali yuklanadi va SHIFRLANADI. Asosiy baza — Supabase.
+- **Baza:** `watch_history_db` ga `thumb_file` (fayl nomi, `frame_<id>_<vaqt>.jpg`), `thumb_ms` (kadr olingan millisekund), `thumb_src` (manba video fayli). Migratsiya `mig_hist_thumb` (worker `lib.rs` sxema qismi). `GET /api/history` (3 so'rov) va statistika "episodes" ro'yxati shu ustunlarni qaytaradi.
+- **Yuklash:** ilova `VdUpload.upload` -> `PUT /api/vd/small` (worker AES-128-CTR bilan shifrlaydi, Telegram kanaliga yuboradi, kalit `vd` jadvalida). `upload_allowed`: faqat O'Z `frame_<id>_*.jpg` nomi. Kalit (`/api/vd/info`, `info_for`) faqat egasiga/adminga; `public_image_name` `frame_` ni ommaviy rasmga qo'shmaydi.
+- **Bog'lash:** `SyncQueue.putThumb` (`Kind.THUMB`, kalit `t:a:s:e`, 10 daqiqalik paket) -> `POST /api/sync` `thumbs` massivi -> `UPDATE watch_history_db SET thumb_*` (+`srv_at`, delta uchun). Server nom egasini tekshiradi. Almashtirilgan eski kadr `vd::forget` bilan kanaldan o'chadi (paketda 5 tagacha); hisob o'chirilganda eng yangi 5 kadr ham.
+- **Ilova (`data/Thumbs.kt`):** `load` -> xotira/disk -> serverdagi kadr (`thumbFile`, joy `NEAR_MS`=2 daqiqadan yaqin bo'lsa `VdImages.fetch`, shifrni ilova ochadi) -> videodan yasash. Yasalgan yoki diskda bor-u serverda yo'q kadr `scheduleUpload` bilan ketma-ket, pleyer ochiq bo'lmaganda yuklanadi (xatoda 5 daqiqadan keyin qayta). Chat videolari (anime yo'q) yuklanmaydi. `LibraryStore.applyThumb` qatorga nomni yozadi.
+- **Qoldi:** anime/bo'lim butunlay o'chirilganda kadr fayllari yetim qolishi mumkin; hisob o'chirishda 5 tadan ortig'i ham.
+- **Fayllar:** `worker/src/lib.rs`, `worker/src/vd.rs`, `ARUmultiplatform/android/app/.../data/{Thumbs,SyncQueue,LibraryStore}.kt`, `vd/VdImages.kt`.

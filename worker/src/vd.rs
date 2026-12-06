@@ -1168,13 +1168,15 @@ fn clean_names(body: &Value) -> Vec<String> {
     names
 }
 
-/// `info` + RUXSAT (kalit faqat egasiga): `orig_` — admin; `chat_<id>_` — egasi, admin yoki shu suhbatdagi xabar ishtirokchisi; `pki_<id>_` — egasi yoki admin.
+/// `info` + RUXSAT (kalit faqat egasiga): `orig_` — admin; `chat_<id>_` — egasi, admin yoki shu suhbatdagi xabar ishtirokchisi; `pki_<id>_` va `frame_<id>_` — egasi yoki admin.
 pub(crate) async fn info_for(env: &Env, user: &Value, me: i64, admin: bool, body: &Value) -> Result<Response> {
     let mut names = clean_names(body);
     names.retain(|n| {
         if admin { return true }
         if n.starts_with("orig_") { return false }
         if n.starts_with("pki_") { return n.starts_with(&format!("pki_{me}_")) }
+        // Tarix kadri: kalit faqat egasiga.
+        if n.starts_with("frame_") { return n.starts_with(&format!("frame_{me}_")) }
         true
     });
     // Boshqa odamning `chat_` fayli: faqat shu foydalanuvchi suhbatidagi xabarda bo'lsa (admin yuborgan fayl).
@@ -1223,7 +1225,7 @@ pub(crate) async fn info(env: &Env, body: &Value) -> Result<Response> {
 
 /// Rasm nomi ommaviymi: qism (`ep_`), asl video (`orig_`), yozishma (`chat_`) va kutilayotgan to'plam (`pki_`) fayllari — YO'Q.
 fn public_image_name(n: &str) -> bool {
-    tg_safe_name(n) && !["ep_", "orig_", "chat_", "pki_"].iter().any(|p| n.starts_with(p)) && n.len() > 4
+    tg_safe_name(n) && !["ep_", "orig_", "chat_", "pki_", "frame_"].iter().any(|p| n.starts_with(p)) && n.len() > 4
 }
 
 /// `POST /api/vd/imginfo {names}` (faqat ilova imzosi, sessiyasiz): tayyor (`ready`) ommaviy rasmlar uchun hajm va kalit.
@@ -1516,13 +1518,17 @@ pub(crate) async fn small(env: &Env, me: i64, admin: bool, name: &str, mut req: 
 }
 
 /// Kim nimani yuklay oladi: admin — qism (`ep_*`) va rasm fayllari (`.jpg/.jpeg/.png/.webp`); oddiy foydalanuvchi — faqat O'Z profil rasmi
-/// (`avatar_<id>_*.jpg`).
+/// (`avatar_<id>_*.jpg`) va tarix kadri (`frame_<id>_*.jpg`).
 fn upload_allowed(name: &str, me: i64, admin: bool) -> bool {
     if !tg_safe_name(name) {
         return false;
     }
     let img = [".jpg", ".jpeg", ".png", ".webp"].iter().any(|e| name.ends_with(e));
     if me > 0 && name.starts_with(&format!("avatar_{me}_")) && img {
+        return true;
+    }
+    // Tomosha tarixidagi to'xtagan joy kadri: faqat O'Z `frame_<id>_*.jpg` fayli (worker shifrlaydi).
+    if me > 0 && name.starts_with(&format!("frame_{me}_")) && name.ends_with(".jpg") {
         return true;
     }
     // Yozishma fayli: o'z `chat_<id>_*` fayli (rasm, video, ovoz, hujjat — hammasi).
@@ -1868,6 +1874,9 @@ mod tests {
     fn yuklash_ruxsati() {
         assert!(upload_allowed("avatar_7_1.jpg", 7, false));
         assert!(!upload_allowed("avatar_8_1.jpg", 7, false));
+        assert!(upload_allowed("frame_7_1.jpg", 7, false));
+        assert!(!upload_allowed("frame_8_1.jpg", 7, false));
+        assert!(!upload_allowed("frame_7_1.png", 7, false));
         assert!(!upload_allowed("ep_1_2_720p_3.mp4", 7, false));
         assert!(upload_allowed("ep_1_2_720p_3.mp4", 7, true));
         assert!(upload_allowed("poster_5.jpg", 7, true));
@@ -1903,6 +1912,7 @@ mod tests {
         assert!(public_image_name("avatar_7_1.jpg"));
         assert!(!public_image_name("ep_1_2_720p_3.mp4"));
         assert!(!public_image_name("chat_7_1.jpg"));
+        assert!(!public_image_name("frame_7_1.jpg"));
     }
 
     #[test]

@@ -1919,6 +1919,19 @@ async fn init_db(env: &Env) -> bool {
             "CREATE INDEX IF NOT EXISTS idx_history_upd ON watch_history_db(user_id, updated_at DESC)", vec![]).await;
         config_put(env, "mig_hist_srv_at", "1").await;
     }
+    // Tomosha tarixi kadri (2026-12): foydalanuvchi to'xtagan joydagi kadr shifrlanib kanalga yuklanadi (`frame_<id>_<vaqt>.jpg`, `/api/vd/small`).
+    // `thumb_file` — fayl nomi (kalit `vd` jadvalida), `thumb_ms` — kadr qaysi millisekunddan olingan, `thumb_src` — qaysi video fayldan (manba).
+    // Yangi o'rnatilgan ilova tayyor kadrni yuklab oladi, yo'q bo'lsa videodan yasab yuklaydi.
+    if ok && config_get(env, "mig_hist_thumb").await.is_none() {
+        for sql in [
+            "ALTER TABLE watch_history_db ADD COLUMN thumb_file TEXT DEFAULT ''",
+            "ALTER TABLE watch_history_db ADD COLUMN thumb_ms INTEGER DEFAULT 0",
+            "ALTER TABLE watch_history_db ADD COLUMN thumb_src TEXT DEFAULT ''",
+        ] {
+            let _ = turso_exec(env, sql, vec![]).await;
+        }
+        config_put(env, "mig_hist_thumb", "1").await;
+    }
 
     // Anibla'dan to'g'ridan-to'g'ri ilovaga qism (`anibla.rs`, "Anibla orqali"):
     // `target` — "anime/bo'lim" (yangi qism) yoki "anime/bo'lim/raqam" (almashtirish).
@@ -5597,7 +5610,7 @@ async fn history_route(
                     let res = turso_exec(env,
                         "SELECT h.anime_id, h.season_id, h.epizod_id,
                                 e.epizod_number AS epizod_number,
-                                h.video_url, h.last_quality,
+                                h.video_url, h.last_quality, h.thumb_file, h.thumb_ms, h.thumb_src,
                                 h.position_ms, h.duration_ms, h.watched_ms, h.view_count,
                                 h.updated_at, h.deleted_at,
                                 CASE WHEN e.epizod_id IS NULL THEN 1 ELSE 0 END AS gone,
@@ -5630,7 +5643,7 @@ async fn history_route(
             let res = turso_exec(env,
                 "SELECT h.anime_id, h.season_id, h.epizod_id,
                         e.epizod_number AS epizod_number,
-                        h.video_url, h.last_quality,
+                        h.video_url, h.last_quality, h.thumb_file, h.thumb_ms, h.thumb_src,
                         h.position_ms, h.duration_ms, h.watched_ms, h.view_count,
                         h.updated_at,
                         a.name AS anime_name, a.photo_url AS anime_photo,
@@ -5790,7 +5803,9 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
     let ratings = b["ratings"].as_array().unwrap_or(&none);
     let favorites = b["favorites"].as_array().unwrap_or(&none);
     let pack_ops = b["packs"].as_array().unwrap_or(&none);
+    let thumbs = b["thumbs"].as_array().unwrap_or(&none);
     if history.len() > MAX_SYNC_HISTORY
+        || thumbs.len() > MAX_SYNC_SMALL
         || ratings.len() > MAX_SYNC_SMALL
         || favorites.len() > MAX_SYNC_SMALL
         || pack_ops.len() > MAX_SYNC_SMALL
@@ -6043,6 +6058,40 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         }
     }
 
+    // ── TARIX KADRLARI ────────────────────────────────────────
+    // Fayl `/api/vd/small` bilan (worker shifrlab) allaqachon yuklangan; bu yerda faqat qism qatoriga ulanadi. Nom faqat O'ZINIKI
+    // (`frame_<id>_<vaqt>.jpg`). Qator (tarix) mavjud bo'lmasa UPDATE hech narsaga tegmaydi. Almashtirilgan eski kadr paketdan keyin o'chiriladi.
+    let mut thumb_args: Vec<Vec<TursoArg>> = Vec::new();
+    let mut thumb_olds: Vec<(i64, i64, i64, String)> = Vec::new();
+    for t in thumbs {
+        let (aid, sid, eid) = (
+            t["anime_id"].as_i64().unwrap_or(0),
+            t["season_id"].as_i64().unwrap_or(0),
+            t["epizod_id"].as_i64().unwrap_or(0),
+        );
+        let file = t["thumb_file"].as_str().unwrap_or("");
+        if aid <= 0 || eid <= 0 || !tg_safe_name(file) || file.len() > 120
+            || !file.starts_with(&format!("frame_{me}_")) || !file.ends_with(".jpg") { continue; }
+        let ms = t["thumb_ms"].as_i64().unwrap_or(0).max(0);
+        let src: String = bare_name(t["thumb_src"].as_str().unwrap_or("")).chars().take(160).collect();
+        thumb_olds.push((aid, sid, eid, file.to_string()));
+        thumb_args.push(vec![
+            TursoArg::text(file), TursoArg::int(ms), TursoArg::text(&src), TursoArg::int(now_ms()),
+            TursoArg::int(me), TursoArg::int(aid), TursoArg::int(sid), TursoArg::int(eid),
+        ]);
+    }
+    // Eski kadr nomlari (almashtirilsa o'chiriladi): paketdan OLDIN o'qiladi.
+    let mut thumb_forget: Vec<String> = Vec::new();
+    for (aid, sid, eid, newf) in &thumb_olds {
+        if let Ok(r) = turso_exec(env,
+            "SELECT thumb_file FROM watch_history_db WHERE user_id=? AND anime_id=? AND season_id=? AND epizod_id=?",
+            vec![TursoArg::int(me), TursoArg::int(*aid), TursoArg::int(*sid), TursoArg::int(*eid)]).await {
+            if let Some(old) = first_row(&r).and_then(|x| x["thumb_file"].as_str().map(String::from)) {
+                if !old.is_empty() && old != *newf && old.starts_with(&format!("frame_{me}_")) { thumb_forget.push(old); }
+            }
+        }
+    }
+
     // ── 2-QUVUR: HAMMA YOZUV BIRDAN ───────────────────────────
     // `srv_at` — server vaqti (delta uchun, `/api/history?since=`).
     let srv_now = now_ms();
@@ -6077,6 +6126,13 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
             "UPDATE watch_history_db SET deleted_at=?1, srv_at=?6
               WHERE user_id=?2 AND anime_id=?3 AND season_id=?4 AND epizod_id=?5",
             a,
+        ));
+    }
+    for a in &thumb_args {
+        stmts.push((
+            "UPDATE watch_history_db SET thumb_file=?1, thumb_ms=?2, thumb_src=?3, srv_at=?4
+              WHERE user_id=?5 AND anime_id=?6 AND season_id=?7 AND epizod_id=?8",
+            a.clone(),
         ));
     }
     for a in &rate_args {
@@ -6236,8 +6292,12 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
 
     turso_batch(env, &stmts).await?;
     // Shu foydalanuvchining tarixi o'zgardi — uning shaxsiy belgisi (`/api/history?since=` Turso'siz javob berishi uchun).
-    if !hist_args.is_empty() || !hide_args.is_empty() {
+    if !hist_args.is_empty() || !hide_args.is_empty() || !thumb_args.is_empty() {
         marks_bump(env, &[format!("wh_{me}")]).await;
+    }
+    // Almashtirilgan eski kadrlar kanaldan o'chadi (Cloudflare chegarasi uchun 5 tagacha; qolgani keyingi paketda ham qolmaydi — kam uchraydi).
+    for old in thumb_forget.iter().take(5) {
+        vd::forget(env, old).await;
     }
     if hidden_value.is_some() || consent_value.is_some() {
         forget_session_memo(&token);
@@ -6253,6 +6313,7 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         "packs": pack_count,
         // Ilova navbatdan AYNAN shularni o'chiradi.
         "history": hist_args.len() + hide_args.len(),
+        "thumbs": thumb_args.len(),
         "ratings": rate_args.len(),
         "favorites": fav_add.len() + fav_del.len(),
         "traffic": traffic,
@@ -9658,7 +9719,7 @@ async fn user_stats_list(
         "episodes" => (
             "SELECT h.anime_id, h.season_id, h.epizod_id,
                     e.epizod_number AS epizod_number,
-                    h.video_url, h.last_quality,
+                    h.video_url, h.last_quality, h.thumb_file, h.thumb_ms, h.thumb_src,
                     h.position_ms, h.duration_ms, h.watched_ms, h.view_count,
                     h.updated_at, h.deleted_at,
                     a.name AS anime_name, a.photo_url AS anime_photo,
@@ -11215,6 +11276,16 @@ fetch('/api/auth/google/complete',{method:'POST',headers:{'Content-Type':'applic
             // Endi rasm o'chmasa ham hisob o'chadi, fayl nomi esa
             // `orphan_files` ga yoziladi. Ya'ni fayl "yo'qolib"
             // ketmaydi: uni keyin topib o'chirish mumkin.
+            // Tarix kadrlari (`frame_<id>_*.jpg`): kanaldan o'chiriladi (Cloudflare chegarasi uchun eng yangi 5 tasi; qolganlari yetim qolishi mumkin).
+            if let Ok(r) = turso_exec(env,
+                "SELECT thumb_file FROM watch_history_db WHERE user_id=? AND thumb_file<>'' ORDER BY updated_at DESC LIMIT 5",
+                vec![TursoArg::int(me)]).await {
+                for row in rows_of(&r) {
+                    if let Some(f) = row["thumb_file"].as_str().filter(|f| f.starts_with(&format!("frame_{me}_"))) {
+                        vd::forget(env, f).await;
+                    }
+                }
+            }
             let avatar = u["avatar_file"].as_str().unwrap_or("").to_string();
             let avatar_gone = avatar.is_empty()
                 || b2_delete_checked(env, &avatar).await;

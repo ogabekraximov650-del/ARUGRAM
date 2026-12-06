@@ -42,6 +42,9 @@ data class HistoryItem(
     /** Qismning ijro manzili va eng baland sifatli fayli (to'xtagan joydagi kadr uchun). */
     val videoUrl: String = "",
     val thumbUrl: String = "",
+    /** Serverdagi tayyor (shifrlangan) kadr fayli (`frame_<id>_<vaqt>.jpg`) va u olingan millisekund. Bo'sh — hali yuklanmagan. */
+    val thumbFile: String = "",
+    val thumbMs: Long = 0,
 ) {
     val key: String get() = "$animeId:$seasonId:$episodeNo"
 
@@ -173,7 +176,15 @@ class LibraryStore(
         _state.update { s ->
             val rest = s.history.filterNot { it.animeId == item.animeId && it.seasonId == item.seasonId && it.epizodId == item.epizodId }
             val prev = s.history.firstOrNull { it.animeId == item.animeId && it.seasonId == item.seasonId && it.epizodId == item.epizodId }
-            s.copy(history = listOf(item.copy(views = maxOf(item.views, prev?.views ?: 0), thumbUrl = item.thumbUrl.ifBlank { prev?.thumbUrl ?: "" })) + rest)
+            s.copy(history = listOf(item.copy(views = maxOf(item.views, prev?.views ?: 0), thumbUrl = item.thumbUrl.ifBlank { prev?.thumbUrl ?: "" }, thumbFile = item.thumbFile.ifBlank { prev?.thumbFile ?: "" }, thumbMs = if (item.thumbFile.isBlank()) prev?.thumbMs ?: 0 else item.thumbMs)) + rest)
+        }
+        saveSoon()
+    }
+
+    /** Kadr serverga yuklandi: ro'yxatdagi qatorga fayl nomi yoziladi (qayta yuklanmasin; boshqa qurilma ham ko'rsin). */
+    fun applyThumb(animeId: Long, seasonId: Long, epizodId: Long, file: String, ms: Long) {
+        _state.update { s ->
+            s.copy(history = s.history.map { if (it.animeId == animeId && it.seasonId == seasonId && it.epizodId == epizodId) it.copy(thumbFile = file, thumbMs = ms) else it })
         }
         saveSoon()
     }
@@ -240,7 +251,7 @@ class LibraryStore(
             for (l in local) {
                 val i = out.indexOfFirst { same(it, l) }
                 if (i >= 0) {
-                    if (l.updatedAt > out[i].updatedAt) out[i] = l.copy(views = maxOf(l.views, out[i].views), thumbUrl = l.thumbUrl.ifBlank { out[i].thumbUrl })
+                    if (l.updatedAt > out[i].updatedAt) out[i] = l.copy(views = maxOf(l.views, out[i].views), thumbUrl = l.thumbUrl.ifBlank { out[i].thumbUrl }, thumbFile = l.thumbFile.ifBlank { out[i].thumbFile }, thumbMs = if (l.thumbFile.isBlank()) out[i].thumbMs else l.thumbMs)
                 } else if (l.updatedAt > fresh) {
                     out.add(l)
                 }
@@ -276,7 +287,7 @@ class LibraryStore(
                     JSONObject().put("anime_id", h.animeId).put("season_id", h.seasonId).put("epizod_number", h.episodeNo).put("bolim_id", h.sectionNo)
                         .put("season_name", h.title).put("season_photo", h.photoUrl).put("position_ms", h.positionMs).put("duration_ms", h.durationMs)
                         .put("view_count", h.views).put("watched_ms", h.watchedMs).put("last_quality", h.quality).put("epizod_id", h.epizodId)
-                        .put("updated_at", h.updatedAt).put("video_url", h.videoUrl).put("thumb_url", h.thumbUrl),
+                        .put("updated_at", h.updatedAt).put("video_url", h.videoUrl).put("thumb_url", h.thumbUrl).put("thumb_file", h.thumbFile).put("thumb_ms", h.thumbMs),
                 )
             }
             return JSONObject().put("items", arr)
@@ -313,6 +324,8 @@ class LibraryStore(
                     updatedAt = o.optLong("updated_at"),
                     videoUrl = o.optString("video_url"),
                     thumbUrl = o.optString("thumb_url"),
+                    thumbFile = o.optString("thumb_file"),
+                    thumbMs = o.optLong("thumb_ms"),
                 )
             }
             return out
