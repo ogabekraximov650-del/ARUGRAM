@@ -177,6 +177,7 @@ fun DownloadsAnimeScreen(
     val pager = androidx.compose.foundation.pager.rememberPagerState { 2 }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val tab = pager.currentPage
+    val allList = androidx.compose.foundation.lazy.rememberLazyListState()
     val sid = if (seasonId != 0L) seasonId else items?.firstOrNull { it.animeId == animeId }?.seasonId ?: 0L
     var allEps by remember { mutableStateOf<List<Episode>?>(null) }
     LaunchedEffect(tab, animeId, sid) {
@@ -209,8 +210,17 @@ fun DownloadsAnimeScreen(
                 val eps = allEps?.filter { it.id !in have0 }
                 if (eps == null) LoadingBox()
                 else if (eps.isEmpty()) EmptyState(Icons.Filled.PlayArrow, if (allEps.isNullOrEmpty()) "Qismlar mavjud emas" else "Barcha qismlar yuklab olingan")
-                else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(eps.sortedBy { it.number }, key = { it.id }) { ep ->
+                else {
+                    val sorted = eps.sortedBy { it.number }
+                    // Yuklangan qismlarning eng katta raqamidan keyingi qismga (har ochilganda) avtomatik o'tadi.
+                    LaunchedEffect(items != null, sorted.isNotEmpty()) {
+                        if (items != null) {
+                            val maxNo = rows.maxOfOrNull { it.first().episodeNo } ?: 0
+                            if (maxNo > 0) allList.scrollToItem(sorted.count { it.number < maxNo }.coerceAtMost((sorted.size - 1).coerceAtLeast(0)))
+                        }
+                    }
+                LazyColumn(Modifier.fillMaxSize(), state = allList, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(sorted, key = { it.id }) { ep ->
                         val shape = RoundedCornerShape(14.dp)
                         val pick = DownloadItem(animeId, sid, seasonNo, ep.id, ep.number, title, poster, "", "", "", VideoStat())
                         Row(
@@ -225,6 +235,7 @@ fun DownloadsAnimeScreen(
                             IconBtn(AruIcons.Download, Color.White.copy(alpha = 0.7f)) { qualitiesFor = pick }
                         }
                     }
+                }
                 }
             }
             items == null -> LoadingBox()

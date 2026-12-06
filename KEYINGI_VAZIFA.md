@@ -8240,3 +8240,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Yuklanmalar → anime: ikki bo'lim `HorizontalPager` bilan chapga/o'ngga surib ham almashadi (tugmalar bilan sinxron).
 
 - Yuklanmalar → anime: "Yuklangan qismlar"da bor qism "Barcha qismlar" ro'yxatida ko'rsatilmaydi (faqat hali yuklanmaganlar).
+
+- Yuklanmalar → anime → "Barcha qismlar": ro'yxat ochilganda yuklangan qismlarning eng katta raqamidan keyingi qismga avtomatik o'tadi (masalan 100-qismgacha yuklangan bo'lsa 101-qism tepada).
