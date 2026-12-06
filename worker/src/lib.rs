@@ -725,6 +725,8 @@ const EPIZOD_COL_NAMES: &[&str] = &[
 /// RU: vybor bazy: ocheredi post/anibla ostayutsya na Turso, ostalnoe — na Ample (esli zadany AMPLE_*).
 fn db_endpoint(env: &Env, sqls: &[&str]) -> Result<(String, String)> {
     // UZ: Supabase berilgan bo'lsa HAMMA so'rov shu yerga ketadi (`pipeline_post` o'zi RPC chaqiradi). EN: Supabase wins when configured.
+    // UZ: Ample asosiy baza bo'lsa (AMPLE_URL + AMPLE_TOKEN) hamma so'rov shu yerga ketadi (Turso-uslubidagi `/v2/pipeline`). EN: Ample wins when configured.
+    if let Some(a) = ample_cfg(env) { return Ok(a); }
     if supabase_cfg(env).is_some() || neon_cfg(env).is_some() { return Ok((String::new(), String::new())); }
     let turso_only = sqls.iter().any(|s| { let l = s.to_ascii_lowercase(); l.contains("post_jobs") || l.contains("anibla_jobs") });
     // UZ: Ample ishlatilmaydi (o'lik server) — Supabase bo'lmasa faqat Turso. EN: Ample is no longer used.
@@ -766,6 +768,16 @@ fn supabase_cfg(env: &Env) -> Option<(String, String, String)> {
 ///     NEON_URL bo'lmasa — avvalgidek Supabase. Qaytarish: GitHub Secret `NEON_URL` ni o'chirib, worker'dagi sirni `wrangler secret delete NEON_URL` bilan o'chiring.
 /// EN: Neon config — when `NEON_URL` is set, the same `public.aru_pipeline` gateway is called over Neon's SQL-over-HTTP endpoint (`https://<host>/sql`), key = `SUPABASE_DBK`.
 /// RU: konfiguratsiya Neon: pri zadannom `NEON_URL` shlyuz `aru_pipeline` vyzyvaetsya cherez HTTP-endpoint Neon `/sql`.
+/// UZ: Ample (libSQL) asosiy baza sozlamasi: `AMPLE_URL` (https://...) va `AMPLE_TOKEN`. Ikkalasi bo'lsa — baza Ample'da (Supabase/Neon ishlatilmaydi, ular faqat zaxira).
+///     Qaytarish: `ci/AMPLE_DB` faylini `0` qiling — deploy `AMPLE_URL` sirini o'chiradi va worker Supabase'ga qaytadi.
+/// EN: Ample (libSQL) primary database config; when both secrets exist every query goes to Ample.
+fn ample_cfg(env: &Env) -> Option<(String, String)> {
+    let g = |k: &str| env.secret(k).map(|v| v.to_string().trim().to_string()).unwrap_or_default();
+    let (u, t) = (g("AMPLE_URL"), g("AMPLE_TOKEN"));
+    if !u.starts_with("https://") || t.is_empty() { return None; }
+    Some((u.trim_end_matches('/').to_string(), t))
+}
+
 fn neon_cfg(env: &Env) -> Option<(String, String, String)> {
     let g = |k: &str| env.secret(k).map(|v| v.to_string().trim().to_string()).unwrap_or_default();
     let (u, k) = (g("NEON_URL"), g("SUPABASE_DBK"));
@@ -776,7 +788,8 @@ fn neon_cfg(env: &Env) -> Option<(String, String, String)> {
 }
 
 async fn pipeline_post(env: &Env, url: &str, token: &str, body: String) -> Result<Response> {
-    if let Some((conn, host, key)) = neon_cfg(env) {
+    let use_ample = ample_cfg(env).is_some();
+    if let Some((conn, host, key)) = neon_cfg(env).filter(|_| !use_ample) {
         // Neon: bir so'rov = bitta `select public.aru_pipeline($1, $2::json)`; javob Hrana shaklida (`{"results":[...]}`).
         let err = |m: String| Response::from_json(&json!({"results":[{"type":"error","error":{"message":m}}]}));
         let mut h = Headers::new();
@@ -797,7 +810,7 @@ async fn pipeline_post(env: &Env, url: &str, token: &str, body: String) -> Resul
         if out["results"].is_null() { return err("Neon: bo'sh javob".to_string()); }
         return Response::from_json(&out);
     }
-    if let Some((su, anon, key)) = supabase_cfg(env) {
+    if let Some((su, anon, key)) = supabase_cfg(env).filter(|_| !use_ample) {
         // Supabase: bir so'rov = bitta RPC (`aru_pipeline`): SQLite SQL'ni funksiya o'zi Postgres'ga o'giradi, javob Hrana shaklida.
         let req: Value = serde_json::from_str(&body).unwrap_or(json!({}));
         let mut h = Headers::new();

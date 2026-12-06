@@ -1,0 +1,31 @@
+name: Ample -> Supabase zaxira
+
+# UZ: Ample ASOSIY baza bo'lganda (ci/AMPLE_DB = 1) har 15 daqiqada ma'lumot Supabase'ga nusxalanadi (bir tomonlama zaxira).
+# EN: with Ample as the primary DB (ci/AMPLE_DB = 1) data is copied to Supabase every 15 minutes (one-way backup).
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ample-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ample asosiymi?
+        id: gate
+        run: |
+          if [ "$(tr -d '[:space:]' < ci/AMPLE_DB 2>/dev/null || true)" = "1" ]; then echo "on=1" >> "$GITHUB_OUTPUT"; else echo "Ample asosiy emas — zaxira o'tkazib yuborildi"; fi
+      - name: Zaxira (Ample -> Supabase)
+        if: steps.gate.outputs.on == '1'
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+        run: |
+          pip install -q psycopg2-binary
+          python3 -I tool/ample/sync.py to-supabase
+          python3 -I tool/ample/sync.py fix-seq

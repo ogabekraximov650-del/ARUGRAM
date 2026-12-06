@@ -8252,3 +8252,13 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Ommaviy APK (`android-public.yml`): `VERSION_NAME=0.0.1`, `VERSION_CODE=1` — faqat foydalanuvchi aytganda o'zgaradi.
 - Oddiy CI build'lari (`android-native.yml`, admin/user) AVVALGIDEK: `VERSION_CODE=run_number`, nom `0.1.0`. (Bir marta xato qilib ularni ham 1 ga qotirgandim — Android pasaytirishga ruxsat bermagani uchun o'rnatilmadi; qaytarildi.)
 - "Ilova haqida" haqiqiy `VERSION_NAME` va `VERSION_CODE` ni ko'rsatadi.
+
+## Baza: Ample (libSQL) ASOSIY, Supabase bir tomonlama zaxira (2026-12-06)
+
+- **Nega:** Supabase limiti cheklangan; Ample trafigi 10 GB. Ikkala bazaga bir vaqtda yozish id'lar farq qilib ketish xavfini tug'diradi (20 ta avtomatik id ustuni), shuning uchun BITTA asosiy baza + bir tomonlama zaxira.
+- **Worker** (`worker/src/lib.rs`): `ample_cfg` (`AMPLE_URL` + `AMPLE_TOKEN`). Berilsa `db_endpoint` Ample'ni qaytaradi va `pipeline_post` Neon/Supabase tarmoqlarini o'tkazib, Turso-uslubidagi `/v2/pipeline` orqali Ample'ga yuboradi (SQL SQLite lahjasida — tarjima kerak emas). Berilmasa — avvalgidek Supabase.
+- **Yoqish/o'chirish:** `ci/AMPLE_DB` = `1` -> `deploy-worker.yml` `tool/migrate/ample.enc` dan `AMPLE_URL/AMPLE_TOKEN` qo'yadi; `0` -> `AMPLE_URL` o'chiriladi va worker Supabase'ga qaytadi (qaytishdan oldin `sync.py to-supabase` + `fix-seq` bajarilganini tekshiring).
+- **`tool/ample/sync.py`** (kalit — `ENCODE_TOKEN`): `schema` (worker DDL + Supabase sxemasidan yetishmagan jadval/ustunlar), `to-ample` (Supabase -> Ample), `to-supabase` (Ample -> Supabase, ortiqcha qatorlar o'chiriladi), `check` (qatorlar soni), `fix-seq` (Supabase identity ketma-ketliklari). `aru_errlog` va Ample'dagi boshqa loyiha jadvallari (`am_*`) ko'chirilmaydi.
+- **Zaxira:** `.github/workflows/ample-backup.yml` har 15 daqiqada `to-supabase` + `fix-seq` (faqat `ci/AMPLE_DB`=1 bo'lsa).
+- **Ko'chirish (2026-12-06):** 53 jadval, 5650 qator Supabase'dan Ample'ga ko'chirildi, qator sonlari mos keldi.
+- **Ogohlantirish:** Ample serveri bitta (1 GB RAM, 2 GB disk) — zaxira shu uchun. Ample'da `kv_conf`/`jr_state` nomli jadvallar boshqa xizmat (`tgstore-jr`) bilan umumiy bo'lgan: ko'chirishda `kv_conf` dagi 1 qator o'chirildi, `jr_state` qatori almashtirildi.

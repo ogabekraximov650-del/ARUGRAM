@@ -12,6 +12,7 @@ on:
       - 'tool/anibla/creds.enc'
       - 'tool/anibla/botup.enc'
       - 'ci/ENCODE_PAUSE'
+      - 'ci/AMPLE_DB'
       - 'tool/announce/channel.enc'
       - 'tool/encode/gh_token.enc'
       - 'tool/encode/gh_repo.txt'
@@ -160,6 +161,23 @@ jobs:
             else
               echo "⚠️  neon.enc ochilmadi — NEON_URL o'zgarmadi"
             fi
+          fi
+          # Ample (libSQL) ASOSIY baza: `ci/AMPLE_DB` = 1 bo'lsa `tool/migrate/ample.enc` ({url, token}, kalit — ENCODE_TOKEN) dan AMPLE_URL/AMPLE_TOKEN qo'yiladi
+          # va worker hamma so'rovni Ample'ga yuboradi (Supabase faqat zaxira: `ample-backup.yml`). `0` bo'lsa AMPLE_URL sirini o'chiradi — worker Supabase'ga qaytadi.
+          if [ "$(tr -d '[:space:]' < ../ci/AMPLE_DB 2>/dev/null || true)" = "1" ] && [ -f ../tool/migrate/ample.enc ]; then
+            K=$(printf '%s' "${{ secrets.ENCODE_TOKEN }}" | tr -d '[:space:]')
+            AJ=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../tool/migrate/ample.enc 2>/dev/null || true)
+            AU=$(printf '%s' "$AJ" | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])' 2>/dev/null || true)
+            AT=$(printf '%s' "$AJ" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' 2>/dev/null || true)
+            if [ -n "$AU" ] && [ -n "$AT" ]; then
+              put AMPLE_URL "$AU"
+              put AMPLE_TOKEN "$AT"
+              echo "✅ AMPLE_URL/AMPLE_TOKEN o'rnatildi — baza Ample'da"
+            else
+              echo "⚠️  ample.enc ochilmadi — AMPLE qiymatlari o'zgarmadi"
+            fi
+          else
+            printf 'y\n' | wrangler secret delete AMPLE_URL --env production || printf '%s' 'off' | wrangler secret put AMPLE_URL --env production
           fi
           put B2_KEY_ID "${{ secrets.B2_KEY_ID }}"
           put B2_APPLICATION_KEY "${{ secrets.B2_APPLICATION_KEY }}"
