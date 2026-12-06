@@ -14,7 +14,8 @@
   h1{font-size:20px;margin:0 0 6px}
   p{color:var(--dim);font-size:14px;line-height:1.5;margin:6px 0 18px}
   .btn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 22px 8px 8px;border-radius:999px;background:#ffffff0f;border:1px solid #ffffff1f;color:#fff;text-decoration:none;font-weight:700;font-size:16px;margin-top:12px}
-  .btn .ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff8a3d,#c2410c);font-size:13px;font-weight:800;font-style:normal}
+  .btn .ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;}
+  .btn img.ic{object-fit:cover}
   .btn span.t{flex:1;text-align:center;padding-right:46px}
   .btn.alt{background:#ffffff14;font-weight:600}
 </style>
@@ -23,7 +24,7 @@
 <main>
   <h1>ARUMEDIATV</h1>
   <p id="info">Qismni ilovada ochish uchun tugmani bosing.</p>
-  <a id="dl" class="btn" href="https://arumediatv.uzcom.workers.dev/api/app/apk"><i class="ic">ARU</i><span class="t">Ilovani yuklab olish</span></a>
+  <a id="dl" class="btn" href="https://arumediatv.uzcom.workers.dev/api/app/apk"><img class="ic" src="/aru.svg" alt="ARU"><span class="t">Ilovani yuklab olish</span></a>
   <p id="hint" style="display:none;font-size:13px;opacity:.7">O'rnatgach shu havolani qayta bosing.</p>
 </main>
 <script>
