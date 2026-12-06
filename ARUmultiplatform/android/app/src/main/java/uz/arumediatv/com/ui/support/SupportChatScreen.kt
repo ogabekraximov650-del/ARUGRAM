@@ -494,9 +494,8 @@ fun SupportChatScreen(userId: Long?, title: String, onBack: () -> Unit, onPacks:
                         }
                     } else {
                         Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(TgPill), verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.size(48.dp).clip(CircleShape).clickable {
-                                if (panelOpen) { panelOpen = false; keyboard?.show() } else { panelOpen = true; focus.clearFocus(); keyboard?.hide() }
-                            }, contentAlignment = Alignment.Center) { Icon(if (panelOpen) AruIcons.Keyboard else AruIcons.Emoticon, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(26.dp)) }
+                            // Emoji/GIF/stiker paneli tugmasi ilovadan olib tashlandi (kodi `ui/packs` da qoldi).
+                            Spacer(Modifier.width(14.dp))
                             uz.arumediatv.com.ui.packs.TokenTextField(
                                 text, { text = it.take(2000) }, maxLines = 6, cursorBrush = SolidColor(AruColors.Accent),
                                 textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontFamily = TgEmojiFont),

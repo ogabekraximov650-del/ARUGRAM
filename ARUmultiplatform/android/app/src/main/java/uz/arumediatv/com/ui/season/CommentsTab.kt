@@ -232,13 +232,7 @@ fun CommentsTab(season: Season, onOpenProfile: (Long) -> Unit, onLogin: () -> Un
                         Modifier.weight(1f).clip(pillShape).background(Color(0xFF1B1B1E)).border(1.dp, AruColors.BorderBright, pillShape).padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape).clickable {
-                                if (panelOpen) { panelOpen = false; focusRequester.requestFocus(); keyboard?.show() }
-                                else { panelOpen = true; focus.clearFocus(); keyboard?.hide() }
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(if (panelOpen) uz.arumediatv.com.ui.common.AruIcons.Keyboard else uz.arumediatv.com.ui.common.AruIcons.Emoticon, "Emoji", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp)) }
+                        // Emoji/GIF/stiker paneli tugmasi ilovadan olib tashlandi (kodi `ui/packs` da qoldi).
                         Spacer(Modifier.width(8.dp))
                         uz.arumediatv.com.ui.packs.TokenTextField(
                             value = text, onValueChange = { text = it.take(1000) },

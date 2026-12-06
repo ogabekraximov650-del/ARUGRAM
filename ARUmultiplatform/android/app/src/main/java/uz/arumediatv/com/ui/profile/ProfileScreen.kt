@@ -212,8 +212,6 @@ fun ProfileScreen(onLogin: () -> Unit, onBotLogin: () -> Unit, onEdit: () -> Uni
             }
             Tile(AruIcons.Devices, "Qurilmalar", onClick = { if (u == null) onBotLogin() else onSessions() })
             Divider2()
-            Tile(AruIcons.Emoticon, "Emoji, GIF va stikerlar", onClick = { if (u == null) onBotLogin() else onPacks() })
-            Divider2()
             Tile(AruIcons.SupportAgent, "Admin bilan bog'lanish", dot = unread > 0, onClick = { if (u == null) onBotLogin() else onSupport() })
             Divider2()
             Tile(Icons.Filled.Info, "Ilova haqida", onClick = { showAbout = true })

@@ -8262,3 +8262,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - **Zaxira:** `.github/workflows/ample-backup.yml` har 15 daqiqada `to-supabase` + `fix-seq` (faqat `ci/AMPLE_DB`=1 bo'lsa).
 - **Ko'chirish (2026-12-06):** 53 jadval, 5650 qator Supabase'dan Ample'ga ko'chirildi, qator sonlari mos keldi.
 - **Ogohlantirish:** Ample serveri bitta (1 GB RAM, 2 GB disk) — zaxira shu uchun. Ample'da `kv_conf`/`jr_state` nomli jadvallar boshqa xizmat (`tgstore-jr`) bilan umumiy bo'lgan: ko'chirishda `kv_conf` dagi 1 qator o'chirildi, `jr_state` qatori almashtirildi.
+
+## Emoji/GIF/stiker paneli ilovadan olib tashlandi (2026-12-07)
+
+- Foydalanuvchi talabi: user va admin ilovada emoji/GIF/stiker paneli, profildagi "Emoji, GIF va stikerlar" (to'plam yaratish va h.k.) bo'limi ko'rinmasin; KOD repoda qoladi.
+- O'zgarish: `ui/support/SupportChatScreen.kt` (admin bilan chat) va `ui/season/CommentsTab.kt` (izohlar) dagi panel ochuvchi tugma olib tashlandi (panel `panelOpen` hech qachon `true` bo'lmaydi); `ui/profile/ProfileScreen.kt` dagi "Emoji, GIF va stikerlar" qatori olib tashlandi. `ui/packs/*`, `Page.Packs`/`PackDetail`, `data/Packs.kt` va server (`worker/src/packs.rs`) o'zgarmadi — qaytarish uchun tugma/qatorni qayta qo'shish yetarli.
+- Eslatma: xabarlarda avval yuborilgan emoji/stiker/GIF'lar ko'rinishda davom etadi (ko'rsatish kodi qoldi).
