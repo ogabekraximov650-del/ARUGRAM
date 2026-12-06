@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -298,6 +299,7 @@ fun EpisodesTab(
 private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, locked: Boolean = false) {
     val shape = RoundedCornerShape(16.dp)
     var expanded by remember { mutableStateOf(false) }
+    var showFrames by remember { mutableStateOf(false) }
     val dm = AppServices.downloads
     DisposableEffect(expanded) {
         if (expanded) dm.watch(e, e.urls.values.toSet())
@@ -363,6 +365,10 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
             Box(Modifier.size(48.dp).clip(CircleShape).clickable { onShare(e) }, contentAlignment = Alignment.Center) {
                 Icon(AruIcons.Share, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
             }
+            // Kadrlar: shu qismning kadri (galereya belgisi) — ulashish va yuklash tugmalarining O'RTASIDA.
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { showFrames = true }, contentAlignment = Alignment.Center) {
+                Icon(AruIcons.Frames, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
+            }
             // Yuklash holati: bosilsa sifatlar ochiladi (adashib katta yuklash boshlanmasin).
             Box(Modifier.size(48.dp).clip(CircleShape).clickable { expanded = !expanded }, contentAlignment = Alignment.Center) {
                 when {
@@ -378,6 +384,23 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
                 }
             }
             Spacer(Modifier.width(8.dp))
+        }
+        if (showFrames) {
+            AlertDialog(
+                onDismissRequest = { showFrames = false },
+                containerColor = AruColors.Card,
+                shape = RoundedCornerShape(20.dp),
+                title = { Text("${e.number}-qism kadri", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+                text = {
+                    if (hist != null) {
+                        Column {
+                            uz.arumediatv.com.ui.library.HistoryFrame(hist, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(AruColors.CardAlt))
+                            Text("${clockMs(hist.positionMs)} dan davom etasiz", color = AruColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    } else Text("Bu qism hali ko'rilmagan — kadr yo'q", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                },
+                confirmButton = { TextButton(onClick = { showFrames = false }) { Text("Yopish", color = AruColors.Accent, fontWeight = FontWeight.Bold) } },
+            )
         }
         if (resumable) {
             Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {

@@ -339,11 +339,22 @@ function buildPlayer(el, route, season, opts) {
         <div class="main"><div class="bx" data-tk="${esc(epKey(e))}">${isCur ? icon('play_arrow', { size: 26, color: '#fff' }) : `<span>${epNum(e)}</span>`}</div>
           <div class="tx"><div class="t">${epNum(e)}-qism</div><div class="st">${esc(en ? `${status} \u00B7 ${en}` : status)}</div></div></div>
         <div class="share" data-k="${esc(epKey(e))}">${icon('share', { size: 22, color: 'rgba(255,255,255,0.6)' })}</div>
+        <div class="frm" data-k="${esc(epKey(e))}">${icon('photo_library', { size: 22, color: 'rgba(255,255,255,0.6)' })}</div>
         <div class="dlb" data-k="${esc(epKey(e))}"></div>
       </div>
       <div class="dlq" hidden></div>
       ${resumable ? `<div class="bar"><div class="fill" style="width:${(frac * 100).toFixed(1)}%"></div></div>` : ''}
     </div>`;
+  }
+
+  /** Qism kadri (galereya tugmasi: ulashish va yuklash orasida). */
+  async function showFrame(e) {
+    const u = await thumbOfEpisode(e).catch(() => null);
+    mdDialog({
+      title: `${epNum(e)}-qism kadri`,
+      html: u ? `<img src="${u}" style="width:100%;border-radius:12px;display:block">` : "<div style=\"opacity:.7\">Kadr hali tayyor emas</div>",
+      dismiss: 'Yopish',
+    });
   }
 
   function shareEpisode(e) {
@@ -391,6 +402,7 @@ function buildPlayer(el, route, season, opts) {
         else playEpisode(e, { resumeMs: savedPosMs(e) });
       });
       n.querySelector('.share').addEventListener('click', () => e && shareEpisode(e));
+      n.querySelector('.frm').addEventListener('click', () => e && showFrame(e));
       n.querySelector('.dlb').addEventListener('click', () => {
         const q = n.querySelector('.dlq');
         q.hidden = !q.hidden;
