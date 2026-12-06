@@ -377,7 +377,11 @@ function buildPlayer(el, route, season, opts) {
     const pane = panes[1];
     const list = ordered();
     if (loadingEps && list.length === 0) { pane.innerHTML = `<div class="pl-empty">${spinner(32, 2)}</div>`; return; }
-    if (!list.length) { pane.innerHTML = emptyHtml('play_arrow', hidePaid() && eps.length ? "Bu bo'limda bepul qism yo'q \u2014 ko'rish uchun obuna oling" : 'Qismlar topilmadi'); return; }
+    if (!list.length) {
+      pane.innerHTML = emptyHtml('play_arrow', hidePaid() && eps.length ? "Bu bo'limda bepul qism yo'q \u2014 ko'rish uchun obuna oling" : 'Qismlar mavjud emas');
+      if (!loadingEps && !eps.length && !cur) { const t = $('.pl-empty span:last-child'); if (t) t.textContent = 'Qismlar mavjud emas'; }
+      return;
+    }
     pane.innerHTML = `<div class="pl-eptiles">${list.map(epTile).join('')}</div>`;
     pane.querySelectorAll('.pl-ep').forEach((n) => {
       const e = list.find((x) => epKey(x) === n.dataset.k);

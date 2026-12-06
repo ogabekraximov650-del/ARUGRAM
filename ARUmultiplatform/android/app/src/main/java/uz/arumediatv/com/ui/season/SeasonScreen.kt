@@ -513,7 +513,12 @@ fun SeasonScreen(
         // ── Video ──
         val box = if (fullscreen) Modifier.fillMaxSize() else Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
         if (!collapsed) Box(box.background(Color.Black)) {
-            if (blocked || (!sub && current == null && !loadingEps)) {
+            if (!loadingEps && episodes.isEmpty() && current == null) {
+                // Qismlar hali qo'shilmagan: pleyer aylanib turmaydi, oddiy yozuv.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Qismlar mavjud emas", color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp)
+                }
+            } else if (blocked || (!sub && current == null && !loadingEps)) {
                 SubRequired(onBack = onBack, onBilling = onOpenBilling)
             } else {
                 PlayerSurface(player, Modifier.fillMaxSize())

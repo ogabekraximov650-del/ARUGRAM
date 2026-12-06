@@ -275,7 +275,7 @@ fun EpisodesTab(
     when {
         !canWatch -> EmptyState(Icons.Filled.PlayArrow, "Qismlarni ko'rish uchun obuna kerak")
         loading && episodes.isEmpty() -> LoadingBox()
-        episodes.isEmpty() -> EmptyState(Icons.Filled.PlayArrow, if (filtered) "Bu bo'limda bepul qism yo'q — ko'rish uchun obuna oling" else "Qismlar topilmadi")
+        episodes.isEmpty() -> EmptyState(Icons.Filled.PlayArrow, if (filtered) "Bu bo'limda bepul qism yo'q — ko'rish uchun obuna oling" else "Qismlar mavjud emas")
         else -> {
             // UZ: HAMMA qismlar bitta ro'yxatda (50 talab bo'lish va "Yangi/Eski" tugmasi yo'q): 1-qism pastda, oxirgi qism tepada.
             // EN: one list with all episodes (no 50-chunks, no sort toggle): episode 1 at the bottom, the latest on top.
