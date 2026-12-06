@@ -1,0 +1,96 @@
+name: Android ommaviy APK (arumediatv) — Telegram kanalga yuklash
+
+# UZ: Ommaviy "arumediatv" APK (versiya 0.0.1, kod 1 — faqat foydalanuvchi aytganda o'zgaradi). APK shifrlanib, 18 MiB bo'laklarda VD kanaliga
+#     yuklanadi, bazaga (config) yoziladi; worker yuklashda bo'laklarni birlashtiradi (`worker/src/appapk.rs`).
+# EN: Public APK build, split at 18 MiB, stored in the VD channel, stitched by the worker on download.
+# RU: Публичный APK, делится по 18 MiB, хранится в канале VD, воркер склеивает при скачивании.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ARUmultiplatform/android/**'
+      - 'branding/android-res/**'
+      - 'tool/apk/**'
+      - '.github/workflows/android-public.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-public
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: secret
+    defaults:
+      run:
+        working-directory: ARUmultiplatform/android
+    env:
+      VERSION_CODE: '1'
+      VERSION_NAME: '0.0.1'
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi, aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ARUmultiplatform/android/rust -> target"
+      - run: cargo install cargo-ndk --locked
+      - name: Rust yadrosi
+        working-directory: ARUmultiplatform/android/rust
+        env:
+          APP_SIGN_SECRET: ${{ secrets.APP_SIGN_SECRET }}
+        run: cargo ndk -t armeabi-v7a -t arm64-v8a -o ../app/src/main/jniLibs build --release
+      - name: Ikonkalarni ko'chirish
+        working-directory: ${{ github.workspace }}
+        run: |
+          RES=ARUmultiplatform/android/app/src/main/res
+          for d in branding/android-res/mipmap-*; do cp -r "$d" "$RES/"; done
+          cp branding/android-res/values/ic_launcher_background.xml "$RES/values/"
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.1'
+      - name: User APK (release)
+        id: apk
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KS_FILE="$RUNNER_TEMP/release.keystore"
+          fi
+          gradle --no-daemon :app:assembleUserRelease
+          OUT="$RUNNER_TEMP/apk"; mkdir -p "$OUT"
+          cp app/build/outputs/apk/user/release/app-user-release.apk "$OUT/arumediatv.apk"
+          if "$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer dex packages --defined-only "$OUT/arumediatv.apk" 2>&1 | grep -q "ui.admin"; then
+            echo "❌ APK ichida admin kodi bor"; exit 1
+          fi
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$OUT/arumediatv.apk" | head -3
+          ls -la "$OUT"
+          echo "apk=$OUT/arumediatv.apk" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Telegram kanalga yuklash va bazaga yozish
+        working-directory: ${{ github.workspace }}
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          API_BASE: https://arumediatv.uzcom.workers.dev
+        run: |
+          pip install --no-cache-dir -q cryptography
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          BOT=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/bot/main_bot.enc | tr -d '[:space:]')
+          echo "::add-mask::$BOT"
+          BOT_TOKEN="$BOT" VD_CHANNEL_ID="$(tr -d '[:space:]' < ci/VD_CHANNEL_ID)" \
+            python tool/apk/publish.py "${{ steps.apk.outputs.apk }}" 0.0.1 1 ${{ github.run_number }}

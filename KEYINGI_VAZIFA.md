@@ -8193,3 +8193,10 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 
 - **Talab (foydalanuvchi):** e'londagi "Tomosha qilish" bosilganda botda faqat anime nomi, "N-bo'lim M-qism" va tarjimon chiqsin, tagida "Web appni ochish" tugmasi; qolgan matn va rasm kerak emas (ko'p vaqt olardi).
 - **Qilingan:** `worker/src/announce.rs` `watch_card` qayta yozildi: BITTA SQL (bo'lim + tarjimon + qism raqami), rasm yo'q (`cover_file_id`/`sendPhoto` olib tashlandi), oddiy `sendMessage` + `web_app` tugmasi "Web appni ochish" (`?w=<anime>_<bo'lim>_<qism>`). Bot menyu tugmasi (`setChatMenuButton`) xabardan KEYIN o'rnatiladi. Matn `watch_text` (test bilan).
+
+## Ommaviy APK (Android ilovada ochish tugmasi) — 2026-12
+
+- **Nima:** bot kartasida "Web appni ochish" tagida "Android ilovada ochish" tugmasi (`announce.rs`) — `https://arumediatvuz.pages.dev/s/<anime>/<bo'lim>/<qism>`. Ilova o'rnatilgan bo'lsa App Links ochadi; yo'q bo'lsa `link-web/s.html` da "Ilovani yuklab olish" tugmasi (`/api/app/apk`).
+- **APK:** alohida workflow `android-public.yml` (faqat user varianti; nom `arumediatv.apk`, versiya 0.0.1, kod 1 — faqat foydalanuvchi aytganda o'zgaradi; `VERSION_NAME` env `build.gradle.kts` da). `tool/apk/publish.py`: bitta AES-128-CTR oqimi (IV 0), 18 MiB bo'laklar (18,5 MB ham bo'linadi), `VD_CHANNEL_ID` kanaliga `sendDocument`, so'ng `POST /api/app/apk/register` (`X-Encode-Token`) — meta `config` jadvalida (`public_apk`).
+- **Worker:** `worker/src/appapk.rs` — `GET /api/app/apk` bo'laklarni Telegram'dan olib, `seek(i*CHUNK)` bilan shifrini ochib bitta APK qilib uzatadi; `GET /api/app/apk/info`. Ilova imzo tekshiruvidan (`needs_app_check`) ozod.
+- **Xavflar:** `app_min_version` 0.0.1+1 dan yuqori bo'lsa 426; versionCode 1 yangiroq o'rnatilgan build ustiga o'rnatilmaydi; o'rnatgach havolani qayta bosish kerak.

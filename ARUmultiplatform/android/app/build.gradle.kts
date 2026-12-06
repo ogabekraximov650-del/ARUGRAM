@@ -6,6 +6,8 @@ plugins {
 
 // CI beradi (`.github/workflows/android-native.yml`); mahalliy yig'ishda — standart qiymatlar.
 val ciVersionCode = (System.getenv("VERSION_CODE") ?: "1").toIntOrNull() ?: 1
+// Versiya nomi: oddiy yig'ishda 0.1.0; `android-public.yml` (ommaviy APK) 0.0.1 beradi.
+val ciVersionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
 val ciKeystore = System.getenv("KS_FILE") ?: "${rootDir}/../../ci/release.keystore"
 val ciStorePass = System.getenv("KS_PASS")?.takeIf { it.isNotBlank() } ?: "arumedia"
 
@@ -21,12 +23,12 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = ciVersionCode
-        versionName = "0.1.0"
+        versionName = ciVersionName
 
         // Server manzili BITTA joyda. Yangi worker nomi: `arumediatv`.
         buildConfigField("String", "API_BASE", "\"https://arumediatv.uzcom.workers.dev\"")
         // Serverga (`X-App-Version`) boradigan versiya: `<versionName>+<versionCode % 1000>` (worker `version_rank` shuni tushunadi).
-        buildConfigField("String", "APP_VERSION", "\"0.1.0+${ciVersionCode % 1000}\"")
+        buildConfigField("String", "APP_VERSION", "\"${ciVersionName}+${ciVersionCode % 1000}\"")
 
         ndk {
             abiFilters += if (onlyAbi != null) listOf(onlyAbi) else listOf("armeabi-v7a", "arm64-v8a")

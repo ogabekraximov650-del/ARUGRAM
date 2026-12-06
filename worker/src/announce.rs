@@ -606,6 +606,9 @@ pub(crate) fn parse_watch(arg: &str) -> Option<(i64, i64, Option<i64>)> {
     Some((n[0], n[1], n.get(2).copied()))
 }
 
+/// Android ilova havolalari domeni (`DeepLink.HOST`, `link-web/`).
+const APP_LINK_HOST: &str = "arumediatvuz.pages.dev";
+
 /// Botda ochiladigan karta (foydalanuvchi talabi, 2026-12): FAQAT kanal postidagidek uch qator — anime nomi, "N-bo'lim M-qism", tarjimon — va tagida
 /// "Web appni ochish" tugmasi (aynan shu qismni ochadi, `web/src/js/app.js`, `?w=`). Rasm va boshqa matn YO'Q, bazaga BITTA so'rov: karta tez chiqadi.
 /// EN: only name, "N-bo'lim M-qism" and translator, plus a web-app button; one DB query, no photo, so the card appears fast.
@@ -626,7 +629,16 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
         Some(e) => format!("{}/?w={a}_{s}_{e}", tma::WEB_URL),
         None => format!("{}/?w={a}_{s}", tma::WEB_URL),
     };
-    let markup = json!({"inline_keyboard": [[{"text": "Web appni ochish", "web_app": {"url": url}}]]});
+    // Ikkinchi tugma: Android ilovada ochish — ilovadagi ulashish havolasi (`DeepLink.kt`): ilova bor bo'lsa shu qism ochiladi, yo'q bo'lsa
+    // `link-web/s.html` sahifasida ilovani yuklab olish tugmasi chiqadi (`appapk.rs`).
+    let app_url = match e {
+        Some(e) => format!("https://{APP_LINK_HOST}/s/{a}/{s}/{e}"),
+        None => format!("https://{APP_LINK_HOST}/s/{a}/{s}"),
+    };
+    let markup = json!({"inline_keyboard": [
+        [{"text": "Web appni ochish", "web_app": {"url": url}}],
+        [{"text": "Android ilovada ochish", "url": app_url}],
+    ]});
     let r = tg_api(env, "sendMessage", json!({"chat_id": chat, "text": text, "parse_mode": "HTML",
         "disable_web_page_preview": true, "reply_markup": markup})).await;
     if r.is_err() {

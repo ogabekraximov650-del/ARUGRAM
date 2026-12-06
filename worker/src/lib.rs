@@ -54,6 +54,7 @@ mod admins;
 mod r2;
 mod vcache;
 mod vd;
+mod appapk;
 // anibla.uz dan qidirib yuklash (kodlash botining uchinchi bo'limi).
 mod anibla;
 // Uchala bo'lim uchun bitta jonli "Holat" xabari.
@@ -11601,6 +11602,10 @@ fn needs_app_check(path: &str) -> bool {
     if path == "/api/billing/webhook" {
         return false;
     }
+    // Ommaviy Android APK (`appapk.rs`): ilovasi yo'q foydalanuvchi yuklab oladi (imzo yo'q); `register` — ENCODE_TOKEN bilan.
+    if path.starts_with("/api/app/apk") {
+        return false;
+    }
     // Mini App kirishi: imzoni Telegram `initData` o'zi isbotlaydi
     // (`tma.rs`). Keyingi so'rovlar `X-Tma` tokeni bilan keladi.
     if path == "/api/tma/auth" {
@@ -16276,6 +16281,20 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
     }
     if method == Method::Post && path == "/api/tma/auth" {
         return tma::auth(req, &env).await;
+    }
+    // Ommaviy Android APK (`appapk.rs`): yuklab olish va ma'lumot ochiq; ro'yxatdan o'tkazish — Actions (ENCODE_TOKEN).
+    if method == Method::Get && path == "/api/app/apk" {
+        return appapk::download(&env).await;
+    }
+    if method == Method::Get && path == "/api/app/apk/info" {
+        return appapk::info(&env).await;
+    }
+    if method == Method::Post && path == "/api/app/apk/register" {
+        if !encode_token_ok(&req, &env) {
+            return json_resp(&json!({"error": "forbidden"}), 403);
+        }
+        let body: Value = req.json().await.unwrap_or(json!({}));
+        return appapk::register(&env, &body).await;
     }
     if path.starts_with("/api/r2/") {
         let p = path.to_string();
