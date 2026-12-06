@@ -43,7 +43,7 @@ fn hash_rows(rows: &[Vec<Value>]) -> String {
 pub fn batches(table: &str, cols: &[String], rows: &[Vec<Value>], per: usize) -> Vec<Vec<J>> {
     let sql = insert_sql(table, cols);
     let ins = |r: &Vec<Value>| json!({"type": "execute", "stmt": {"sql": sql, "args": r.iter().map(to_arg).collect::<Vec<_>>()}});
-    let del = json!({"type": "execute", "stmt": {"sql": format!("delete from {}", q(table)), "args": []}});
+    let del = json!({"type": "execute", "stmt": {"sql": format!("delete from {} where 1=1", q(table)), "args": []}});
     let mut out: Vec<Vec<J>> = vec![];
     if rows.is_empty() { out.push(vec![del]); return out; }
     for (i, ch) in rows.chunks(per.max(1)).enumerate() {
@@ -84,14 +84,18 @@ pub async fn cycle(st: &Shared, http: &reqwest::Client, c: &Cfg, hashes: &mut Ha
     if seq == *last_seq && !hashes.is_empty() { return Ok(0); }
     let (_, names) = st.lock().await.query_raw("select name from sqlite_master where type='table' order by name", vec![]).await?;
     let mut pushed = 0;
+    let mut errs: Vec<String> = vec![];
     for n in names.iter().filter_map(|r| if let Some(Value::Text(s)) = r.first() { Some(s.clone()) } else { None }).filter(|n| !skip_table(n)) {
         let (cols, rows) = { let s = st.lock().await; s.query_raw(&format!("select * from {}", q(&n)), vec![]).await? };
         let h = hash_rows(&rows);
         if hashes.get(&n) == Some(&h) { continue; }
-        for b in batches(&n, &cols, &rows, 200) { push(http, c, b).await.map_err(|e| anyhow::anyhow!("{}: {}", n, e))?; }
-        hashes.insert(n, h);
-        pushed += 1;
+        let mut ok = true;
+        for b in batches(&n, &cols, &rows, 200) {
+            if let Err(e) = push(http, c, b).await { errs.push(format!("{}: {}", n, e)); ok = false; break; }
+        }
+        if ok { hashes.insert(n, h); pushed += 1; }
     }
+    if !errs.is_empty() { anyhow::bail!("{} jadval xato: {}", errs.len(), errs.iter().take(3).cloned().collect::<Vec<_>>().join(" | ")); }
     *last_seq = seq;
     Ok(pushed)
 }
@@ -144,6 +148,7 @@ mod tests {
         assert_eq!(b[0].len(), 3);
         assert_eq!(b[2].len(), 1);
         assert_eq!(batches("t", &cols, &[], 2)[0].len(), 1);
+        assert!(batches("t", &cols, &rows, 2)[0][0]["stmt"]["sql"].as_str().unwrap().ends_with("where 1=1"));
     }
 
     #[test]
