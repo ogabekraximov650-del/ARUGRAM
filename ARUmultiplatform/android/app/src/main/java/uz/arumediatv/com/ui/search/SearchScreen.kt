@@ -60,7 +60,15 @@ fun SearchScreen(onOpenSeason: (Season) -> Unit) {
     LaunchedEffect(Unit) { store.ensureLoaded() }
     val state by store.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(state.items, query) { SeasonQueries.search(state.items, query) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val recentStore = remember { uz.arumediatv.com.data.SearchRecent(ctx) }
+    var recent by remember { mutableStateOf(recentStore.load()) }
+    // Bo'sh qidiruvda — oxirgi ochilgan animelar; yozilganda — natijalar, ochilganlari tepada (arumediatv-rs kabi).
+    val results = remember(state.items, query, recent) {
+        val rank = { s: Season -> recent.indexOf(s.animeId to s.seasonId).let { if (it < 0) Int.MAX_VALUE else it } }
+        if (query.isBlank()) state.items.filter { rank(it) != Int.MAX_VALUE }.sortedBy(rank)
+        else SeasonQueries.search(state.items, query).sortedBy(rank)
+    }
     val focus = LocalFocusManager.current
 
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = LocalBarPad.current.calculateTopPadding())) {
@@ -72,10 +80,10 @@ fun SearchScreen(onOpenSeason: (Season) -> Unit) {
             items = results,
             onOpen = {
                 focus.clearFocus()
+                recent = recentStore.remember(it.animeId, it.seasonId)
                 onOpenSeason(it)
             },
             contentPadding = PaddingValues(bottom = 24.dp + LocalBarPad.current.calculateBottomPadding()),
-            card = { s, open -> SearchCard(s, open) },
             emptyContent = {
                 fullSpan {
                     when {
@@ -121,21 +129,6 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onClear: () -
                 Icons.Filled.Close, "Tozalash", tint = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.size(20.dp).clickable(onClick = onClear),
             )
-        }
-    }
-}
-
-/** Qidiruv natijasi kartasi (Flutter `_SeasonSearchCard`): tepada rasm, pastda nom va janr. */
-@Composable
-private fun SearchCard(season: Season, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.fillMaxWidth().aspectRatio(0.68f).clip(shape).background(AruColors.Card).border(1.dp, AruColors.Border, shape).clickable(onClick = onClick)) {
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.White.copy(alpha = 0.10f))) {
-            uz.arumediatv.com.ui.common.TgImage(season.photoUrl, Modifier.fillMaxSize(), maxPx = 540)
-        }
-        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
-            Text(season.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(season.genres.joinToString(", "), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
