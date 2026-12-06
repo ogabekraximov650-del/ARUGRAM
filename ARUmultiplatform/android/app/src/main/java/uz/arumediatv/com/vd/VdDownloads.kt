@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object VdDownloads {
     private const val FILES_AT_ONCE = 2
-    private const val WINDOWS_AT_ONCE = 3
+    private const val WINDOWS_AT_ONCE = 6
     private const val MAX_TRIES = 40
 
     private class Job(val name: String, val total: Long) {

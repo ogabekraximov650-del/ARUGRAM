@@ -8220,3 +8220,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Talab: tarjimon/anime/bo'lim "Ko'rishlar" soniga qism faqat kamida 1 daqiqa ko'rilgach qo'shiladi (avval 10 soniya).
 - Qaror SERVERDA (`/api/sync`, `VIEW_MIN_MS = 60_000`): odam shu qismni birinchi marta ko'rganda va uning jami tomosha vaqti (`watched_ms`) >= 1 daqiqa bo'lsa +1; ilovaning `new_view` belgisiga qaralmaydi (eski ilovalar ham to'g'ri sanaladi).
 - Ilova (`SeasonScreen.kt`) va web (`services/history.js`) mahalliy hisobni ham 1 daqiqaga ko'chirdi. Ilgari sanalgan ko'rishlar o'zgarmaydi (qayta hisoblanmadi).
+
+## Yuklab olishni tezlashtirish (vd)
+
+- Nima: `VdDownloads.WINDOWS_AT_ONCE` 3 → 6. Har 18 MiB oyna avval Telegram → Cloudflare keshga isitiladi (sekin qadam), keyin telefonga olinadi; parallel oynalar ko'paygani sari isitish ham parallel bo'lib, umumiy tezlik oshadi.
+- Nega: foydalanuvchi "yuklab olish sekin" dedi; ketma-ket isitish tor joy edi.
+- Fayl: `ARUmultiplatform/android/app/.../vd/VdDownloads.kt`.
