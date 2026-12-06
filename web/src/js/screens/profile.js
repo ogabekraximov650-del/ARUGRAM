@@ -382,7 +382,6 @@ export function createProfile(page) {
       tile('settings', 'settings', 'Sozlamalar'),
       isTelegramAuthorized() ? '' : tile('telegram', 'send', 'Telegram accountni ulash'),
       tile('sessions', 'devices', 'Qurilmalar'),
-      tile('packs', 'emoji_emotions', 'Emoji, GIF va stikerlar'),
       tile('support', 'support_agent', "Admin bilan bog'lanish",
         { trailing: unread.count > 0 && !unread.admin ? '<span class="pf-dot"></span>' : '' }),
       tile('about', 'info', 'Ilova haqida'),

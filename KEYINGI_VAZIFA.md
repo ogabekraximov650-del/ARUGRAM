@@ -8268,3 +8268,5 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Foydalanuvchi talabi: user va admin ilovada emoji/GIF/stiker paneli, profildagi "Emoji, GIF va stikerlar" (to'plam yaratish va h.k.) bo'limi ko'rinmasin; KOD repoda qoladi.
 - O'zgarish: `ui/support/SupportChatScreen.kt` (admin bilan chat) va `ui/season/CommentsTab.kt` (izohlar) dagi panel ochuvchi tugma olib tashlandi (panel `panelOpen` hech qachon `true` bo'lmaydi); `ui/profile/ProfileScreen.kt` dagi "Emoji, GIF va stikerlar" qatori olib tashlandi. `ui/packs/*`, `Page.Packs`/`PackDetail`, `data/Packs.kt` va server (`worker/src/packs.rs`) o'zgarmadi — qaytarish uchun tugma/qatorni qayta qo'shish yetarli.
 - Eslatma: xabarlarda avval yuborilgan emoji/stiker/GIF'lar ko'rinishda davom etadi (ko'rsatish kodi qoldi).
+
+- Web app (Mini App) ham: `web/src/js/screens/tg-emoji.js` da `EMOJI_PANEL_ON = false` — izoh va admin chatdagi emoji/GIF/stiker tugmasi chizilmaydi (`emojiButtonHtml` bo'sh, `bindEmojiInput` bo'sh stub qaytaradi); `screens/profile.js` dan "Emoji, GIF va stikerlar" qatori olib tashlandi. Kod qoldi; qaytarish uchun `EMOJI_PANEL_ON = true` va qatorni qaytarish.

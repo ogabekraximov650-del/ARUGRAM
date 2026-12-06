@@ -138,7 +138,12 @@ const STRIP_H = 40;
 const HEADER_H = 30;
 
 /** 🙂 / ⌨ tugmasi (44x44, belgi 26, oq 55%). */
+/** Emoji/GIF/stiker panelini qaytarish uchun `true` qiling (foydalanuvchi talabi bilan o'chirilgan). */
+const EMOJI_PANEL_ON = false;
+
 export function emojiButtonHtml() {
+  // Emoji/GIF/stiker paneli tugmasi ilovadan olib tashlandi (kod qoldi): tugma chizilmaydi.
+  if (!EMOJI_PANEL_ON) return '';
   return `<div class="tge-btn">${icon('sentiment_satisfied', { fill: false, size: 26, color: 'rgba(255,255,255,0.55)', cls: 'tge-smile' })}${icon('keyboard', { fill: false, size: 26, color: 'rgba(255,255,255,0.55)', cls: 'tge-kb' })}</div>`;
 }
 
@@ -321,6 +326,7 @@ export function createEmojiPanel({ onPick, onBackspace, onPickMedia }) {
  * Qaytaradi: `{ close(), isOpen() }`.
  */
 export function bindEmojiInput({ button, panelHost, input, height = 300, onPickMedia }) {
+  if (!EMOJI_PANEL_ON || !button) return { close: () => {}, isOpen: () => false };
   let open = false;
   let panel = null;
   panelHost.classList.add('tge-host');
