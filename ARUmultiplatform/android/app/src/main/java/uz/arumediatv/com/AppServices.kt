@@ -17,6 +17,7 @@ import uz.arumediatv.com.data.VideoCache
 import uz.arumediatv.com.data.UnreadBadge
 import uz.arumediatv.com.data.TrafficMeter
 import uz.arumediatv.com.data.PackStore
+import kotlinx.coroutines.launch
 import java.io.File
 import uz.arumediatv.com.data.DownloadManager
 import uz.arumediatv.com.data.DownloadsIndex
@@ -142,6 +143,43 @@ object AppServices {
         appContext = ctx
         auth.onSettings = { hidden -> sync.putSettings(hidden) }
         auth.hasPendingSettings = { sync.hasPendingSettings }
+        watchNetwork(ctx)
         ready = true
+    }
+
+    /**
+     * UZ: internet qaytishini DARHOL payqaydi: tarmoq qaytganda (onAvailable / tekshirilgan imkoniyat) va oflaynda har 3 soniyada ro'yxat
+     * jimgina qayta olinadi — "Offline" belgisi o'z-o'zidan yo'qoladi, kutilayotgan yozuvlar yuboriladi.
+     * EN: detects connectivity returning at once (callback + 3 s retry while offline), refreshes the list and flushes the sync queue.
+     */
+    private fun watchNetwork(ctx: Context) {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        val gate = kotlinx.coroutines.sync.Mutex()
+        fun recover() {
+            scope.launch {
+                if (!gate.tryLock()) return@launch
+                try {
+                    if (seasons.state.value.offline) seasons.refreshQuiet()
+                    sync.flushAsync(force = false)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                } finally { gate.unlock() }
+            }
+        }
+        try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) = recover()
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) recover()
+                }
+            })
+        } catch (_: Exception) {
+        }
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(3_000)
+                if (seasons.state.value.offline) recover()
+            }
+        }
     }
 }
