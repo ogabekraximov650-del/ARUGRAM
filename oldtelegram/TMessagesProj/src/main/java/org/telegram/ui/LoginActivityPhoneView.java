@@ -364,23 +364,26 @@ public class LoginActivityPhoneView extends SlideView implements AdapterView.OnI
         }, 15000);
         ConnectionsManager.getInstance().performRpc(req, new RPCRequest.RPCRequestDelegate() {
             @Override
-            public void run(TLObject response, TLRPC.TL_error error) {
+            public void run(final TLObject response, final TLRPC.TL_error error) {
                 answered[0] = true;
-                if (error == null && !(response instanceof TLRPC.TL_auth_sentCode)) {
-                    delegate.needShowAlert("Kutilmagan javob: " + response);
-                    delegate.needHideProgress();
-                    return;
-                }
-                if (error == null) {
-                    final TLRPC.TL_auth_sentCode res = (TLRPC.TL_auth_sentCode)response;
-                    params.putString("phoneHash", res.phone_code_hash);
-                    params.putInt("calltime", res.send_call_timeout * 1000);
-                    if (res.phone_registered) {
-                        params.putString("registered", "true");
-                    }
-                    Utilities.RunOnUIThread(new Runnable() {
-                        @Override
-                        public void run() {
+                Utilities.RunOnUIThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        nextPressed = false;
+                        if (error == null && !(response instanceof TLRPC.TL_auth_sentCode)) {
+                            if (delegate != null) {
+                                delegate.needHideProgress();
+                                delegate.needShowAlert("Kutilmagan javob: " + response);
+                            }
+                            return;
+                        }
+                        if (error == null) {
+                            final TLRPC.TL_auth_sentCode res = (TLRPC.TL_auth_sentCode)response;
+                            params.putString("phoneHash", res.phone_code_hash);
+                            params.putInt("calltime", res.send_call_timeout * 1000);
+                            if (res.phone_registered) {
+                                params.putString("registered", "true");
+                            }
                             if (delegate != null) {
                                 delegate.setPage(1, true, params, false);
                             }

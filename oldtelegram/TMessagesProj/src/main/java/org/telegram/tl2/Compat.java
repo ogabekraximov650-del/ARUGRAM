@@ -653,7 +653,7 @@ public class Compat {
         } else {
             r = new TLRPC.TL_message();
         }
-        int me = org.telegram.messenger.UserConfig.clientUserId;
+        int me = org.telegram.messenger.UserConfig.getClientUserId();
         r.id = m.i("id");
         r.date = m.i("date");
         r.out = m.b("out");
@@ -806,7 +806,7 @@ public class Compat {
                     .put("out", o.b("out"));
             if (o.is("updateShortMessage")) {
                 m.put("peer_id", TObj.of("peerUser").put("user_id", o.l("user_id")));
-                m.put("from_id", TObj.of("peerUser").put("user_id", o.b("out") ? (long) org.telegram.messenger.UserConfig.clientUserId : o.l("user_id")));
+                m.put("from_id", TObj.of("peerUser").put("user_id", o.b("out") ? (long) org.telegram.messenger.UserConfig.getClientUserId() : o.l("user_id")));
             } else {
                 m.put("peer_id", TObj.of("peerChat").put("chat_id", o.l("chat_id")));
                 m.put("from_id", TObj.of("peerUser").put("user_id", o.l("from_id")));
