@@ -9,15 +9,18 @@
   main{width:100%;max-width:420px;background:var(--card);border-radius:24px;padding:28px 22px;text-align:center;border:1px solid #ffffff14}
   h1{font-size:22px;margin:0 0 6px} h1 b{color:var(--accent)}
   p{color:var(--dim);font-size:14px;line-height:1.5;margin:6px 0 18px}
-  .btn{display:block;width:100%;padding:15px;border-radius:16px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;margin-top:10px}
-  .btn.alt{background:#ffffff14;font-weight:600}
+  .btn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 22px 8px 8px;border-radius:999px;background:#ffffff0f;border:1px solid #ffffff1f;color:#fff;text-decoration:none;font-weight:700;font-size:16px;margin-top:12px;transition:transform .12s,background .12s}
+  .btn:active{transform:scale(.97)} .btn:hover{background:#ffffff1a}
+  .btn .ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff}
+  .btn .tg{background:#229ed9} .btn .aru{background:linear-gradient(135deg,#ff8a3d,#c2410c);font-size:13px;font-weight:800;letter-spacing:.5px}
+  .btn span.t{flex:1;text-align:center;padding-right:46px}
   small{display:block;margin-top:8px;color:var(--dim);font-size:12px}
 </style></head>
 <body><main>
   <h1>ARU<b>MEDIATV</b></h1>
   <p>Anime dunyosi. Telegram botda yoki Android ilovada tomosha qiling.</p>
-  <a id="bot" class="btn" href="#" style="display:none">Telegram botni ochish</a>
-  <a id="apk" class="btn alt" href="https://arumediatv.uzcom.workers.dev/api/app/apk">Android ilovani yuklab olish</a>
+  <a id="bot" class="btn" href="#" style="display:none"><i class="ic tg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.2-15.2c.3-1.2-.5-1.8-1.4-1.4zM8.4 13.2l10.9-6.9c.5-.3 1-.1.6.2l-8.9 8.1-.3 3.8z"/></svg></i><span class="t">Telegram botni ochish</span></a>
+  <a id="apk" class="btn" href="https://arumediatv.uzcom.workers.dev/api/app/apk"><i class="ic aru">ARU</i><span class="t">Android ilovani yuklab olish</span></a>
   <small id="ver"></small>
 </main>
 <script>
