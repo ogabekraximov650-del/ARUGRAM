@@ -181,10 +181,11 @@ export function putFavorite(animeId, seasonId, on) {
 export function putPack(key, data) { put(SyncKind.pack, key, data); }
 
 /** Sozlamalarning TO'LIQ holati (kalit bitta — `settings`). */
-export function putSettings(hiddenStats, chanConsent) {
+export function putSettings(hiddenStats, chanConsent, acctFilter) {
   put(SyncKind.settings, 'settings', {
     hidden_stats: Array.isArray(hiddenStats) ? hiddenStats : [],
     chan_consent: !!chanConsent,
+    acct_filter: !!acctFilter,
   });
 }
 

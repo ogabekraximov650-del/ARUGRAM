@@ -1181,6 +1181,8 @@ async fn init_db(env: &Env) -> bool {
             hidden_stats TEXT DEFAULT '',
             -- Kanallarga avtomatik obunaga ruxsat (1 — berilgan).
             chan_consent INTEGER DEFAULT 0,
+            -- Animelarni account (obuna) holatiga qarab ko'rsatish (1 — yoqilgan).
+            acct_filter INTEGER DEFAULT 0,
             -- Bloklash: 0 — muddatsiz, aks holda shu vaqtgacha.
             ban_until INTEGER DEFAULT 0,
             ban_reason TEXT DEFAULT ''
@@ -1904,6 +1906,12 @@ async fn init_db(env: &Env) -> bool {
         let _ = turso_exec(env,
             "ALTER TABLE users_db ADD COLUMN chan_consent INTEGER DEFAULT 0", vec![]).await;
         config_put(env, "mig_chan_consent", "1").await;
+    }
+    // Sozlama "Animelarni account holatiga qarab ko'rsatish" bazada saqlanadi (2026-12).
+    if ok && config_get(env, "mig_acct_filter").await.is_none() {
+        let _ = turso_exec(env,
+            "ALTER TABLE users_db ADD COLUMN acct_filter INTEGER DEFAULT 0", vec![]).await;
+        config_put(env, "mig_acct_filter", "1").await;
     }
     // Tomosha tarixi: SERVER vaqti (`srv_at`) — "faqat o'zgargan qatorlar"
     // (delta) uchun. `updated_at` ilova soatidan keladi, unga tayanib
@@ -4357,7 +4365,7 @@ const CONFIG_MEMO_KEYS: &[&str] = &[
     "tg_webhook_secret", "tg_webhook_for", "tg_webhook_url",
     "encbot_secret", "encbot_webhook_for", "encode_log_chat",
     "mig_comment_media", "mig_origin_video", "mig_origin_key",
-    "mig_encode_progress", "mig_origin_meta", "mig_chan_consent", "mig_hist_srv_at",
+    "mig_encode_progress", "mig_origin_meta", "mig_chan_consent", "mig_acct_filter", "mig_hist_srv_at",
     "mig_anibla_target", "mig_post_src", "mig_season_davlat",
 ];
 const CONFIG_MEMO_MS: i64 = 10 * 60 * 1000;
@@ -4793,6 +4801,8 @@ fn user_public(origin: &str, u: &Value) -> Value {
         // Kanallarga avtomatik obunaga ruxsat (`channel_gate.dart`).
         // Yangi hisobda — yo'q.
         "chan_consent": u["chan_consent"].as_i64().unwrap_or(0) == 1,
+        // Animelarni account holatiga qarab ko'rsatish (Sozlamalar). O'chiq — hamma qism ko'rinadi, obunasizga pullik qism ochilmaydi.
+        "acct_filter": u["acct_filter"].as_i64().unwrap_or(0) == 1,
         "created_at": u["created_at"].clone(),
         "last_login_at": u["last_login_at"].clone(),
     })
@@ -5831,6 +5841,8 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         .map(|l| clean_hidden_stats(l).join(","));
     let consent_value: Option<i64> = settings["chan_consent"].as_bool()
         .map(|v| if v { 1 } else { 0 });
+    let acct_value: Option<i64> = settings["acct_filter"].as_bool()
+        .map(|v| if v { 1 } else { 0 });
 
     let now = now_ms();
 
@@ -6279,6 +6291,12 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         )),
         (None, None) => {}
     }
+    if let Some(a) = acct_value {
+        stmts.push((
+            "UPDATE users_db SET acct_filter=? WHERE id=?",
+            vec![TursoArg::int(a), TursoArg::int(me)],
+        ));
+    }
 
     // Emoji, GIF va stiker to'plamlari (`packs::sync_stmts`): har amal o'zini
     // tekshiradi, yaroqsizi jimgina tashlanadi.
@@ -6309,7 +6327,7 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
     for old in thumb_forget.iter().take(5) {
         vd::forget(env, old).await;
     }
-    if hidden_value.is_some() || consent_value.is_some() {
+    if hidden_value.is_some() || consent_value.is_some() || acct_value.is_some() {
         forget_session_memo(&token);
     }
 

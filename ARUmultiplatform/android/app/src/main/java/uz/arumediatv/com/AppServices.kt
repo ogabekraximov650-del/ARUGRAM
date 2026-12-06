@@ -141,7 +141,7 @@ object AppServices {
         downloadsIndex = DownloadsIndex(ctx, downloads)
         offlineLib = uz.arumediatv.com.data.OfflineLibrary(downloadsIndex)
         appContext = ctx
-        auth.onSettings = { hidden -> sync.putSettings(hidden) }
+        auth.onSettings = { hidden, acct -> sync.putSettings(hidden, acct) }
         auth.hasPendingSettings = { sync.hasPendingSettings }
         watchNetwork(ctx)
         ready = true

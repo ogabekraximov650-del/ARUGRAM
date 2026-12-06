@@ -27,6 +27,8 @@ data class Episode(
     /** Qismning umumiy tomosha vaqti (ms) va joylangan vaqti (ms, 0 — noma'lum). */
     val watchMs: Long = 0,
     val addedAt: Long = 0,
+    /** Bepul qismmi (server `free`; eski keshda yo'q — bepul deb olinadi). Pullik bo'limda faqat 1-qism bepul. */
+    val free: Boolean = true,
 ) {
     val qualities: List<String> get() = QUALITIES.filter { !urls[it].isNullOrEmpty() }
 
@@ -83,6 +85,7 @@ data class Episode(
                 views = o.optLong("views_total"),
                 watchMs = o.optLong("watch_ms_total"),
                 addedAt = o.optLong("ready_at").takeIf { it > 0 } ?: o.optLong("created_at"),
+                free = o.optBoolean("free", true),
             )
         }
     }

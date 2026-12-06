@@ -6,7 +6,9 @@
 // Telegram orqali keladi (`source.js` + `engine.js`).
 
 import { createEnhancer } from './enhance.js';
-import { api, imageUrl } from '../api.js';
+import { api, imageUrl, currentUser } from '../api.js';
+import { openBilling } from '../screens/billing.js';
+import { onSettings } from '../services/user-settings.js';
 import { push, back as routerBack } from '../router.js';
 import { hooks } from '../hooks.js';
 import { icon, spinner, toast, promptDialog, bindTap, mdDialog } from '../ui.js';
@@ -19,7 +21,7 @@ import { billing } from '../services/billing.js';
 import { channelGate, setVideoBusy } from '../services/channel-gate.js';
 import { watchHistory, watchProgress } from '../services/history.js';
 import { createCommentsTab } from '../comments.js';
-import { subRequired, channelConsent, ratingSheet, qualityDialog } from './gates.js';
+import { channelConsent, ratingSheet, qualityDialog } from './gates.js';
 import { loadSeasonInfo, seasonFromDisk, rateSeason, setSeasonFavorite, SeasonInfo } from './season-info.js';
 import {
   QUALITIES, fileNameOf, mp4Qualities, fmp4Qualities, requestFmp4, waitForFmp4, chooseSource,
@@ -63,12 +65,13 @@ function buildScreen(el, route, season, opts) {
   let gateOff = null;
   let player = null;
 
-  const canWatch = () => billing.active || (seasonIsFree(season) && !channelGate.needsConsent);
+  // Sahifa hamma uchun ochiq: pullik qism qism darajasida cheklanadi (pleyer oynasida "Obuna sotib olish"), pastdagi ma'lumot/qismlar/bo'limlar/izohlar ko'rinib turadi.
+  const canWatch = () => !needsConsent();
   const needsConsent = () => !billing.active && seasonIsFree(season) && channelGate.needsConsent;
 
   function decide() {
     if (player && canWatch()) return;
-    const next = needsConsent() ? 'consent' : canWatch() ? 'player' : 'sub';
+    const next = needsConsent() ? 'consent' : 'player';
     if (next === mode) return;
     mode = next;
     gateOff?.(); gateOff = null;
@@ -158,6 +161,16 @@ function buildPlayer(el, route, season, opts) {
   const $ = (s) => el.querySelector(s);
   const box = $('.pl-box');
   const video = $('video');
+  $('.pl-subbtn').addEventListener('click', () => openBilling({ startPage: 1 }));
+  // Obuna holati yoki sozlama o'zgarsa: qulf, ro'yxat va pleyer oynasi yangilanadi.
+  const refreshAccess = () => {
+    if (disposed) return;
+    if (cur && !isLocked(cur)) showSubBox(false);
+    paintEps(); paintNav();
+    if (!cur) autoOpen();
+  };
+  const offBill = billing.listen(refreshAccess);
+  const offSet = onSettings(refreshAccess);
 
   // ── Tasvirni yaxshilash (MX Pleyerdagi "Smart Enhance" kabi, lekin anime uchun sozlangan) ──
   // WebGL shader (ilovadagi bilan bir xil: deband/denoise, o'tkirlik, chiziqlar, rang). WebGL bo'lmasa — CSS filtri.
@@ -211,6 +224,7 @@ function buildPlayer(el, route, season, opts) {
       </div>
       <div class="pl-center"><div class="ring"><div class="pl-ring"></div></div><div class="pp">${icon('play_arrow', { size: 40, color: '#fff' })}</div></div>
       <div class="pl-wait"></div>
+      <div class="pl-subbox"><b>Obuna kerak</b><span>Bu qismni ko'rish uchun obuna sotib oling</span><button class="pl-subbtn">Obuna sotib olish</button></div>
       <div class="pl-thin"><div class="bf"></div><div class="pd"></div></div>
       <div class="pl-badge l"></div><div class="pl-badge r"></div>
       <div class="pl-notice"><span></span></div>
@@ -226,7 +240,12 @@ function buildPlayer(el, route, season, opts) {
   }
 
   // ── Umumiy yordamchilar ─────────────────────────────────────────
-  const ordered = () => eps.filter(playable).sort((a, b) => epNum(b) - epNum(a));
+  // Obuna (yoki admin). Obunasiz faqat bepul qism (`free`) ochiladi. Sozlama "Animelarni account holatiga qarab ko'rsatish" YOQILGAN bo'lsa
+  // va obuna yo'q bo'lsa pullik qismlar ro'yxatda ko'rinmaydi; o'chiq bo'lsa hammasi ko'rinadi, lekin pullik qism ochilmaydi.
+  const isSub = () => billing.active || currentUser()?.is_admin === true;
+  const isLocked = (e) => !isSub() && e?.free === false;
+  const hidePaid = () => currentUser()?.acct_filter === true && !isSub();
+  const ordered = () => eps.filter((e) => playable(e) && !(hidePaid() && isLocked(e))).sort((a, b) => epNum(b) - epNum(a));
   const curIndex = () => { const k = cur ? epKey(cur) : null; return k == null ? -1 : ordered().findIndex((e) => epKey(e) === k); };
 
   function notice(text, ms = 2600) {
@@ -313,7 +332,7 @@ function buildPlayer(el, route, season, opts) {
     const finished = dur > 0 && pos > dur - 5000;
     const resumable = dur > 0 && pos >= 3000 && !finished;
     const seen = !isCur && finished;
-    const status = resumable ? `${clock(pos)} dan davom etasiz` : finished ? "Ko'rildi \u2713" : isCur ? 'Hozir ijro etilmoqda' : "Ko'rilmagan";
+    const status = isLocked(e) ? 'Obuna kerak' : resumable ? `${clock(pos)} dan davom etasiz` : finished ? "Ko'rildi \u2713" : isCur ? 'Hozir ijro etilmoqda' : "Ko'rilmagan";
     const en = `${e.epizod_name ?? ''}`.trim();
     return `<div class="pl-ep${isCur ? ' cur' : ''}${seen ? ' seen' : ''}" data-k="${esc(epKey(e))}">
       <div class="row">
@@ -358,7 +377,7 @@ function buildPlayer(el, route, season, opts) {
     const pane = panes[1];
     const list = ordered();
     if (loadingEps && list.length === 0) { pane.innerHTML = `<div class="pl-empty">${spinner(32, 2)}</div>`; return; }
-    if (!list.length) { pane.innerHTML = emptyHtml('play_arrow', 'Qismlar topilmadi'); return; }
+    if (!list.length) { pane.innerHTML = emptyHtml('play_arrow', hidePaid() && eps.length ? "Bu bo'limda bepul qism yo'q \u2014 ko'rish uchun obuna oling" : 'Qismlar topilmadi'); return; }
     pane.innerHTML = `<div class="pl-eptiles">${list.map(epTile).join('')}</div>`;
     pane.querySelectorAll('.pl-ep').forEach((n) => {
       const e = list.find((x) => epKey(x) === n.dataset.k);
@@ -605,6 +624,14 @@ function buildPlayer(el, route, season, opts) {
     return h && h.positionMs > 0 ? h.positionMs : null;
   }
 
+  /** Pullik qism (yoki bepul qism yo'q): pleyer oynasida "Obuna sotib olish" (ekran almashmaydi). */
+  function showSubBox(on) {
+    const b = $('.pl-subbox');
+    if (!b) return;
+    b.classList.toggle('on', on);
+    if (on) { try { video.pause(); } catch (_) { /* */ } intended = false; paintPP(); $('.pl-empty').style.display = 'none'; }
+  }
+
   function autoOpen() {
     if (cur || disposed) return;
     const list = ordered();
@@ -621,7 +648,8 @@ function buildPlayer(el, route, season, opts) {
       const last = watchHistory.lastOfSeason(A, S);
       if (last) { target = list.find((e) => epId(e) === last.epizodId) || null; if (target) at = savedPosMs(target); }
     }
-    if (!target) target = list[list.length - 1];
+    if (!target) target = list.filter((e) => !isLocked(e)).pop() || null;
+    if (!target) { showSubBox(true); return; }
     playEpisode(target, { resumeMs: at, playing: true });
   }
 
@@ -671,6 +699,8 @@ function buildPlayer(el, route, season, opts) {
   async function playEpisode(e, { resumeMs = null, playing = true, recovery = false, auto = false } = {}) {
     if (!auto) autoRetry = 0;
     const q = pickQuality(e);
+    if (isLocked(e)) { showSubBox(true); return; }
+    showSubBox(false);
     if (!q) { toast('Bu qism hali tayyor emas'); return; }
     const my = ++token;
     pendingT = null; seekTok++;
@@ -1262,6 +1292,7 @@ function buildPlayer(el, route, season, opts) {
     },
     dispose() {
       disposed = true;
+      offBill(); offSet();
       token += 1;
       clearTimeout(hideT); clearTimeout(noticeT); clearTimeout(singleT); clearInterval(sleepT);
       document.removeEventListener('visibilitychange', onVis);

@@ -253,6 +253,13 @@ fun SettingsScreen(onBack: () -> Unit) {
     val u = user
     OverlayScaffold("Sozlamalar", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            SectionLabel("KO'RSATISH")
+            SwitchRow(
+                "Animelarni account holatiga qarab ko'rsatish",
+                "Yoqilsa: obunangiz bo'lsa hamma qism ko'rinadi, obuna bo'lmasa pleyer sahifasida faqat bepul qismlar ko'rinadi (kartada jami qismlar soni ko'rinib turadi). " +
+                    "O'chiq bo'lsa: hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi. Tanlovingiz hisobda saqlanadi.",
+                checked = u?.acctFilter ?: false, enabled = u != null,
+            ) { on -> auth.updateSettings(acctFilter = on) }
             SectionLabel("MAXFIYLIK")
             Text(
                 "Statistikangiz odatda OCHIQ turadi. Yashirmoqchi bo'lganingizning tugmasini yoqing — yoqilgani boshqalarga umuman ko'rinmaydi.",

@@ -13,7 +13,7 @@ import { currentUser } from '../api.js';
 import { esc } from '../format.js';
 import { push } from '../router.js';
 import { C, icon, appBar, bindAppBar, toast } from '../ui.js';
-import { updateSettings, hiddenStats, chanConsent } from '../services/user-settings.js';
+import { updateSettings, hiddenStats, chanConsent, acctFilter } from '../services/user-settings.js';
 import { STAT_KINDS } from './stats.js';
 import { isLite, setLiteManual } from '../lite.js';
 
@@ -40,7 +40,12 @@ export function openSettings() {
     const hidden = hiddenStats();
     el.innerHTML = `${appBar({ title: 'Sozlamalar' })}
       <div class="scroll"><div class="ss">
-        <div class="ss-sec">MAXFIYLIK</div>
+        <div class="ss-sec">KO'RSATISH</div>
+        <div style="height:6px"></div>
+        ${rowHtml('__acct', "Animelarni account holatiga qarab ko'rsatish",
+    "Yoqilsa: obunangiz bo'lsa hamma qism ko'rinadi, obuna bo'lmasa pleyer sahifasida faqat bepul qismlar ko'rinadi (kartada jami qismlar soni ko'rinib turadi). O'chiq bo'lsa: hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi. Tanlovingiz hisobda saqlanadi.",
+    acctFilter())}
+        <div class="ss-sec" style="margin-top:18px">MAXFIYLIK</div>
         <div class="ss-note" style="margin-top:6px">Statistikangiz odatda OCHIQ turadi. Yashirmoqchi bo'lganingizning tugmasini yoqing — yoqilgani boshqalarga umuman ko'rinmaydi.</div>
         <div style="height:4px"></div>
         ${ROWS.map((r) => rowHtml(r.kind, esc(STAT_KINDS[r.kind].label), r.hint, hidden.includes(r.kind))).join('')}
@@ -66,6 +71,11 @@ export function openSettings() {
         // Yengil rejim — faqat shu qurilmada (hisobga bog'liq emas)
         if (id === '__lite') { setLiteManual(on); toast(on ? 'Yengil rejim yoqildi' : "Yengil rejim o'chirildi"); return; }
         if (!currentUser()) return;
+        if (id === '__acct') {
+          updateSettings({ acctFilter: on });
+          toast(on ? "Animelar account holatiga qarab ko'rsatiladi" : "Hamma qism ko'rsatiladi, pullik qism obunasiz ochilmaydi");
+          return;
+        }
         if (id === '__chan') {
           updateSettings({ chanConsent: on });
         } else {

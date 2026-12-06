@@ -8200,3 +8200,11 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - **APK:** alohida workflow `android-public.yml` (FAQAT qo'lda, `workflow_dispatch` — push'da yangilanmaydi; foydalanuvchi aytganda ishga tushiriladi) (faqat user varianti; nom `arumediatv.apk`, versiya 0.0.1, kod 1 — faqat foydalanuvchi aytganda o'zgaradi; `VERSION_NAME` env `build.gradle.kts` da). `tool/apk/publish.py`: bitta AES-128-CTR oqimi (IV 0), 18 MiB bo'laklar (18,5 MB ham bo'linadi), `VD_CHANNEL_ID` kanaliga `sendDocument`, so'ng `POST /api/app/apk/register` (`X-Encode-Token`) — meta `config` jadvalida (`public_apk`).
 - **Worker:** `worker/src/appapk.rs` — `GET /api/app/apk` bo'laklarni Telegram'dan olib, `seek(i*CHUNK)` bilan shifrini ochib bitta APK qilib uzatadi; `GET /api/app/apk/info`. Ilova imzo tekshiruvidan (`needs_app_check`) ozod.
 - **Xavflar:** `app_min_version` 0.0.1+1 dan yuqori bo'lsa 426; versionCode 1 yangiroq o'rnatilgan build ustiga o'rnatilmaydi; o'rnatgach havolani qayta bosish kerak.
+
+## Sozlama: "Animelarni account holatiga qarab ko'rsatish" — 2026-12
+
+- **Nima:** Sozlamalarda (Kotlin ilova va web app) yoqib-o'chiriladigan tugma. Holat bazada (`users_db.acct_filter`, migratsiya `mig_acct_filter`), `/api/sync` paketidagi `settings.acct_filter` orqali yoziladi (navbatda to'liq holat: `hidden_stats` + `acct_filter`), `/api/auth/me` da `acct_filter` qaytadi.
+- **YOQIQ:** obuna (yoki admin) bor — hamma qism; obuna yo'q — pleyer sahifasida faqat bepul qismlar (`Episode.free`, server `episode_is_free`); kartada jami qism soni o'zgarmaydi.
+- **O'CHIQ:** hamma qism va tugmalar ko'rinadi, lekin obunasiz pullik qism ochilmaydi.
+- **Obunasiz pullik qism bosilsa:** to'liq ekranli "Obuna kerak" EMAS — faqat pleyer oynasida "Obuna sotib olish" tugmasi; pastda ma'lumot, qismlar, bo'limlar va izohlar ko'rinib turadi. Server to'sig'i (`paid_episode_denied`) o'zgarmadi.
+- **Fayllar:** `worker/src/lib.rs`; Kotlin: `AuthService.kt`, `SyncQueue.kt`, `AppServices.kt`, `SeasonData.kt` (`Episode.free`), `ProfileOverlays.kt`, `SeasonScreen.kt`, `SeasonTabs.kt`; web: `sync.js`, `services/user-settings.js`, `screens/settings.js`, `player/player-screen.js`, `css/player.css`.

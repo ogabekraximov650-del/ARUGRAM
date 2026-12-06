@@ -117,8 +117,9 @@ class SyncQueue(
         }
     }
 
-    fun putSettings(hidden: List<String>) =
-        put(Kind.SETTINGS, "settings", JSONObject().put("hidden_stats", JSONArray(hidden)))
+    // Navbatda bitta qator (oxirgisi qoladi), shuning uchun har doim TO'LIQ holat yuboriladi.
+    fun putSettings(hidden: List<String>, acctFilter: Boolean) =
+        put(Kind.SETTINGS, "settings", JSONObject().put("hidden_stats", JSONArray(hidden)).put("acct_filter", acctFilter))
 
     fun putFavorite(animeId: Long, seasonId: Long, on: Boolean) {
         if (animeId <= 0) return

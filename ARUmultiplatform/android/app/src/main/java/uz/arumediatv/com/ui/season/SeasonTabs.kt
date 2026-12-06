@@ -261,6 +261,8 @@ private fun clockMs(ms: Long): String {
 @Composable
 fun EpisodesTab(
     canWatch: Boolean,
+    subscribed: Boolean = true,
+    filtered: Boolean = false,
     loading: Boolean,
     episodes: List<Episode>,
     currentId: Long?,
@@ -273,7 +275,7 @@ fun EpisodesTab(
     when {
         !canWatch -> EmptyState(Icons.Filled.PlayArrow, "Qismlarni ko'rish uchun obuna kerak")
         loading && episodes.isEmpty() -> LoadingBox()
-        episodes.isEmpty() -> EmptyState(Icons.Filled.PlayArrow, "Qismlar topilmadi")
+        episodes.isEmpty() -> EmptyState(Icons.Filled.PlayArrow, if (filtered) "Bu bo'limda bepul qism yo'q — ko'rish uchun obuna oling" else "Qismlar topilmadi")
         else -> {
             // UZ: HAMMA qismlar bitta ro'yxatda (50 talab bo'lish va "Yangi/Eski" tugmasi yo'q): 1-qism pastda, oxirgi qism tepada.
             // EN: one list with all episodes (no 50-chunks, no sort toggle): episode 1 at the bottom, the latest on top.
@@ -285,7 +287,7 @@ fun EpisodesTab(
             }
             Column(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare) }
+                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare, locked = !subscribed && !e.free) }
                 }
             }
         }
@@ -293,7 +295,7 @@ fun EpisodesTab(
 }
 
 @Composable
-private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}) {
+private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, locked: Boolean = false) {
     val shape = RoundedCornerShape(16.dp)
     var expanded by remember { mutableStateOf(false) }
     val dm = AppServices.downloads
@@ -311,6 +313,7 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
     val resumable = dur > 0 && pos >= 3000 && !finished
     val seen = !isCurrent && finished
     val status = when {
+        locked -> "Obuna kerak"
         resumable -> "${clockMs(pos)} dan davom etasiz"
         finished -> "Ko'rildi ✓"
         isCurrent -> "Hozir ijro etilmoqda"

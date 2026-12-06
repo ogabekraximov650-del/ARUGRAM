@@ -143,7 +143,14 @@ fun SeasonScreen(
         }
     }
     val adLeftMs = (billing.until - adNow).coerceAtLeast(0)
-    val canWatch = billing.until > adNow
+    // UZ: obuna (yoki admin). Sahifaning o'zi hamma uchun ochiq; qism darajasida: obunasiz faqat bepul qism (`Episode.free`) ochiladi.
+    //     Sozlama "Animelarni account holatiga qarab ko'rsatish" (`acctFilter`) YOQILGAN va obuna yo'q bo'lsa pullik qismlar ro'yxatda umuman ko'rinmaydi;
+    //     o'chiq bo'lsa hammasi ko'rinadi, lekin pullik qism ochilmaydi.
+    // EN: the screen is open to everyone; locking is per episode. With the account-filter setting ON and no subscription, paid episodes are hidden.
+    val sub = billing.until > adNow || AppServices.auth.user.value?.isAdmin == true
+    val acctUser by AppServices.auth.user.collectAsStateWithLifecycle()
+    val byAccount = acctUser?.acctFilter == true
+    val canWatch = true
     // Pleyer ochiq paytda orqa fonda kadr yaratish to'xtaydi (tarmoq faqat videoniki).
     DisposableEffect(Unit) {
         AppServices.playerBusy.incrementAndGet()
@@ -152,8 +159,8 @@ fun SeasonScreen(
 
     val player = remember { AruPlayer(ctx) }
     // Ruxsat tugadi: ijro pauzaga qo'yiladi, joy saqlanadi.
-    LaunchedEffect(canWatch) { if (!canWatch) player.pause() }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
+    var blocked by remember { mutableStateOf(false) }
     var loadingEps by remember { mutableStateOf(true) }
     var seasons by remember { mutableStateOf<List<Season>>(emptyList()) }
     var info by remember { mutableStateOf<SeasonInfo?>(null) }
@@ -181,7 +188,8 @@ fun SeasonScreen(
 
     fun toast(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
-    val sorted = remember(episodes) { episodes.sortedBy { it.number } }
+    val visible = remember(episodes, sub, byAccount) { if (byAccount && !sub) episodes.filter { it.free } else episodes }
+    val sorted = remember(visible) { visible.sortedBy { it.number } }
 
     // ── Tomosha tarixi: qism almashganda / chiqishda yoziladi (SyncQueue — bitta paket) ──
     // `sync=false`: faqat ro'yxat va telefon xotirasi (har soniyada, arzon); `sync=true`: serverga yuborish navbati ham (SyncQueue o'zi 2 daqiqada bir paket qiladi).
@@ -232,7 +240,13 @@ fun SeasonScreen(
     }
 
     fun play(ep: Episode, quality: String? = null, resumeAt: Long? = null, resumePlaying: Boolean = true, preferWorker: Boolean = false) {
-        if (!canWatch) return
+        if (!sub && !ep.free) {
+            // Pullik qism: pleyer oynasida "Obuna sotib olish" chiqadi (ekran almashmaydi), pastdagi ma'lumot/qismlar/bo'limlar/izohlar ko'rinib turadi.
+            player.pause()
+            blocked = true
+            return
+        }
+        blocked = false
         scope.launch {
             val hist = AppServices.library.state.value.history.firstOrNull { it.animeId == season.animeId && it.seasonId == season.seasonId && it.epizodId == ep.id }
             val epKey = "${season.animeId}:${season.seasonId}:${ep.id}"
@@ -288,7 +302,7 @@ fun SeasonScreen(
     }
 
     // ── Yuklash ──
-    LaunchedEffect(season.key, canWatch) {
+    LaunchedEffect(season.key) {
         AppServices.library.load()
         info = repo.infoFromDisk(season.animeId, season.seasonId)
         launch { repo.loadInfo(season.animeId, season.seasonId)?.let { info = it } }
@@ -296,21 +310,18 @@ fun SeasonScreen(
             repo.cachedSeasons(season.animeId)?.let { seasons = it }
             repo.fetchSeasons(season.animeId)?.let { seasons = it }
         }
-        if (!canWatch) {
-            loadingEps = false
-            return@LaunchedEffect
-        }
         repo.cachedEpisodes(season.animeId, season.seasonId)?.let { episodes = it; loadingEps = false }
         val fresh = repo.fetchEpisodes(season.animeId, season.seasonId)
         if (fresh != null) episodes = fresh
         loadingEps = false
         // Avto ochish: oxirgi ko'rilgan qism (tarixdan), bo'lmasa birinchisi.
         if (AppServices.auth.isLoggedIn) withTimeoutOrNull(1500) { AppServices.library.state.first { it.loaded } }
-        val list = episodes.sortedBy { it.number }
+        val list = (if (byAccount && !sub) episodes.filter { it.free } else episodes).sortedBy { it.number }
         val last = AppServices.library.state.value.history
             .filter { it.animeId == season.animeId && it.seasonId == season.seasonId }.maxByOrNull { it.updatedAt }
         val wanted = list.firstOrNull { it.id == startEpisodeId }
-        val start = wanted ?: list.firstOrNull { it.id == last?.epizodId } ?: list.firstOrNull()
+        val open = { e: Episode -> sub || e.free }
+        val start = wanted ?: list.firstOrNull { it.id == last?.epizodId && open(it) } ?: list.firstOrNull { open(it) }
         if (start != null && current == null) {
             if (wanted != null) {
                 startQuality?.let { chosenQuality = it; chosenEp = wanted.id }
@@ -320,7 +331,7 @@ fun SeasonScreen(
     }
 
     // ── Jonli yangilanish: qism/bo'lim o'zgarsa (admin qo'shdi/tahrirladi) ro'yxat bir necha soniyada yangilanadi, ijro buzilmaydi ──
-    if (canWatch) uz.arumediatv.com.data.LiveEffect("content") {
+    uz.arumediatv.com.data.LiveEffect("content") {
         repo.fetchEpisodes(season.animeId, season.seasonId, force = true)?.let { episodes = it }
         repo.fetchSeasons(season.animeId, force = true)?.let { seasons = it }
     }
@@ -466,6 +477,7 @@ fun SeasonScreen(
     val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(pager.currentPage) { tab = pager.currentPage }
     var showEpisodeList by remember { mutableStateOf(false) }
+    LaunchedEffect(sub, current?.id) { if (!sub && current?.free == false) player.pause() }
     var commentsExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(pager.currentPage) { if (pager.currentPage != 3) commentsExpanded = false }
     // Izohlar to'liq ekranga yoyilganda tepadagi hamma narsa (nom, pleyer, tablar) yig'iladi.
@@ -501,7 +513,7 @@ fun SeasonScreen(
         // ── Video ──
         val box = if (fullscreen) Modifier.fillMaxSize() else Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
         if (!collapsed) Box(box.background(Color.Black)) {
-            if (!canWatch) {
+            if (blocked || (!sub && current == null && !loadingEps)) {
                 SubRequired(onBack = onBack, onBilling = onOpenBilling)
             } else {
                 PlayerSurface(player, Modifier.fillMaxSize())
@@ -585,7 +597,7 @@ fun SeasonScreen(
                         },
                     )
                     1 -> EpisodesTab(
-                        canWatch = canWatch, loading = loadingEps, episodes = episodes,
+                        canWatch = canWatch, loading = loadingEps, episodes = visible, subscribed = sub, filtered = byAccount && !sub,
                         currentId = current?.id, currentQuality = chosenQuality?.takeIf { chosenEp == current?.id },
                         onPlay = { e, q ->
                             if (q != null) { chosenQuality = q; chosenEp = e.id }
@@ -654,7 +666,7 @@ private fun SubRequired(onBack: () -> Unit, onBilling: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("Obuna kerak", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        Text("Bu bo'limni ko'rish uchun obuna bo'ling", color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+        Text("Bu qismni ko'rish uchun obuna sotib oling", color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -662,7 +674,7 @@ private fun SubRequired(onBack: () -> Unit, onBilling: () -> Unit) {
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onBack).padding(horizontal = 18.dp, vertical = 10.dp),
             )
             Text(
-                "Obuna olish", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                "Obuna sotib olish", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(AruColors.Accent).clickable(onClick = onBilling).padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
