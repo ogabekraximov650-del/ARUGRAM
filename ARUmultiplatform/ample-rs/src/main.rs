@@ -2,6 +2,7 @@
 //! EN: tgstore-jr (Rust): runs Turso-pipeline requests on libSQL (SQLite); writes land in `db_N_vV` journal folders and replicate to Telegram.
 //! RU: tgstore-jr (Rust): запросы формата Turso pipeline на libSQL, журнал в папках db_N_vV и копия в Telegram.
 mod archive;
+mod backup;
 mod crypto;
 mod fetch;
 mod store;
@@ -268,6 +269,7 @@ async fn main() {
     // UZ: `JR_TG_AFTER_LIMIT=1` — baza `DB_LIMIT_MB` ga yetmaguncha Telegram'ga HECH NARSA yuklanmaydi (zaxira ham, snapshot ham). Yetgach (bir marta, `jr_armed`
     //     belgisi bilan qotadi) eng eski 1 MiB jurnal bo'laklaridan boshlab yuklanadi. Belgilanmasa — avvalgidek (doimiy zaxira).
     // EN: with `JR_TG_AFTER_LIMIT=1` nothing is sent to Telegram until the DB reaches `DB_LIMIT_MB`; then (latched via `jr_armed`) the oldest 1 MiB journal chunks go first.
+    backup::spawn(st.clone());
     let after_limit = env("JR_TG_AFTER_LIMIT").as_deref() == Some("1");
     let dir = cfg.dir.clone();
     if let (Some(tg), Some(key)) = (tg, key) {

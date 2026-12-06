@@ -8270,3 +8270,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Eslatma: xabarlarda avval yuborilgan emoji/stiker/GIF'lar ko'rinishda davom etadi (ko'rsatish kodi qoldi).
 
 - Web app (Mini App) ham: `web/src/js/screens/tg-emoji.js` da `EMOJI_PANEL_ON = false` — izoh va admin chatdagi emoji/GIF/stiker tugmasi chizilmaydi (`emojiButtonHtml` bo'sh, `bindEmojiInput` bo'sh stub qaytaradi); `screens/profile.js` dan "Emoji, GIF va stikerlar" qatori olib tashlandi. Kod qoldi; qaytarish uchun `EMOJI_PANEL_ON = true` va qatorni qaytarish.
+
+## Ample → Supabase zaxira (Rust, ample-rs ichida)
+
+- Nima: `ARUmultiplatform/ample-rs/src/backup.rs` — Ample xizmatining o'zi har `BACKUP_SECS` (standart 900 s) da MAHALLIY bazani o'qib, faqat mazmuni (sha256) o'zgargan jadvalni Supabase `aru_pipeline` orqali yuboradi (delete + insert paketlari). Ample trafigi sarflanmaydi, GitHub Actions/Python kerak emas (`ample-backup.yml` o'chirildi).
+- Yoqish: xizmat muhitiga `SB_URL`, `SB_ANON`, `SB_KEY` (`tool/migrate/supabase_rpc.enc` ichidagi url/anon/k) qo'yiladi; yo'q bo'lsa o'chiq. Ichki jadvallar (`kv_conf`, `kv_marks`, `jr_state`, `arch_*`, `am_*`) zaxiralanmaydi.
+- DIQQAT: yangi `tgstore-jr` binarisi Ample serveriga joylanmaguncha zaxira ISHLAMAYDI; qayta ishga tushirish bazada qisqa uzilish beradi. Supabase identity ketma-ketliklari (setval) hali avtomatik emas — Supabase'ga qaytishdan oldin `tool/ample/sync.py fix-seq`.
