@@ -14,7 +14,7 @@ Env: ENCODE_TOKEN (kalit). Hech qanday sir chop etilmaydi / secrets are never pr
 import base64, json, os, re, subprocess, sys, time, urllib.request, urllib.error, glob
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SKIP = {"aru_errlog", "sqlite_sequence"}  # xato jurnali ko'chirilmaydi / error log is not copied
+SKIP = {"aru_errlog", "sqlite_sequence", "kv_conf", "kv_marks", "jr_state"}  # xato jurnali ko'chirilmaydi / error log is not copied
 UA = "arumediatv-sync/1.0"
 
 
@@ -88,7 +88,7 @@ def tables(db):
     else:
         r = db.one("select table_name from information_schema.tables where table_schema='arumediatv' and table_type='BASE TABLE' order by 1")
     # `am_*` — Ample'dagi boshqa loyiha jadvallari; tegilmaydi / other project's tables, untouched.
-    return [val(x[0]) for x in rows(r) if val(x[0]) not in SKIP and not val(x[0]).startswith(("sqlite_", "am_"))]
+    return [val(x[0]) for x in rows(r) if val(x[0]) not in SKIP and not val(x[0]).startswith(("sqlite_", "am_", "arch_"))]
 
 
 def cols_types_pk(db, t):
