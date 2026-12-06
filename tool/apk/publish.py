@@ -56,14 +56,14 @@ def main():
     # Worker deploy hali tugamagan bo'lishi mumkin — bir necha daqiqa qayta uriniladi.
     for i in range(30):
         req = urllib.request.Request(base + "/api/app/apk/register", body,
-                                     {"Content-Type": "application/json", "X-Encode-Token": enc})
+                                     {"Content-Type": "application/json", "X-Encode-Token": enc, "User-Agent": "arumediatv-ci/1.0"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 print("ro'yxatga olindi:", r.read().decode())
                 return
         except urllib.error.HTTPError as e:
             print("register", e.code, e.read()[:200])
-            if e.code not in (404, 405, 500, 502, 503, 530):
+            if e.code not in (404, 405, 500, 502, 503, 530):  # 403 (1010) — UA bloki, qayta urinilmaydi
                 sys.exit(1)
         except Exception as e:
             print("register xato:", e)
