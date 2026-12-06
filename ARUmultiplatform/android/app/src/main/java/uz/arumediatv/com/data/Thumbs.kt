@@ -79,6 +79,7 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         if (last != null && System.currentTimeMillis() - last < RETRY_MS) return null
         val mine = CompletableDeferred<Bitmap?>()
         inflight.putIfAbsent(key, mine)?.let { return it.await() }
+        kickBackfill()
         scope.launch {
             val bmp = try {
                 // Serverda shu qismning tayyor kadri bor (boshqa qurilmadan yoki oldingi o'rnatishdan) — avval o'sha; yo'q bo'lsa videodan yasaladi.
@@ -208,8 +209,6 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         if (upFailAt[id]?.let { System.currentTimeMillis() - it < UP_RETRY_MS } == true) return
         // Navbatda (yuborilmagan) kadr bor — qayta yuklanmaydi.
         if (uz.arumediatv.com.AppServices.sync.pendingThumbs().contains("${item.animeId}:${item.seasonId}:${item.epizodId}")) return
-        // Diskdagi ESKI kadrlarni (bytes == null) ommaviy yuklash — faqat Wi-Fi'da (mobil internet ketmasin). Yangi yasalgan kadr har doim yuklanadi.
-        if (bytes == null && isMetered()) return
         if (!upBusy.add(id)) return
         scope.launch {
             var ok = false
@@ -242,10 +241,27 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         }
     }
 
-    private fun isMetered(): Boolean = try {
-        (appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
-    } catch (_: Throwable) {
-        true
+    private val backfilling = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * UZ: ORQA FON — kadr yasalayotgan paytda diskdagi tayyor kadrlar (tarixdagi hamma qism) ketma-ket serverga yuklanadi va bazaga yoziladi
+     * (`scheduleUpload`: bitta-bitta, orasida tanaffus). Serverda yaqin kadri bor qismlar o'tkazib yuboriladi.
+     * EN: background — while a frame is being built, ready on-disk frames of the whole history are uploaded one by one and recorded in the DB.
+     */
+    private fun kickBackfill() {
+        if (!backfilling.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                for (h in uz.arumediatv.com.AppServices.library.state.value.history) {
+                    if (h.animeId <= 0L || h.epizodId <= 0L || h.positionMs <= 0) continue
+                    if (h.thumbFile.isNotEmpty() && Math.abs(h.thumbMs - h.positionMs) <= NEAR_MS) continue
+                    if (diskJpeg(h) != null) scheduleUpload(h)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                backfilling.set(false)
+            }
+        }
     }
 
     /** Diskdagi (aniq yoki yaqin) kadrning ochiq JPEG baytlari. */
