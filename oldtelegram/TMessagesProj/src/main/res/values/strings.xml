@@ -56,6 +56,14 @@
     <string name="HiddenName">Yashirin nom</string>
     <string name="SelectChat">Suhbatni tanlang</string>
 
+    <!--broadcasts-->
+    <string name="BroadcastList">Broadcast List</string>
+    <string name="NewBroadcastList">New Broadcast List</string>
+    <string name="EnterListName">Enter list name</string>
+    <string name="YouCreatedBroadcastList">You created a broadcast list</string>
+    <string name="AddRecipient">Add Recipient</string>
+    <string name="KickFromBroadcast">Remove from broadcast list</string>
+
     <!--documents view-->
     <string name="SelectFile">Faylni tanlang</string>
     <string name="FreeOfTotal">%2$s dan %1$s bo\'sh</string>
@@ -265,18 +273,19 @@
     <string name="Enabled">Enabled</string>
     <string name="Disabled">Disabled</string>
     <string name="NotificationsService">Notifications Service</string>
-    <string name="NotificationsServiceDisableInfo">If google play services are enough for you to receive notifications, you can disable Notifications Service. However we recommend you to leave it enabled to keep app running in background and receive instant notifications.</string>
+    <string name="NotificationsServiceDisableInfo">If Google Play Services are enough for you to receive notifications, you can disable Notifications Service. However we recommend you to leave it enabled to keep app running in background and receive instant notifications.</string>
     <string name="SortBy">Sort By</string>
     <string name="ImportContacts">Import Contacts</string>
     <string name="WiFiOnly">Via WiFi only</string>
     <string name="SortFirstName">First name</string>
     <string name="SortLastName">Last name</string>
     <string name="LedColor">LED Color</string>
-    <string name="PopupNotification">Popup Notification</string>
+    <string name="PopupNotification">Popup Notifications</string>
     <string name="NoPopup">No popup</string>
     <string name="OnlyWhenScreenOn">Only when screen "on"</string>
     <string name="OnlyWhenScreenOff">Only when screen "off"</string>
     <string name="AlwaysShowPopup">Always show popup</string>
+    <string name="BadgeNumber">Badge Counter</string>
 
     <!--media view-->
     <string name="NoMedia">Hozircha umumiy media yo\'q</string>
@@ -297,6 +306,11 @@
     <string name="SaveToGallery">Galereyaga saqlash</string>
     <string name="Of">%1$d / %2$d</string>
     <string name="Gallery">Galereya</string>
+
+    <!--edit video view-->
+    <string name="EditVideo">Edit Video</string>
+    <string name="OriginalVideo">Original Video</string>
+    <string name="EditedVideo">Edited Video</string>
 
     <!--button titles-->
     <string name="Next">Keyingi</string>
@@ -361,6 +375,17 @@
     <string name="AddToTheGroup">%1$s guruhga qo\'shilsinmi?</string>
     <string name="ForwardMessagesTo">Xabarlar %1$s ga yo\'naltirilsinmi?</string>
     <string name="DeleteChatQuestion">Bu suhbat o\'chirilsinmi?</string>
+    <string name="SendMessagesTo">Xabarlar %1$s ga yuborilsinmi?</string>
+    <string name="AreYouSureLogout">Hisobdan chiqishni xohlaysizmi?</string>
+    <string name="AreYouSureSessions">Boshqa barcha seanslar tugatilsinmi?</string>
+    <string name="AreYouSureDeleteAndExit">Guruhni o\'chirib, undan chiqmoqchimisiz?</string>
+    <string name="AreYouSureDeleteThisChat">Bu suhbat o\'chirilsinmi?</string>
+    <string name="AreYouSureShareMyContactInfo">Kontakt ma\'lumotlaringizni ulashmoqchimisiz?</string>
+    <string name="AreYouSureBlockContact">Bu kontakt bloklansinmi?</string>
+    <string name="AreYouSureUnblockContact">Bu kontakt blokdan chiqarilsinmi?</string>
+    <string name="AreYouSureDeleteContact">Bu kontakt o\'chirilsinmi?</string>
+    <string name="AreYouSureSecretChat">Maxfiy suhbat boshlansinmi?</string>
+    <string name="ForwardFromMyName">mening nomimdan yo\'naltirish</string>
 
     <!--Intro view-->
     <string name="Page1Title">Telegram</string>
@@ -386,28 +411,24 @@
     <string name="Members_few">%1$d members</string>
     <string name="Members_many">%1$d members</string>
     <string name="Members_other">%1$d members</string>
-
     <string name="AndMoreTyping_zero">and %1$d more people are typing</string>
     <string name="AndMoreTyping_one">and %1$d more people are typing</string>
     <string name="AndMoreTyping_two">and %1$d more people are typing</string>
     <string name="AndMoreTyping_few">and %1$d more people are typing</string>
     <string name="AndMoreTyping_many">and %1$d more people are typing</string>
     <string name="AndMoreTyping_other">and %1$d more people are typing</string>
-
     <string name="NewMessages_zero">no new messages</string>
     <string name="NewMessages_one">%1$d new message</string>
     <string name="NewMessages_two">%1$d new messages</string>
     <string name="NewMessages_few">%1$d new messages</string>
     <string name="NewMessages_many">%1$d new messages</string>
     <string name="NewMessages_other">%1$d new messages</string>
-
     <string name="messages_zero">no messages</string>
     <string name="messages_one">%1$d message</string>
     <string name="messages_two">%1$d messages</string>
     <string name="messages_few">%1$d messages</string>
     <string name="messages_many">%1$d messages</string>
     <string name="messages_other">%1$d messages</string>
-
     <string name="FromContacts_zero">from no contacts</string>
     <string name="FromContacts_one">from %1$d contact</string>
     <string name="FromContacts_two">from %1$d contacts</string>

@@ -17,7 +17,7 @@ android {
         // 24: Android 14/15 targetSdk'si past ilovani o'rnatishga ruxsat bermaydi.
         targetSdk 24
         versionCode ciVersionCode
-        versionName "1.6.0.${ciVersionCode}"
+        versionName "1.7.0.${ciVersionCode}"
         ndk { abiFilters 'armeabi-v7a', 'x86' }
     }
 
