@@ -1,6 +1,6 @@
 repo=DrKLO/Telegram
-commit=1eeb12f6
-date=2014-03-26
+commit=d3afc836
+date=2014-07-10
 year=2014
-title=Icon for group chats in messages list (1.4.9)
-version=1.4.9
+title=Notification improvements (1.6.0)
+version=1.6.0

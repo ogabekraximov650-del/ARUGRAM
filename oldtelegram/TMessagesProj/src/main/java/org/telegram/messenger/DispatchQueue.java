@@ -13,7 +13,7 @@ import android.os.Looper;
 import android.os.Message;
 
 public class DispatchQueue extends Thread {
-    public Handler handler;
+    public volatile Handler handler = null;
     private final Object handlerSyncObject = new Object();
 
     public DispatchQueue(final String threadName) {
@@ -47,12 +47,14 @@ public class DispatchQueue extends Thread {
 
     public void postRunnable(Runnable runnable, int delay) {
         if (handler == null) {
-            try {
-                synchronized (handlerSyncObject) {
-                    handlerSyncObject.wait();
+            synchronized (handlerSyncObject) {
+                if (handler == null) {
+                    try {
+                        handlerSyncObject.wait();
+                    } catch (Throwable t) {
+                        t.printStackTrace();
+                    }
                 }
-            } catch (Throwable t) {
-                t.printStackTrace();
             }
         }
 
@@ -65,10 +67,16 @@ public class DispatchQueue extends Thread {
         }
     }
 
+    public void cleanupQueue() {
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
+        }
+    }
+
     public void run() {
         Looper.prepare();
-        handler = new Handler();
         synchronized (handlerSyncObject) {
+            handler = new Handler();
             handlerSyncObject.notify();
         }
         Looper.loop();

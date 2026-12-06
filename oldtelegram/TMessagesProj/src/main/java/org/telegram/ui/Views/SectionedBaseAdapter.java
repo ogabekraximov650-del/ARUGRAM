@@ -8,10 +8,10 @@
 
 package org.telegram.ui.Views;
 
+import android.database.DataSetObserver;
 import android.util.SparseArray;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
 
 import org.telegram.ui.Adapters.BaseFragmentAdapter;
 
@@ -224,4 +224,10 @@ public abstract class SectionedBaseAdapter extends BaseFragmentAdapter implement
         return mSectionCount;
     }
 
+    @Override
+    public void unregisterDataSetObserver(DataSetObserver observer) {
+        if (observer != null) {
+            super.unregisterDataSetObserver(observer);
+        }
+    }
 }
