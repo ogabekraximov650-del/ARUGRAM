@@ -82,6 +82,15 @@ class SyncQueue(
         }
     }
 
+    /** Hali yuborilmagan tarix kadrlari (`"anime:season:epizod"`): shu qismga qayta yuklanmaydi. */
+    fun pendingThumbs(): Set<String> = synchronized(rows) {
+        load()
+        rows.filter { it.optString("kind") == Kind.THUMB }.mapNotNull {
+            val d = it.optJSONObject("data") ?: return@mapNotNull null
+            "${d.optLong("anime_id")}:${d.optLong("season_id")}:${d.optLong("epizod_id")}"
+        }.toSet()
+    }
+
     /** Hali yuborilmagan baholar. */
     fun pendingRatings(): Map<String, Int> = synchronized(rows) {
         load()
@@ -165,7 +174,7 @@ class SyncQueue(
 
     /**
      * UZ: tarix kadri shifrlanib yuklandi (`frame_<id>_<vaqt>.jpg`) — nom, kadr olingan millisekund va manba video fayl serverga qism qatori bilan
-     * ulanadi (`watch_history_db.thumb_file/thumb_ms/thumb_src`). Tarix kabi 10 daqiqalik paketda ketadi.
+     * ulanadi (`watch_history_db.thumb_file/thumb_ms/thumb_src`). 30 soniyada ketadi (boshqa qurilma va qayta o'rnatish tayyor kadrni tezroq olsin).
      * EN: a history frame was uploaded (encrypted); its file name, the position it was taken at and the source video file are linked to the history row.
      */
     fun putThumb(animeId: Long, seasonId: Long, episodeId: Long, file: String, ms: Long, src: String) {
@@ -293,7 +302,7 @@ class SyncQueue(
             save()
         }
         // Tarix — 10 daqiqalik paket; baho/sevimli/to'plam/sozlama (kam uchraydi, foydalanuvchi kutadi) — 30 soniyada.
-        if (kind == Kind.HISTORY || kind == Kind.THUMB) schedule(FLUSH_DELAY_MS) else schedule(OTHER_DELAY_MS, force = true)
+        if (kind == Kind.HISTORY) schedule(FLUSH_DELAY_MS) else schedule(OTHER_DELAY_MS, force = true)
     }
 
     @Volatile

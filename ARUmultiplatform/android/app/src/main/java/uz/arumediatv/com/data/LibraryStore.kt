@@ -251,6 +251,8 @@ class LibraryStore(
             for (l in local) {
                 val i = out.indexOfFirst { same(it, l) }
                 if (i >= 0) {
+                    // Kadr serverga ulanishi kechikkan bo'lishi mumkin: mahalliy nom yo'qolmasin (aks holda kadr qayta yuklanardi).
+                    if (l.updatedAt <= out[i].updatedAt && out[i].thumbFile.isBlank() && l.thumbFile.isNotBlank()) out[i] = out[i].copy(thumbFile = l.thumbFile, thumbMs = l.thumbMs)
                     if (l.updatedAt > out[i].updatedAt) out[i] = l.copy(views = maxOf(l.views, out[i].views), thumbUrl = l.thumbUrl.ifBlank { out[i].thumbUrl }, thumbFile = l.thumbFile.ifBlank { out[i].thumbFile }, thumbMs = if (l.thumbFile.isBlank()) out[i].thumbMs else l.thumbMs)
                 } else if (l.updatedAt > fresh) {
                     out.add(l)

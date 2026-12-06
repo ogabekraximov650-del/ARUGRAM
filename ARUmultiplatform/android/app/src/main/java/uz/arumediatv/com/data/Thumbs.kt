@@ -206,6 +206,10 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
         if (item.thumbFile.isNotEmpty() && Math.abs(item.thumbMs - item.positionMs) <= NEAR_MS) return
         val id = identity(item)
         if (upFailAt[id]?.let { System.currentTimeMillis() - it < UP_RETRY_MS } == true) return
+        // Navbatda (yuborilmagan) kadr bor — qayta yuklanmaydi.
+        if (uz.arumediatv.com.AppServices.sync.pendingThumbs().contains("${item.animeId}:${item.seasonId}:${item.epizodId}")) return
+        // Diskdagi ESKI kadrlarni (bytes == null) ommaviy yuklash — faqat Wi-Fi'da (mobil internet ketmasin). Yangi yasalgan kadr har doim yuklanadi.
+        if (bytes == null && isMetered()) return
         if (!upBusy.add(id)) return
         scope.launch {
             var ok = false
@@ -228,6 +232,7 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
                     uz.arumediatv.com.AppServices.sync.putThumb(item.animeId, item.seasonId, item.epizodId, name, ms, src)
                     uz.arumediatv.com.AppServices.library.applyThumb(item.animeId, item.seasonId, item.epizodId, name, ms)
                     ok = true
+                    delay(1500) // ketma-ket yuklashlar orasida tanaffus: ro'yxat kadrlari uchun tarmoq bo'sh qolsin
                 }
             } catch (_: Throwable) {
             }
@@ -235,6 +240,12 @@ class ThumbStore(context: Context, private val tg: TelegramService, private val 
             upBusy.remove(id)
             if (!ok) upFailAt[id] = System.currentTimeMillis() else upFailAt.remove(id)
         }
+    }
+
+    private fun isMetered(): Boolean = try {
+        (appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
+    } catch (_: Throwable) {
+        true
     }
 
     /** Diskdagi (aniq yoki yaqin) kadrning ochiq JPEG baytlari. */
