@@ -2,7 +2,7 @@
 //! EN: storage layer: ordered in-memory map + CRC-protected write-ahead log + snapshot. One log record = one atomic batch.
 //! RU: слой хранения: упорядоченная карта в памяти + журнал с CRC + снимок; одна запись журнала = один атомарный пакет.
 use crate::crc::crc32;
-use std::collections::BTreeMap;
+use crate::store::Store;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::ops::Bound;
@@ -23,9 +23,9 @@ pub enum Sync {
 }
 
 pub struct Kv {
-    map: BTreeMap<Vec<u8>, Vec<u8>>,
-    /// UZ: bo'sh diapazon uchun (BTreeMap teskari diapazonda panika beradi). EN: for empty/inverted ranges (BTreeMap panics on them).
-    empty: BTreeMap<Vec<u8>, Vec<u8>>,
+    map: Store,
+    /// UZ: yozish buferi (qayta ishlatiladi). EN: reusable write buffer.
+    wbuf: Vec<u8>,
     dir: Option<PathBuf>,
     log: Option<File>,
     pub sync: Sync,
@@ -34,26 +34,20 @@ pub struct Kv {
     pub checkpoint_at: u64,
 }
 
-fn encode_batch(ops: &[Op]) -> Vec<u8> {
-    let mut b = Vec::with_capacity(64);
-    b.extend_from_slice(&(ops.len() as u32).to_le_bytes());
-    for op in ops {
-        match op {
-            Op::Put(k, v) => {
-                b.push(1);
-                b.extend_from_slice(&(k.len() as u32).to_le_bytes());
-                b.extend_from_slice(k);
-                b.extend_from_slice(&(v.len() as u32).to_le_bytes());
-                b.extend_from_slice(v);
-            }
-            Op::Del(k) => {
-                b.push(2);
-                b.extend_from_slice(&(k.len() as u32).to_le_bytes());
-                b.extend_from_slice(k);
-            }
-        }
-    }
-    b
+/// UZ: bitta Put yozuvini buferga qo'shadi. EN: appends one Put record to `b`.
+pub fn enc_put(b: &mut Vec<u8>, k: &[u8], v: &[u8]) {
+    b.push(1);
+    b.extend_from_slice(&(k.len() as u32).to_le_bytes());
+    b.extend_from_slice(k);
+    b.extend_from_slice(&(v.len() as u32).to_le_bytes());
+    b.extend_from_slice(v);
+}
+
+/// UZ: bitta Del yozuvini buferga qo'shadi. EN: appends one Del record to `b`.
+pub fn enc_del(b: &mut Vec<u8>, k: &[u8]) {
+    b.push(2);
+    b.extend_from_slice(&(k.len() as u32).to_le_bytes());
+    b.extend_from_slice(k);
 }
 
 fn decode_batch(buf: &[u8]) -> Option<Vec<Op>> {
@@ -116,12 +110,12 @@ fn sync_dir(dir: &Path) {
 
 impl Kv {
     pub fn memory() -> Kv {
-        Kv { map: BTreeMap::new(), empty: BTreeMap::new(), dir: None, log: None, sync: Sync::Never, log_bytes: 0, checkpoint_at: u64::MAX }
+        Kv { map: Store::new(), wbuf: vec![], dir: None, log: None, sync: Sync::Never, log_bytes: 0, checkpoint_at: u64::MAX }
     }
 
     pub fn open(dir: &Path, sync: Sync) -> io::Result<Kv> {
         std::fs::create_dir_all(dir)?;
-        let mut kv = Kv { map: BTreeMap::new(), empty: BTreeMap::new(), dir: Some(dir.to_path_buf()), log: None, sync, log_bytes: 0, checkpoint_at: 64 << 20 };
+        let mut kv = Kv { map: Store::new(), wbuf: vec![], dir: Some(dir.to_path_buf()), log: None, sync, log_bytes: 0, checkpoint_at: 64 << 20 };
         let snap = dir.join("snapshot.bin");
         if snap.exists() {
             let mut d = vec![];
@@ -154,51 +148,53 @@ impl Kv {
     fn apply_mem(&mut self, ops: Vec<Op>) {
         for op in ops {
             match op {
-                Op::Put(k, v) => { self.map.insert(k, v); }
+                Op::Put(k, v) => { self.map.insert(&k, &v); }
                 Op::Del(k) => { self.map.remove(&k); }
             }
         }
     }
 
     // ── o'qish / reads ─────────────────────────────────────────────────────────────────────────────
-    pub fn get(&self, k: &[u8]) -> Option<&Vec<u8>> { self.map.get(k) }
+    pub fn get(&self, k: &[u8]) -> Option<&[u8]> { self.map.get(k) }
     pub fn len(&self) -> usize { self.map.len() }
     pub fn is_empty(&self) -> bool { self.map.is_empty() }
 
-    pub fn range<'a>(&'a self, from: Bound<&[u8]>, to: Bound<&[u8]>) -> impl DoubleEndedIterator<Item = (&'a Vec<u8>, &'a Vec<u8>)> + 'a {
-        let lo: Bound<Vec<u8>> = match from { Bound::Included(x) => Bound::Included(x.to_vec()), Bound::Excluded(x) => Bound::Excluded(x.to_vec()), Bound::Unbounded => Bound::Unbounded };
-        let hi: Bound<Vec<u8>> = match to { Bound::Included(x) => Bound::Included(x.to_vec()), Bound::Excluded(x) => Bound::Excluded(x.to_vec()), Bound::Unbounded => Bound::Unbounded };
-        // UZ: teskari yoki bo'sh diapazon (masalan `id > 50 AND id < 10`) — bo'sh natija, panika emas. EN: inverted/empty range yields nothing instead of panicking.
-        let bad = match (&lo, &hi) {
-            (Bound::Included(a), Bound::Included(b)) => a > b,
-            (Bound::Included(a), Bound::Excluded(b)) | (Bound::Excluded(a), Bound::Included(b)) | (Bound::Excluded(a), Bound::Excluded(b)) => a >= b,
-            _ => false,
-        };
-        if bad { self.empty.range::<Vec<u8>, _>(..) } else { self.map.range((lo, hi)) }
-    }
+    pub fn range<'a>(&'a self, from: Bound<&[u8]>, to: Bound<&[u8]>) -> crate::store::Iter<'a> { self.map.range(from, to) }
 
     /// UZ: prefiks bo'yicha. EN: all entries whose key starts with `prefix`.
-    pub fn prefix<'a>(&'a self, prefix: &[u8]) -> impl DoubleEndedIterator<Item = (&'a Vec<u8>, &'a Vec<u8>)> + 'a {
-        let hi = prefix_end(prefix);
-        let hi_b = match &hi { Some(h) => Bound::Excluded(h.as_slice()), None => Bound::Unbounded };
-        self.range(Bound::Included(prefix), hi_b)
-    }
+    pub fn prefix<'a>(&'a self, prefix: &[u8]) -> crate::store::Iter<'a> { self.map.prefix(prefix) }
 
     // ── yozish: xotirada (jurnalsiz) / in-memory writes (undo is the caller's job) ────────────────────
-    pub fn put_mem(&mut self, k: Vec<u8>, v: Vec<u8>) -> Option<Vec<u8>> { self.map.insert(k, v) }
-    pub fn del_mem(&mut self, k: &[u8]) -> Option<Vec<u8>> { self.map.remove(k) }
+    pub fn put_mem(&mut self, k: &[u8], v: &[u8]) -> Option<Box<[u8]>> { self.map.insert(k, v) }
+    pub fn del_mem(&mut self, k: &[u8]) -> Option<Box<[u8]>> { self.map.remove(k) }
+
+    /// UZ: oldindan kodlangan `n` ta amalni jurnalga BITTA yozuv qilib yozadi. EN: appends `n` pre-encoded ops as one atomic record.
+    pub fn append_encoded(&mut self, n: u32, body: &[u8]) -> io::Result<()> {
+        if n == 0 { return Ok(()); }
+        if let Some(f) = self.log.as_mut() {
+            let w = &mut self.wbuf;
+            w.clear();
+            w.extend_from_slice(&[0u8; 8]);
+            w.extend_from_slice(&n.to_le_bytes());
+            w.extend_from_slice(body);
+            let len = (w.len() - 8) as u32;
+            let crc = crc32(&w[8..]);
+            w[0..4].copy_from_slice(&len.to_le_bytes());
+            w[4..8].copy_from_slice(&crc.to_le_bytes());
+            f.write_all(w)?;
+            if self.sync == Sync::Always { f.sync_data()?; }
+            self.log_bytes += w.len() as u64;
+        }
+        if self.log_bytes >= self.checkpoint_at { self.checkpoint()?; }
+        Ok(())
+    }
 
     /// UZ: paketni jurnalga BITTA yozuv qilib yozadi (+ fsync). Xotira allaqachon yangilangan bo'ladi. EN: appends one atomic record (+fsync per mode).
     pub fn append(&mut self, ops: &[Op]) -> io::Result<()> {
         if ops.is_empty() { return Ok(()); }
-        if let Some(f) = self.log.as_mut() {
-            let fr = frame(&encode_batch(ops));
-            f.write_all(&fr)?;
-            if self.sync == Sync::Always { f.sync_data()?; }
-            self.log_bytes += fr.len() as u64;
-        }
-        if self.log_bytes >= self.checkpoint_at { self.checkpoint()?; }
-        Ok(())
+        let mut body = vec![];
+        for op in ops { match op { Op::Put(k, v) => enc_put(&mut body, k, v), Op::Del(k) => enc_del(&mut body, k) } }
+        self.append_encoded(ops.len() as u32, &body)
     }
 
     /// UZ: butun holatni snapshot faylga yozib, jurnalni bo'shatadi. Snapshot'dan keyin jurnalni qayta o'ynash zararsiz (oxirgi yozuv g'olib). EN: writes a full snapshot and truncates the log; replaying an old log over a newer snapshot is harmless.
@@ -207,18 +203,24 @@ impl Kv {
         let tmp = dir.join("snapshot.tmp");
         {
             let mut f = File::create(&tmp)?;
-            let mut batch: Vec<Op> = vec![];
-            let mut size = 0usize;
-            for (k, v) in &self.map {
-                size += k.len() + v.len() + 9;
-                batch.push(Op::Put(k.clone(), v.clone()));
-                if size >= 1 << 20 {
-                    f.write_all(&frame(&encode_batch(&batch)))?;
-                    batch.clear();
-                    size = 0;
+            let mut body: Vec<u8> = vec![];
+            let mut n = 0u32;
+            let flush = |f: &mut File, n: u32, body: &[u8]| -> io::Result<()> {
+                let mut p = Vec::with_capacity(body.len() + 12);
+                p.extend_from_slice(&n.to_le_bytes());
+                p.extend_from_slice(body);
+                f.write_all(&frame(&p))
+            };
+            for (k, v) in self.map.range(Bound::Unbounded, Bound::Unbounded) {
+                enc_put(&mut body, k, v);
+                n += 1;
+                if body.len() >= 1 << 20 {
+                    flush(&mut f, n, &body)?;
+                    body.clear();
+                    n = 0;
                 }
             }
-            if !batch.is_empty() { f.write_all(&frame(&encode_batch(&batch)))?; }
+            if n > 0 { flush(&mut f, n, &body)?; }
             f.sync_all()?;
         }
         std::fs::rename(&tmp, dir.join("snapshot.bin"))?;
@@ -257,7 +259,7 @@ mod tests {
     }
 
     fn put(kv: &mut Kv, k: &str, v: &str) {
-        kv.put_mem(k.as_bytes().to_vec(), v.as_bytes().to_vec());
+        kv.put_mem(k.as_bytes(), v.as_bytes());
         kv.append(&[Op::Put(k.as_bytes().to_vec(), v.as_bytes().to_vec())]).unwrap();
     }
 
@@ -362,7 +364,7 @@ mod tests {
     #[test]
     fn inverted_range_is_empty_not_panic() {
         let mut kv = Kv::memory();
-        for k in [b"a".to_vec(), b"b".to_vec(), b"c".to_vec()] { kv.put_mem(k, vec![]); }
+        for k in [b"a", b"b", b"c"] { kv.put_mem(k, b""); }
         assert_eq!(kv.range(Bound::Included(b"c".as_slice()), Bound::Included(b"a".as_slice())).count(), 0);
         assert_eq!(kv.range(Bound::Excluded(b"b".as_slice()), Bound::Excluded(b"b".as_slice())).count(), 0);
         assert_eq!(kv.range(Bound::Excluded(b"b".as_slice()), Bound::Included(b"b".as_slice())).count(), 0);
@@ -372,8 +374,8 @@ mod tests {
     #[test]
     fn prefix_scan() {
         let mut kv = Kv::memory();
-        for k in ["a\0\x01", "a\0\x02", "b\0\x01", "a"] { kv.put_mem(k.as_bytes().to_vec(), vec![]); }
-        let got: Vec<_> = kv.prefix(b"a\0").map(|(k, _)| k.clone()).collect();
+        for k in ["a\0\x01", "a\0\x02", "b\0\x01", "a"] { kv.put_mem(k.as_bytes(), b""); }
+        let got: Vec<_> = kv.prefix(b"a\0").map(|(k, _)| k.to_vec()).collect();
         assert_eq!(got.len(), 2);
         assert_eq!(prefix_end(b"a\xff"), Some(b"b".to_vec()));
         assert_eq!(prefix_end(&[0xff, 0xff]), None);

@@ -3,6 +3,7 @@ pub mod crc;
 pub mod db;
 pub mod kv;
 pub mod sql;
+pub mod store;
 pub mod value;
 
 pub use db::{Database, DbError, QueryResult};

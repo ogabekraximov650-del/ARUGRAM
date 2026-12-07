@@ -1,9 +1,10 @@
 //! UZ: ma'lumotlar bazasi yadrosi: katalog, tranzaksiyalar, indekslar, SQL bajaruvchi. Bitta yozuvchi (&mut self). EN: catalog, transactions, indexes and SQL executor; single writer. RU: каталог, транзакции, индексы, исполнитель SQL; один писатель.
-use crate::kv::{prefix_end, Kv, Op, Sync};
+use crate::kv::{enc_del, enc_put, prefix_end, Kv, Sync};
 use crate::sql::{self, BinOp, ColDef, Expr, SelItem, Select, Stmt, Ty};
 use crate::value::*;
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::ops::Bound;
 use std::path::Path;
 use std::sync::Arc;
@@ -27,6 +28,21 @@ pub struct QueryResult {
     pub last_rowid: i64,
 }
 
+/// UZ: tez, oddiy xesh (SipHash o'rniga; kalitlar ishonchli ichki satrlar). EN: fast non-cryptographic hasher for internal maps.
+#[derive(Default, Clone, Copy)]
+struct Fx(u64);
+impl Hasher for Fx {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, b: &[u8]) {
+        for c in b.chunks(8) {
+            let mut w = [0u8; 8];
+            w[..c.len()].copy_from_slice(c);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(w)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+}
+type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<Fx>>;
+
 #[derive(Clone, Debug)]
 struct Index { name: String, col: usize, unique: bool }
 
@@ -35,10 +51,24 @@ struct Table { name: String, cols: Vec<ColDef>, rowid_col: Option<usize>, indexe
 
 impl Table {
     fn col(&self, n: &str) -> Option<usize> { self.cols.iter().position(|c| c.name.eq_ignore_ascii_case(n)) }
-    fn row_prefix(&self) -> Vec<u8> { let mut k = b"r\0".to_vec(); k.extend_from_slice(self.name.as_bytes()); k.push(0); k }
-    fn row_key(&self, id: i64) -> Vec<u8> { let mut k = self.row_prefix(); k.extend_from_slice(&rowid_key(id)); k }
+    fn row_prefix(&self) -> Vec<u8> {
+        let mut k = Vec::with_capacity(self.name.len() + 3);
+        k.extend_from_slice(b"r\0");
+        k.extend_from_slice(self.name.as_bytes());
+        k.push(0);
+        k
+    }
+    fn row_key(&self, id: i64) -> Vec<u8> {
+        let mut k = Vec::with_capacity(self.name.len() + 11);
+        k.extend_from_slice(b"r\0");
+        k.extend_from_slice(self.name.as_bytes());
+        k.push(0);
+        k.extend_from_slice(&rowid_key(id));
+        k
+    }
     fn idx_prefix(&self, ix: &Index) -> Vec<u8> {
-        let mut k = b"i\0".to_vec();
+        let mut k = Vec::with_capacity(self.name.len() + ix.name.len() + 4 + 24);
+        k.extend_from_slice(b"i\0");
         k.extend_from_slice(self.name.as_bytes());
         k.push(0);
         k.extend_from_slice(ix.name.as_bytes());
@@ -51,17 +81,33 @@ impl Table {
         k.extend_from_slice(&rowid_key(id));
         k
     }
+    /// UZ: tayyor prefiks bilan indeks kaliti (tsiklda qayta qurmaslik uchun). EN: index key from a precomputed prefix.
+    fn idx_key_p(prefix: &[u8], v: &Value, id: i64) -> Vec<u8> {
+        let mut k = Vec::with_capacity(prefix.len() + 20);
+        k.extend_from_slice(prefix);
+        key_encode(v, &mut k);
+        k.extend_from_slice(&rowid_key(id));
+        k
+    }
 }
 
 #[derive(Default)]
-struct Txn { undo: Vec<(Vec<u8>, Option<Vec<u8>>)>, redo: Vec<Op>, schema_dirty: bool }
+struct Txn {
+    /// UZ: bekor qilish jurnali: kalit uzunligi + eski qiymat; kalitlar bitta arenada. EN: undo log: key length + old value; keys live in one arena.
+    ukeys: Vec<u8>,
+    undo: Vec<(usize, Option<Box<[u8]>>)>,
+    /// UZ: jurnalga yoziladigan kodlangan amallar (n = undo.len()). EN: pre-encoded redo ops (count == undo.len()).
+    redo: Vec<u8>,
+    schema_dirty: bool,
+}
 
 pub struct Database {
     kv: Kv,
-    tables: HashMap<String, Table>,
+    tables: FxMap<String, Arc<Table>>,
+    scratch: Vec<u8>,
     txn: Txn,
     in_tx: bool,
-    cache: HashMap<String, Arc<Vec<Stmt>>>,
+    cache: FxMap<String, Arc<Vec<Stmt>>>,
 }
 
 fn ty_code(t: Ty) -> i64 { match t { Ty::Int => 0, Ty::Real => 1, Ty::Text => 2, Ty::Blob => 3, Ty::Any => 4 } }
@@ -70,13 +116,13 @@ fn ty_from(c: i64) -> Ty { match c { 0 => Ty::Int, 1 => Ty::Real, 2 => Ty::Text,
 impl Database {
     pub fn open(dir: &Path, sync: Sync) -> R<Database> {
         let kv = Kv::open(dir, sync)?;
-        let mut d = Database { kv, tables: HashMap::new(), txn: Txn::default(), in_tx: false, cache: HashMap::new() };
+        let mut d = Database { kv, tables: FxMap::default(), txn: Txn::default(), in_tx: false, cache: FxMap::default(), scratch: vec![] };
         d.load_catalog()?;
         Ok(d)
     }
 
     pub fn memory() -> Database {
-        Database { kv: Kv::memory(), tables: HashMap::new(), txn: Txn::default(), in_tx: false, cache: HashMap::new() }
+        Database { kv: Kv::memory(), tables: FxMap::default(), txn: Txn::default(), in_tx: false, cache: FxMap::default(), scratch: vec![] }
     }
 
     pub fn checkpoint(&mut self) -> R<()> { Ok(self.kv.checkpoint()?) }
@@ -110,33 +156,43 @@ impl Database {
                 }
             }
         }
-        for t in tabs { self.tables.insert(t.name.to_ascii_lowercase(), t); }
+        for t in tabs { self.tables.insert(t.name.to_ascii_lowercase(), Arc::new(t)); }
         Ok(())
     }
 
     // ── tranzaksiya yordamchilari / transaction helpers ───────────────────────────────────────────────
-    fn put(&mut self, k: Vec<u8>, v: Vec<u8>) {
-        let old = self.kv.put_mem(k.clone(), v.clone());
-        self.txn.undo.push((k.clone(), old));
-        self.txn.redo.push(Op::Put(k, v));
+    /// UZ: true — kalit oldin bor edi (almashtirildi). EN: true if the key already existed (it was replaced).
+    fn put(&mut self, k: &[u8], v: &[u8]) -> bool {
+        enc_put(&mut self.txn.redo, k, v);
+        let old = self.kv.put_mem(k, v);
+        let existed = old.is_some();
+        self.txn.ukeys.extend_from_slice(k);
+        self.txn.undo.push((k.len(), old));
+        existed
     }
-    fn del(&mut self, k: Vec<u8>) {
-        if let Some(old) = self.kv.del_mem(&k) { self.txn.undo.push((k.clone(), Some(old))); self.txn.redo.push(Op::Del(k)); }
+    fn del(&mut self, k: &[u8]) {
+        if let Some(old) = self.kv.del_mem(k) {
+            enc_del(&mut self.txn.redo, k);
+            self.txn.ukeys.extend_from_slice(k);
+            self.txn.undo.push((k.len(), Some(old)));
+        }
     }
     fn undo_to(&mut self, undo_len: usize, redo_len: usize) {
         while self.txn.undo.len() > undo_len {
-            let (k, old) = self.txn.undo.pop().unwrap();
-            match old { Some(v) => { self.kv.put_mem(k, v); } None => { self.kv.del_mem(&k); } }
+            let (kl, old) = self.txn.undo.pop().unwrap();
+            let start = self.txn.ukeys.len() - kl;
+            match old { Some(v) => { self.kv.put_mem(&self.txn.ukeys[start..], &v); } None => { self.kv.del_mem(&self.txn.ukeys[start..]); } }
+            self.txn.ukeys.truncate(start);
         }
         self.txn.redo.truncate(redo_len);
     }
+    fn clear_txn(&mut self) { self.txn.undo.clear(); self.txn.ukeys.clear(); self.txn.redo.clear(); }
     fn commit(&mut self) -> R<()> {
-        let redo = std::mem::take(&mut self.txn.redo);
-        let res = self.kv.append(&redo);
+        let n = self.txn.undo.len() as u32;
+        let res = self.kv.append_encoded(n, &self.txn.redo);
         match res {
-            Ok(()) => { self.txn.undo.clear(); self.txn.schema_dirty = false; Ok(()) }
+            Ok(()) => { self.clear_txn(); self.txn.schema_dirty = false; Ok(()) }
             Err(e) => {
-                self.txn.redo = redo;
                 self.undo_to(0, 0);
                 if std::mem::take(&mut self.txn.schema_dirty) { self.load_catalog()?; }
                 Err(e.into())
@@ -181,7 +237,7 @@ impl Database {
             Err(e) => {
                 self.undo_to(mark.0, mark.1);
                 if self.txn.schema_dirty && !before_dirty { self.txn.schema_dirty = false; self.load_catalog()?; } else if self.txn.schema_dirty { self.load_catalog()?; }
-                if !self.in_tx { self.txn.undo.clear(); self.txn.redo.clear(); }
+                if !self.in_tx { self.clear_txn(); }
                 Err(e)
             }
         }
@@ -199,7 +255,8 @@ impl Database {
         }
     }
 
-    fn table(&self, n: &str) -> R<Table> {
+    fn table(&self, n: &str) -> R<Arc<Table>> {
+        if let Some(t) = self.tables.get(n) { return Ok(t.clone()); }
         self.tables.get(&n.to_ascii_lowercase()).cloned().ok_or_else(|| DbError(format!("jadval yo'q (no such table): {n}")))
     }
 
@@ -215,22 +272,22 @@ impl Database {
             v.push(c.default.clone());
         }
         let mut b = vec![];
-        encode_row(&v, &mut b);
+        encode_row(&v, None, &mut b);
         let mut k = b"c\0".to_vec();
         k.extend_from_slice(t.name.as_bytes());
-        self.put(k, b);
+        self.put(&k, &b);
         self.txn.schema_dirty = true;
-        self.tables.insert(t.name.to_ascii_lowercase(), t.clone());
+        self.tables.insert(t.name.to_ascii_lowercase(), Arc::new(t.clone()));
     }
 
     fn save_index(&mut self, table: &str, ix: &Index) {
         let mut b = vec![];
-        encode_row(&[Value::Text(ix.name.clone()), Value::Int(ix.col as i64), Value::Int(ix.unique as i64)], &mut b);
+        encode_row(&[Value::Text(ix.name.clone()), Value::Int(ix.col as i64), Value::Int(ix.unique as i64)], None, &mut b);
         let mut k = b"x\0".to_vec();
         k.extend_from_slice(table.as_bytes());
         k.push(0);
         k.extend_from_slice(ix.name.as_bytes());
-        self.put(k, b);
+        self.put(&k, &b);
         self.txn.schema_dirty = true;
     }
 
@@ -259,7 +316,7 @@ impl Database {
     }
 
     fn create_index(&mut self, name: &str, table: &str, col: &str, unique: bool, ine: bool) -> R<QueryResult> {
-        let mut t = self.table(table)?;
+        let mut t = (*self.table(table)?).clone();
         if self.tables.values().any(|x| x.indexes.iter().any(|i| i.name.eq_ignore_ascii_case(name))) {
             if ine { return Ok(QueryResult::default()); }
             return err(format!("indeks allaqachon bor (index exists): {name}"));
@@ -267,39 +324,49 @@ impl Database {
         let c = t.col(col).ok_or_else(|| DbError(format!("ustun yo'q: {col}")))?;
         let ix = Index { name: name.to_string(), col: c, unique };
         let pre = t.row_prefix();
-        let rows: Vec<(i64, Vec<Value>)> = self.kv.prefix(&pre).filter_map(|(k, v)| Some((rowid_from_key(&k[pre.len()..]), decode_row(v)?))).collect();
         let mut seen: Option<std::collections::HashSet<Vec<u8>>> = if unique { Some(Default::default()) } else { None };
-        for (id, row) in &rows {
+        // UZ: faqat kerakli ustunni o'qiymiz va indeks kalitlarini oldin yig'amiz (kv'ni ushlab turmaslik uchun). EN: decode only the indexed column; collect keys first.
+        let ixp = t.idx_prefix(&ix);
+        let mut keys: Vec<Vec<u8>> = Vec::with_capacity(self.kv.len() / (t.indexes.len() + 1).max(1));
+        let mut dup = false;
+        let mut vals: Vec<Value> = Vec::with_capacity(t.cols.len());
+        for (k, v) in self.kv.prefix(&pre) {
+            let id = rowid_from_key(&k[pre.len()..]);
+            if !decode_row_into(v, Some(1u64 << c.min(63)), &mut vals) { continue; }
+            if t.rowid_col == Some(c) { vals[c] = Value::Int(id); }
             if let Some(s) = seen.as_mut() {
-                if !row[c].is_null() {
+                if !vals[c].is_null() {
                     let mut kb = vec![];
-                    key_encode(&row[c], &mut kb);
-                    if !s.insert(kb) { return err(format!("UNIQUE constraint failed: {}.{}", t.name, col)); }
+                    key_encode(&vals[c], &mut kb);
+                    if !s.insert(kb) { dup = true; break; }
                 }
             }
-            let k = t.idx_key(&ix, &row[c], *id);
-            self.put(k, vec![]);
+            keys.push(Table::idx_key_p(&ixp, &vals[c], id));
         }
+        if dup { return err(format!("UNIQUE constraint failed: {}.{}", t.name, col)); }
+        // UZ: tartiblab kiritamiz — ketma-ket qo'shish eng tez. EN: sorted bulk insert is the fast path.
+        keys.sort_unstable();
+        for k in keys { self.put(&k, &[]); }
         self.save_index(&t.name, &ix);
         t.indexes.push(ix);
         self.txn.schema_dirty = true;
-        self.tables.insert(t.name.to_ascii_lowercase(), t);
+        self.tables.insert(t.name.to_ascii_lowercase(), Arc::new(t));
         Ok(QueryResult::default())
     }
 
     fn drop_table(&mut self, name: &str, if_exists: bool) -> R<QueryResult> {
         let t = match self.table(name) { Ok(t) => t, Err(_) if if_exists => return Ok(QueryResult::default()), Err(e) => return Err(e) };
         let mut keys: Vec<Vec<u8>> = vec![];
-        keys.extend(self.kv.prefix(&t.row_prefix()).map(|(k, _)| k.clone()));
-        for ix in &t.indexes { keys.extend(self.kv.prefix(&t.idx_prefix(ix)).map(|(k, _)| k.clone())); }
+        keys.extend(self.kv.prefix(&t.row_prefix()).map(|(k, _)| k.to_vec()));
+        for ix in &t.indexes { keys.extend(self.kv.prefix(&t.idx_prefix(ix)).map(|(k, _)| k.to_vec())); }
         let mut xp = b"x\0".to_vec();
         xp.extend_from_slice(t.name.as_bytes());
         xp.push(0);
-        keys.extend(self.kv.prefix(&xp).map(|(k, _)| k.clone()));
+        keys.extend(self.kv.prefix(&xp).map(|(k, _)| k.to_vec()));
         let mut ck = b"c\0".to_vec();
         ck.extend_from_slice(t.name.as_bytes());
         keys.push(ck);
-        for k in keys { self.del(k); }
+        for k in keys { self.del(&k); }
         self.tables.remove(&t.name.to_ascii_lowercase());
         self.txn.schema_dirty = true;
         Ok(QueryResult::default())
@@ -337,14 +404,18 @@ impl Database {
         })
     }
 
-    fn write_row(&mut self, t: &Table, id: i64, row: &[Value]) {
-        let mut b = Vec::with_capacity(64);
-        encode_row(row, &mut b);
-        self.put(t.row_key(id), b);
+    fn write_row(&mut self, t: &Table, id: i64, row: &[Value]) -> bool {
+        let mut b = std::mem::take(&mut self.scratch);
+        b.clear();
+        encode_row(row, t.rowid_col, &mut b);
+        let rk = t.row_key(id);
+        let existed = self.put(&rk, &b);
+        self.scratch = b;
         for ix in &t.indexes {
             let k = t.idx_key(ix, &row[ix.col], id);
-            self.put(k, vec![]);
+            self.put(&k, &[]);
         }
+        existed
     }
 
     fn insert(&mut self, table: &str, cols: Option<&[String]>, rows: &[Vec<Expr>], params: &[Value]) -> R<QueryResult> {
@@ -362,33 +433,35 @@ impl Database {
                 row[ci] = v;
             }
             // UZ: SQLite kabi: yangi rowid = eng kattasi + 1 (o'chirish/ROLLBACK'dan keyin qayta ishlatiladi). EN: like SQLite, new rowid = max + 1.
-            let mut id = self.max_rowid(&t).saturating_add(1);
-            if let Some(rc) = t.rowid_col {
-                match &row[rc] {
-                    Value::Null => row[rc] = Value::Int(id),
+            let id;
+            match t.rowid_col {
+                Some(rc) => match &row[rc] {
+                    Value::Null => { id = self.max_rowid(&t).saturating_add(1); row[rc] = Value::Int(id); }
                     Value::Int(i) => id = *i,
                     Value::Real(f) if f.fract() == 0.0 => { id = *f as i64; row[rc] = Value::Int(id); }
                     _ => return err("INTEGER PRIMARY KEY butun son bo'lishi kerak (datatype mismatch)"),
-                }
+                },
+                None => id = self.max_rowid(&t).saturating_add(1),
             }
             for (i, c) in t.cols.iter().enumerate() { row[i] = Self::coerce(c, std::mem::replace(&mut row[i], Value::Null))?; }
-            if self.kv.get(&t.row_key(id)).is_some() { return err(format!("UNIQUE constraint failed: {}.{}", t.name, t.rowid_col.map_or("rowid", |c| t.cols[c].name.as_str()))); }
             for ix in &t.indexes {
                 if ix.unique && self.idx_exists(&t, ix, &row[ix.col], None) { return err(format!("UNIQUE constraint failed: {}.{}", t.name, t.cols[ix.col].name)); }
             }
-            self.write_row(&t, id, &row);
+            // UZ: kalit bor bo'lsa put() buni bildiradi; xatoda butun buyruq orqaga qaytariladi. EN: put() reports an existing key; the failed statement is rolled back by the caller.
+            if self.write_row(&t, id, &row) { return err(format!("UNIQUE constraint failed: {}.{}", t.name, t.rowid_col.map_or("rowid", |c| t.cols[c].name.as_str()))); }
             q.changes += 1;
             q.last_rowid = id;
         }
         Ok(q)
     }
 
-    fn matching(&self, t: &Table, wher: Option<&Expr>, params: &[Value]) -> R<Vec<(i64, Vec<Value>)>> {
+    fn matching(&self, t: &Table, wher: Option<&Expr>, params: &[Value], need: Option<u64>) -> R<Vec<(i64, Vec<Value>)>> {
         let w = match wher { Some(e) => Some(bind(e, t)?), None => None };
-        let acc = plan(t, w.as_ref(), params);
+        let (acc, cov) = plan(t, w.as_ref(), params);
+        let w = if cov { None } else { w };
         let mut out = vec![];
         let mut ev: Option<DbError> = None;
-        self.scan(t, &acc, false, |id, row| {
+        self.scan(t, &acc, false, need, |id, row| {
             if let Some(w) = &w {
                 match eval(w, row, params) { Ok(v) => if !v.truthy() { return true; }, Err(e) => { ev = Some(e); return false; } }
             }
@@ -401,7 +474,7 @@ impl Database {
     fn update(&mut self, table: &str, sets: &[(String, Expr)], wher: Option<&Expr>, params: &[Value]) -> R<QueryResult> {
         let t = self.table(table)?;
         let sets: Vec<(usize, Expr)> = sets.iter().map(|(c, e)| Ok((t.col(c).ok_or_else(|| DbError(format!("ustun yo'q: {c}")))?, bind(e, &t)?))).collect::<R<_>>()?;
-        let found = self.matching(&t, wher, params)?;
+        let found = self.matching(&t, wher, params, None)?;
         let mut q = QueryResult::default();
         for (id, old) in found {
             let mut row = old.clone();
@@ -416,14 +489,17 @@ impl Database {
             }
             // eski indeks yozuvlarini olib tashlaymiz (o'zgargan bo'lsa) / drop stale index entries
             for ix in &t.indexes {
-                if old[ix.col] != row[ix.col] || nid != id { self.del(t.idx_key(ix, &old[ix.col], id)); }
+                if old[ix.col] != row[ix.col] || nid != id { let k = t.idx_key(ix, &old[ix.col], id); self.del(&k); }
             }
-            if nid != id { self.del(t.row_key(id)); }
-            let mut b = Vec::with_capacity(64);
-            encode_row(&row, &mut b);
-            self.put(t.row_key(nid), b);
+            if nid != id { let k = t.row_key(id); self.del(&k); }
+            let mut b = std::mem::take(&mut self.scratch);
+            b.clear();
+            encode_row(&row, t.rowid_col, &mut b);
+            let rk = t.row_key(nid);
+            self.put(&rk, &b);
+            self.scratch = b;
             for ix in &t.indexes {
-                if old[ix.col] != row[ix.col] || nid != id { self.put(t.idx_key(ix, &row[ix.col], nid), vec![]); }
+                if old[ix.col] != row[ix.col] || nid != id { let k = t.idx_key(ix, &row[ix.col], nid); self.put(&k, &[]); }
             }
             q.changes += 1;
             q.last_rowid = nid;
@@ -433,11 +509,15 @@ impl Database {
 
     fn delete(&mut self, table: &str, wher: Option<&Expr>, params: &[Value]) -> R<QueryResult> {
         let t = self.table(table)?;
-        let found = self.matching(&t, wher, params)?;
+        let mut need = 0u64;
+        if let Some(w) = wher { if let Ok(b) = bind(w, &t) { cols_used(&b, &mut need); } }
+        for ix in &t.indexes { need |= 1u64 << ix.col.min(63); }
+        let found = self.matching(&t, wher, params, if t.cols.len() <= 63 { Some(need) } else { None })?;
         let mut q = QueryResult::default();
         for (id, row) in found {
-            for ix in &t.indexes { self.del(t.idx_key(ix, &row[ix.col], id)); }
-            self.del(t.row_key(id));
+            for ix in &t.indexes { let k = t.idx_key(ix, &row[ix.col], id); self.del(&k); }
+            let k = t.row_key(id);
+            self.del(&k);
             q.changes += 1;
         }
         Ok(q)
@@ -445,10 +525,15 @@ impl Database {
 
     // ── o'qish / reads ────────────────────────────────────────────────────────────────────────────────
     /// UZ: tanlangan kirish yo'li bilan qatorlarni aylanadi; `f` false qaytarsa to'xtaydi. EN: iterates rows via the access path; `f` returns false to stop.
-    fn scan<F: FnMut(i64, &[Value]) -> bool>(&self, t: &Table, acc: &Access, desc: bool, mut f: F) {
+    fn scan<F: FnMut(i64, &[Value]) -> bool>(&self, t: &Table, acc: &Access, desc: bool, need: Option<u64>, mut f: F) {
         let pre = t.row_prefix();
+        let rc = t.rowid_col;
+        let buf = std::cell::RefCell::new(Vec::<Value>::with_capacity(t.cols.len()));
         let one = |id: i64, raw: &[u8], f: &mut F| -> bool {
-            match decode_row(raw) { Some(row) => f(id, &row), None => true }
+            let mut row = buf.borrow_mut();
+            if !decode_row_into(raw, need, &mut row) { return true; }
+            if let Some(c) = rc { if c < row.len() { row[c] = Value::Int(id); } }
+            f(id, &row)
         };
         match acc {
             Access::PkEq(id) => {
@@ -475,7 +560,7 @@ impl Database {
                 let hi_k: Option<Vec<u8>> = match hi { Bound::Included(v) => prefix_end(&enc(v)), Bound::Excluded(v) => Some(enc(v)), Bound::Unbounded => prefix_end(&ip) };
                 let hb = match &hi_k { Some(h) => Bound::Excluded(h.as_slice()), None => Bound::Unbounded };
                 let it = self.kv.range(Bound::Included(lo_k.as_slice()), hb);
-                let go = |k: &Vec<u8>, f: &mut F| -> bool {
+                let go = |k: &[u8], f: &mut F| -> bool {
                     let id = rowid_from_key(&k[k.len() - 8..]);
                     match self.kv.get(&t.row_key(id)) { Some(raw) => one(id, raw, f), None => true }
                 };
@@ -496,7 +581,10 @@ impl Database {
         };
         let t = self.table(tn)?;
         let w = match &s.wher { Some(e) => Some(bind(e, &t)?), None => None };
-        let acc = plan(&t, w.as_ref(), params);
+        let (acc, cov) = plan(&t, w.as_ref(), params);
+        let mut need_m = 0u64;
+        if let Some(w) = &w { cols_used(w, &mut need_m); }
+        let w = if cov { None } else { w };
 
         let mut cols: Vec<String> = vec![];
         let mut items: Vec<(Expr, bool)> = vec![]; // (ifoda, agregatmi)
@@ -512,6 +600,9 @@ impl Database {
             }
         }
         let any_agg = items.iter().any(|x| x.1);
+        for (e, _) in &items { cols_used(e, &mut need_m); }
+        for (e, _) in &s.order { if let Ok(b) = bind(e, &t) { cols_used(&b, &mut need_m); } }
+        let need = if t.cols.len() <= 63 { Some(need_m) } else { None };
         let lim = match &s.limit { Some(e) => Some(to_usize(&eval(e, &[], params)?)?), None => None };
         let off = match &s.offset { Some(e) => to_usize(&eval(e, &[], params)?)?, None => 0 };
         let mut err_slot: Option<DbError> = None;
@@ -519,7 +610,7 @@ impl Database {
         if any_agg {
             if items.iter().any(|x| !x.1) { return err("agregat bilan oddiy ustunni aralashtirib bo'lmaydi (GROUP BY yo'q)"); }
             let mut aggs: Vec<Agg> = items.iter().map(|(e, _)| Agg::new(e)).collect::<R<_>>()?;
-            self.scan(&t, &acc, false, |_, row| {
+            self.scan(&t, &acc, false, need, |_, row| {
                 if let Some(w) = &w { match eval(w, row, params) { Ok(v) => if !v.truthy() { return true; }, Err(e) => { err_slot = Some(e); return false; } } }
                 for a in aggs.iter_mut() { if let Err(e) = a.feed(row, params) { err_slot = Some(e); return false; } }
                 true
@@ -532,11 +623,11 @@ impl Database {
         // UZ: ORDER BY rowid va kirish yo'li rowid tartibida bo'lsa saralash kerak emas. EN: skip sorting when the scan order already matches.
         let natural = order.len() == 1 && matches!(&order[0].0, Expr::ColIdx(c) if Some(*c) == t.rowid_col) && matches!(acc, Access::Full | Access::Pk(..) | Access::PkEq(_));
         let no_order = order.is_empty();
-        let mut rows: Vec<(Vec<Value>, Vec<Value>)> = vec![]; // (natija, saralash kalitlari)
+        let mut rows: Vec<(Vec<Value>, Vec<Value>)> = Vec::with_capacity(lim.map_or(16, |l| l.min(1024))); // (natija, saralash kalitlari)
         let mut skipped = 0usize;
         let early = natural || no_order;
         let desc = natural && order[0].1;
-        self.scan(&t, &acc, desc, |_, row| {
+        self.scan(&t, &acc, desc, need, |_, row| {
             if let Some(w) = &w { match eval(w, row, params) { Ok(v) => if !v.truthy() { return true; }, Err(e) => { err_slot = Some(e); return false; } } }
             if early {
                 if skipped < off { skipped += 1; return true; }
@@ -583,10 +674,12 @@ fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
     if let Expr::Bin(l, BinOp::And, r) = e { conjuncts(l, out); conjuncts(r, out); } else { out.push(e); }
 }
 
-fn plan(t: &Table, w: Option<&Expr>, params: &[Value]) -> Access {
-    let Some(w) = w else { return Access::Full };
+/// UZ: kirish yo'li + `true` bo'lsa WHERE to'liq shu yo'l bilan qoplangan (qayta tekshirish shart emas). EN: access path + whether it fully covers the WHERE clause.
+fn plan(t: &Table, w: Option<&Expr>, params: &[Value]) -> (Access, bool) {
+    let Some(w) = w else { return (Access::Full, true) };
     let mut cs = vec![];
     conjuncts(w, &mut cs);
+    let cs_len = cs.len();
     // (ustun, amal, qiymat) — amal ustun tomonda turadigan shaklga keltiriladi
     let mut preds: Vec<(usize, BinOp, Value)> = vec![];
     for c in cs {
@@ -602,20 +695,21 @@ fn plan(t: &Table, w: Option<&Expr>, params: &[Value]) -> Access {
         }
     }
     if let Some(rc) = t.rowid_col {
-        if let Some((_, _, Value::Int(i))) = preds.iter().find(|(c, op, v)| *c == rc && *op == BinOp::Eq && matches!(v, Value::Int(_))) { return Access::PkEq(*i); }
+        if let Some((_, _, Value::Int(i))) = preds.iter().find(|(c, op, v)| *c == rc && *op == BinOp::Eq && matches!(v, Value::Int(_))) { return (Access::PkEq(*i), cs_len == 1); }
     }
     for (xi, ix) in t.indexes.iter().enumerate() {
-        if let Some((_, _, v)) = preds.iter().find(|(c, op, _)| *c == ix.col && *op == BinOp::Eq) { return Access::Idx(xi, Bound::Included(v.clone()), Bound::Included(v.clone())); }
+        if let Some((_, _, v)) = preds.iter().find(|(c, op, _)| *c == ix.col && *op == BinOp::Eq) { return (Access::Idx(xi, Bound::Included(v.clone()), Bound::Included(v.clone())), false); }
     }
     if let Some(rc) = t.rowid_col {
         let (mut lo, mut hi) = (Bound::Unbounded, Bound::Unbounded);
         let mut any = false;
+        let (mut nlo, mut nhi) = (0usize, 0usize);
         for (c, op, v) in &preds {
             if *c != rc { continue; }
             let Value::Int(i) = v else { continue };
-            match op { BinOp::Gt => { lo = Bound::Excluded(*i); any = true; } BinOp::Ge => { lo = Bound::Included(*i); any = true; } BinOp::Lt => { hi = Bound::Excluded(*i); any = true; } BinOp::Le => { hi = Bound::Included(*i); any = true; } _ => {} }
+            match op { BinOp::Gt => { lo = Bound::Excluded(*i); any = true; nlo += 1; } BinOp::Ge => { lo = Bound::Included(*i); any = true; nlo += 1; } BinOp::Lt => { hi = Bound::Excluded(*i); any = true; nhi += 1; } BinOp::Le => { hi = Bound::Included(*i); any = true; nhi += 1; } _ => {} }
         }
-        if any { return Access::Pk(lo, hi); }
+        if any { return (Access::Pk(lo, hi), nlo <= 1 && nhi <= 1 && nlo + nhi == cs_len); }
     }
     for (xi, ix) in t.indexes.iter().enumerate() {
         let (mut lo, mut hi) = (Bound::Unbounded, Bound::Unbounded);
@@ -626,10 +720,10 @@ fn plan(t: &Table, w: Option<&Expr>, params: &[Value]) -> Access {
         }
         if any {
             // UZ: indeks kaliti sinfi bo'yicha: faqat bir turdagi (masalan, son) chegara bo'lsa qo'llaymiz. EN: only use when bounds share a class with the column values.
-            return Access::Idx(xi, lo, hi);
+            return (Access::Idx(xi, lo, hi), false);
         }
     }
-    Access::Full
+    (Access::Full, false)
 }
 
 // ── ifodalarni bog'lash va hisoblash / bind + eval ────────────────────────────────────────────────────
@@ -645,6 +739,17 @@ fn bind(e: &Expr, t: &Table) -> R<Expr> {
         Expr::Func(n, a, s) => Expr::Func(n.clone(), a.iter().map(|x| bind(x, t)).collect::<R<_>>()?, *s),
         x => x.clone(),
     })
+}
+
+fn cols_used(e: &Expr, m: &mut u64) {
+    match e {
+        Expr::ColIdx(i) => *m |= 1u64 << (*i).min(63),
+        Expr::Bin(l, _, r) | Expr::Like(l, r, _) => { cols_used(l, m); cols_used(r, m); }
+        Expr::Not(x) | Expr::Neg(x) | Expr::IsNull(x, _) => cols_used(x, m),
+        Expr::In(a, l, _) => { cols_used(a, m); for x in l { cols_used(x, m); } }
+        Expr::Func(_, a, _) => for x in a { cols_used(x, m); },
+        _ => {}
+    }
 }
 
 fn is_agg(e: &Expr) -> bool { matches!(e, Expr::Func(n, _, _) if matches!(n.as_str(), "count" | "sum" | "min" | "max" | "avg")) }
@@ -702,6 +807,12 @@ fn text_of(v: &Value) -> String {
     match v { Value::Text(s) => s.clone(), Value::Int(i) => i.to_string(), Value::Real(r) => r.to_string(), Value::Null => String::new(), Value::Blob(b) => String::from_utf8_lossy(b).into_owned() }
 }
 
+/// UZ: nusxa olmasdan operandga havola (ustun/literal/parametr). EN: borrow an operand without cloning.
+#[inline]
+fn peek<'a>(e: &'a Expr, row: &'a [Value], params: &'a [Value]) -> Option<&'a Value> {
+    match e { Expr::Lit(v) => Some(v), Expr::ColIdx(i) => row.get(*i), Expr::Param(i) => params.get(*i), _ => None }
+}
+
 fn eval(e: &Expr, row: &[Value], params: &[Value]) -> R<Value> {
     Ok(match e {
         Expr::Lit(v) => v.clone(),
@@ -744,6 +855,14 @@ fn eval(e: &Expr, row: &[Value], params: &[Value]) -> R<Value> {
                 }
                 _ => {}
             }
+            if matches!(op, BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge) {
+                if let (Some(a), Some(b)) = (peek(l, row, params), peek(r, row, params)) {
+                    return Ok(match sql_cmp(a, b) {
+                        None => Value::Null,
+                        Some(o) => b2v(match op { BinOp::Eq => o == Ordering::Equal, BinOp::Ne => o != Ordering::Equal, BinOp::Lt => o == Ordering::Less, BinOp::Le => o != Ordering::Greater, BinOp::Gt => o == Ordering::Greater, _ => o != Ordering::Less }),
+                    });
+                }
+            }
             let (a, b) = (eval(l, row, params)?, eval(r, row, params)?);
             match op {
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => match sql_cmp(&a, &b) {
@@ -784,17 +903,21 @@ impl Agg {
     }
     fn feed(&mut self, row: &[Value], params: &[Value]) -> R<()> {
         let Some(a) = &self.arg else { self.count += 1; return Ok(()) };
-        let v = eval(a, row, params)?;
+        let owned;
+        let v: &Value = match a {
+            Expr::ColIdx(i) if *i < row.len() => &row[*i],
+            _ => { owned = eval(a, row, params)?; &owned }
+        };
         if v.is_null() { return Ok(()); }
         self.count += 1;
         match self.f.as_str() {
-            "sum" | "avg" => match num(&v) {
+            "sum" | "avg" => match num(v) {
                 Some(Value::Int(i)) => { match self.isum.checked_add(i) { Some(s) => self.isum = s, None => { self.ov = true; } } self.fsum += i as f64; }
                 Some(Value::Real(r)) => { self.float = true; self.fsum += r; }
                 _ => {}
             },
-            "min" => if self.best.as_ref().map_or(true, |b| total_cmp(&v, b) == Ordering::Less) { self.best = Some(v); },
-            "max" => if self.best.as_ref().map_or(true, |b| total_cmp(&v, b) == Ordering::Greater) { self.best = Some(v); },
+            "min" => if self.best.as_ref().map_or(true, |b| total_cmp(v, b) == Ordering::Less) { self.best = Some(v.clone()); },
+            "max" => if self.best.as_ref().map_or(true, |b| total_cmp(v, b) == Ordering::Greater) { self.best = Some(v.clone()); },
             _ => {}
         }
         Ok(())

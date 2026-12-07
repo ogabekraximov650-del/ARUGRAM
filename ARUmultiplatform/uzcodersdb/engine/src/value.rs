@@ -44,42 +44,84 @@ pub fn sql_cmp(a: &Value, b: &Value) -> Option<Ordering> {
 }
 
 // ── qator kodlash / row encoding ──────────────────────────────────────────────────────────────────────
-pub fn encode_row(vals: &[Value], out: &mut Vec<u8>) {
-    out.extend_from_slice(&(vals.len() as u32).to_le_bytes());
-    for v in vals {
+// UZ: ixcham format: o'zgaruvchan uzunlikdagi butun sonlar (zigzag varint); rowid-ustuni qatorda saqlanmaydi (kalitdan olinadi).
+// EN: compact format: zigzag varints; the rowid alias column is not stored (taken from the key).
+fn put_varint(out: &mut Vec<u8>, mut x: u64) {
+    while x >= 0x80 { out.push((x as u8) | 0x80); x >>= 7; }
+    out.push(x as u8);
+}
+
+#[inline]
+fn get_varint(buf: &[u8], p: &mut usize) -> Option<u64> {
+    let mut x = 0u64;
+    let mut shift = 0u32;
+    loop {
+        let b = *buf.get(*p)?;
+        *p += 1;
+        x |= ((b & 0x7F) as u64) << shift;
+        if b & 0x80 == 0 { return Some(x); }
+        shift += 7;
+        if shift > 63 { return None; }
+    }
+}
+
+pub fn encode_row(vals: &[Value], skip: Option<usize>, out: &mut Vec<u8>) {
+    put_varint(out, vals.len() as u64);
+    for (i, v) in vals.iter().enumerate() {
+        if Some(i) == skip { out.push(0); continue; }
         match v {
             Value::Null => out.push(0),
-            Value::Int(i) => { out.push(1); out.extend_from_slice(&i.to_le_bytes()); }
+            Value::Int(n) => { out.push(1); put_varint(out, ((*n << 1) ^ (*n >> 63)) as u64); }
             Value::Real(r) => { out.push(2); out.extend_from_slice(&r.to_le_bytes()); }
-            Value::Text(s) => { out.push(3); out.extend_from_slice(&(s.len() as u32).to_le_bytes()); out.extend_from_slice(s.as_bytes()); }
-            Value::Blob(b) => { out.push(4); out.extend_from_slice(&(b.len() as u32).to_le_bytes()); out.extend_from_slice(b); }
+            Value::Text(s) => { out.push(3); put_varint(out, s.len() as u64); out.extend_from_slice(s.as_bytes()); }
+            Value::Blob(b) => { out.push(4); put_varint(out, b.len() as u64); out.extend_from_slice(b); }
         }
     }
 }
 
-pub fn decode_row(buf: &[u8]) -> Option<Vec<Value>> {
+/// UZ: qatorni `out`ga o'qiydi; `want` — kerakli ustunlar maskasi (kerak bo'lmaganlari Null, matn/blob ajratilmaydi). EN: decodes into `out`, materialising only the columns in `want`.
+pub fn decode_row_into(buf: &[u8], want: Option<u64>, out: &mut Vec<Value>) -> bool {
+    out.clear();
     let mut p = 0usize;
-    let n = u32::from_le_bytes(buf.get(0..4)?.try_into().ok()?) as usize;
-    p += 4;
-    let mut out = Vec::with_capacity(n);
-    for _ in 0..n {
-        let t = *buf.get(p)?;
+    let Some(n) = get_varint(buf, &mut p) else { return false };
+    let n = n as usize;
+    // UZ: kerakli eng oxirgi ustundan keyingilarini o'qimaymiz (erta to'xtash). EN: stop after the last wanted column.
+    let last = match want { Some(0) => Some(None), Some(m) if m >> 63 == 0 => Some(Some(63 - m.leading_zeros() as usize)), _ => None };
+    if let Some(None) = last { return true; }
+    for i in 0..n {
+        if let Some(Some(l)) = last { if i > l { return true; } }
+        let Some(&t) = buf.get(p) else { return false };
         p += 1;
+        let keep = want.map_or(true, |m| m & (1u64 << i.min(63)) != 0);
         match t {
             0 => out.push(Value::Null),
-            1 => { out.push(Value::Int(i64::from_le_bytes(buf.get(p..p + 8)?.try_into().ok()?))); p += 8; }
-            2 => { out.push(Value::Real(f64::from_le_bytes(buf.get(p..p + 8)?.try_into().ok()?))); p += 8; }
-            3 | 4 => {
-                let l = u32::from_le_bytes(buf.get(p..p + 4)?.try_into().ok()?) as usize;
-                p += 4;
-                let d = buf.get(p..p + l)?;
-                p += l;
-                out.push(if t == 3 { Value::Text(String::from_utf8(d.to_vec()).ok()?) } else { Value::Blob(d.to_vec()) });
+            1 => {
+                let Some(z) = get_varint(buf, &mut p) else { return false };
+                out.push(if keep { Value::Int(((z >> 1) as i64) ^ -((z & 1) as i64)) } else { Value::Null });
             }
-            _ => return None,
+            2 => {
+                let Some(b) = buf.get(p..p + 8) else { return false };
+                p += 8;
+                out.push(if keep { Value::Real(f64::from_le_bytes(b.try_into().unwrap())) } else { Value::Null });
+            }
+            3 | 4 => {
+                let Some(l) = get_varint(buf, &mut p) else { return false };
+                let l = l as usize;
+                let Some(d) = buf.get(p..p.saturating_add(l)) else { return false };
+                p += l;
+                if !keep { out.push(Value::Null); }
+                else if t == 3 { match std::str::from_utf8(d) { Ok(s) => out.push(Value::Text(s.to_owned())), Err(_) => return false } }
+                else { out.push(Value::Blob(d.to_vec())); }
+            }
+            _ => return false,
         }
     }
-    Some(out)
+    p == buf.len()
+}
+
+pub fn decode_row(buf: &[u8]) -> Option<Vec<Value>> {
+    let mut out = Vec::new();
+    if decode_row_into(buf, None, &mut out) { Some(out) } else { None }
 }
 
 // ── kalit kodlash / order-preserving key encoding ─────────────────────────────────────────────────────
@@ -117,7 +159,7 @@ mod tests {
     fn row_round_trip() {
         let r = vec![Value::Null, Value::Int(-5), Value::Real(2.5), Value::Text("salom".into()), Value::Blob(vec![0, 1, 255])];
         let mut b = vec![];
-        encode_row(&r, &mut b);
+        encode_row(&r, None, &mut b);
         assert_eq!(decode_row(&b).unwrap(), r);
         assert!(decode_row(&b[..b.len() - 1]).is_none());
     }
