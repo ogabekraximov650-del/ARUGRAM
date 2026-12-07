@@ -1713,6 +1713,21 @@ async fn chunk_stream(env: &Env, tg_file_id: &str, expect: u64) -> Result<web_sy
 
 /// `GET /api/warm/vd~<nom>?w=N` — N-bo'lakni Telegram'dan Cloudflare keshiga isitadi (ARUDRIVE `bdrive::warm` nusxasi).
 pub(crate) async fn warm(env: &Env, file: &str, widx: u64, force: bool) -> Result<Response> {
+    // UZ: ichki xato Cloudflare 1101 (bo'sh 500) bo'lib ketmasin — sababi JSON javobda qaytadi va ilovada ko'rinadi. EN: surface internal errors as JSON instead of an opaque 1101.
+    match warm_inner(env, file, widx, force).await {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            let msg: String = format!("error {e}").chars().filter(|c| c.is_ascii_alphanumeric() || " :-_.,()".contains(*c)).take(160).collect();
+            let mut r = Response::ok(format!("{{\"status\":\"{msg}\",\"total\":0}}"))?;
+            set_cors(&mut r);
+            r.headers_mut().set("Content-Type", "application/json")?;
+            r.headers_mut().set("Cache-Control", "no-store")?;
+            Ok(r)
+        }
+    }
+}
+
+async fn warm_inner(env: &Env, file: &str, widx: u64, force: bool) -> Result<Response> {
     let name = format!("vd~{file}");
     let reply = |status: &str, total: u64| -> Result<Response> {
         let status: String = status.chars().filter(|c| c.is_ascii_alphanumeric() || " :-_.,()".contains(*c)).collect();
