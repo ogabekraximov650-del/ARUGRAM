@@ -186,7 +186,15 @@ impl Database {
         }
         self.txn.redo.truncate(redo_len);
     }
-    fn clear_txn(&mut self) { self.txn.undo.clear(); self.txn.ukeys.clear(); self.txn.redo.clear(); }
+    fn clear_txn(&mut self) {
+        self.txn.undo.clear();
+        self.txn.ukeys.clear();
+        self.txn.redo.clear();
+        // UZ: katta tranzaksiyadan keyin bufer xotirasini qaytaramiz. EN: release buffer memory after a big transaction.
+        if self.txn.redo.capacity() > (1 << 20) { self.txn.redo.shrink_to(1 << 16); }
+        if self.txn.ukeys.capacity() > (1 << 20) { self.txn.ukeys.shrink_to(1 << 16); }
+        if self.txn.undo.capacity() > 32768 { self.txn.undo.shrink_to(4096); }
+    }
     fn commit(&mut self) -> R<()> {
         let n = self.txn.undo.len() as u32;
         let res = self.kv.append_encoded(n, &self.txn.redo);
@@ -324,6 +332,7 @@ impl Database {
         let c = t.col(col).ok_or_else(|| DbError(format!("ustun yo'q: {col}")))?;
         let ix = Index { name: name.to_string(), col: c, unique };
         let pre = t.row_prefix();
+        if !unique && !self.in_tx { return self.create_index_chunked(t, ix, c, &pre); }
         let mut seen: Option<std::collections::HashSet<Vec<u8>>> = if unique { Some(Default::default()) } else { None };
         // UZ: faqat kerakli ustunni o'qiymiz va indeks kalitlarini oldin yig'amiz (kv'ni ushlab turmaslik uchun). EN: decode only the indexed column; collect keys first.
         let ixp = t.idx_prefix(&ix);
@@ -347,6 +356,49 @@ impl Database {
         // UZ: tartiblab kiritamiz — ketma-ket qo'shish eng tez. EN: sorted bulk insert is the fast path.
         keys.sort_unstable();
         for k in keys { self.put(&k, &[]); }
+        self.save_index(&t.name, &ix);
+        t.indexes.push(ix);
+        self.txn.schema_dirty = true;
+        self.tables.insert(t.name.to_ascii_lowercase(), Arc::new(t));
+        Ok(QueryResult::default())
+    }
+
+    /// UZ: katta jadvalda indeksni bo'laklab quradi: har bo'lak alohida jurnal yozuvi, xotira cheklangan. Katalog yozuvi OXIRIDA — o'rtada uzilsa, yetim kalitlar keyingi urinishda tozalanadi. Faqat tranzaksiyadan tashqarida. EN: builds the index in bounded chunks (each its own log record); the catalog entry is written LAST so a crash leaves only orphan keys that the next attempt clears. Autocommit only.
+    fn create_index_chunked(&mut self, mut t: Table, ix: Index, c: usize, pre: &[u8]) -> R<QueryResult> {
+        const CHUNK: usize = 16384;
+        let ixp = t.idx_prefix(&ix);
+        // yetim kalitlarni tozalash / drop orphans from an earlier crashed attempt
+        let stale: Vec<Vec<u8>> = self.kv.prefix(&ixp).map(|(k, _)| k.to_vec()).collect();
+        if !stale.is_empty() {
+            for k in &stale { self.del(k); }
+            self.commit()?;
+        }
+        let hi = prefix_end(pre);
+        let mut cursor: Option<Vec<u8>> = None;
+        let mut vals: Vec<Value> = Vec::with_capacity(t.cols.len());
+        loop {
+            let mut keys: Vec<Vec<u8>> = Vec::with_capacity(CHUNK);
+            {
+                let lo = match &cursor { Some(k) => Bound::Excluded(k.as_slice()), None => Bound::Included(pre) };
+                let hb = match &hi { Some(h) => Bound::Excluded(h.as_slice()), None => Bound::Unbounded };
+                let mut last: Option<&[u8]> = None;
+                for (k, v) in self.kv.range(lo, hb) {
+                    let id = rowid_from_key(&k[pre.len()..]);
+                    last = Some(k);
+                    if !decode_row_into(v, Some(1u64 << c.min(63)), &mut vals) { continue; }
+                    if t.rowid_col == Some(c) { vals[c] = Value::Int(id); }
+                    keys.push(Table::idx_key_p(&ixp, &vals[c], id));
+                    if keys.len() >= CHUNK { break; }
+                }
+                match last { Some(k) => cursor = Some(k.to_vec()), None => break }
+            }
+            if keys.is_empty() { break; }
+            let done = keys.len() < CHUNK;
+            keys.sort_unstable();
+            for k in &keys { self.put(k, &[]); }
+            self.commit()?;
+            if done { break; }
+        }
         self.save_index(&t.name, &ix);
         t.indexes.push(ix);
         self.txn.schema_dirty = true;
@@ -1069,6 +1121,25 @@ mod tests {
         assert_eq!(ints(&r, 0), vec![1, 2, 4, 5]);
         let r = db.execute("SELECT id FROM w WHERE name >= ? AND name < ? ORDER BY id", &[Value::Text("anna".into()), Value::Text("b".into())]).unwrap();
         assert_eq!(ints(&r, 0), vec![1, 5]);
+    }
+
+    #[test]
+    fn chunked_index_build_matches_scan() {
+        // UZ: 40 000 qator > bir bo'lak (16 384): indeks bo'laklab quriladi, natija to'liq skanerga teng bo'lishi shart. EN: larger than one chunk.
+        let mut db = Database::memory();
+        q(&mut db, "CREATE TABLE t (id INTEGER PRIMARY KEY, a INTEGER, b TEXT)");
+        q(&mut db, "BEGIN");
+        for i in 0..40_000i64 { db.execute("INSERT INTO t VALUES (?, ?, ?)", &[Value::Int(i + 1), Value::Int(i % 97), Value::Text(format!("n{i}"))]).unwrap(); }
+        q(&mut db, "COMMIT");
+        let before: Vec<i64> = ints(&q(&mut db, "SELECT id FROM t WHERE a = 5 ORDER BY id"), 0);
+        q(&mut db, "CREATE INDEX ia ON t(a)");
+        let after: Vec<i64> = ints(&q(&mut db, "SELECT id FROM t WHERE a = 5 ORDER BY id"), 0);
+        assert_eq!(before, after);
+        assert_eq!(ints(&q(&mut db, "SELECT COUNT(*) FROM t WHERE a >= 90"), 0)[0], (0..40_000i64).filter(|i| i % 97 >= 90).count() as i64);
+        // indeks yangi yozuvlar bilan ham izchil / stays consistent with later writes
+        q(&mut db, "DELETE FROM t WHERE id <= 1000");
+        q(&mut db, "UPDATE t SET a = 200 WHERE id = 5000");
+        assert_eq!(ints(&q(&mut db, "SELECT id FROM t WHERE a = 200"), 0), vec![5000]);
     }
 
     #[test]
