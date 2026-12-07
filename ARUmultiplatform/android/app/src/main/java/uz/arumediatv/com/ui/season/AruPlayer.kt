@@ -154,7 +154,6 @@ class AruPlayer(context: Context) {
                 return
             }
             vdSize = info.size
-            uz.arumediatv.com.vd.VdWarm.warmAll(name, info.size)
             vdKey = uz.arumediatv.com.vd.VdCtr.hex(info.key)
             val item = MediaItem.Builder().setUri(uz.arumediatv.com.vd.VdApi.playUrl(name)).setMimeType(androidx.media3.common.MimeTypes.VIDEO_MP4).build()
             val factory = uz.arumediatv.com.vd.VdWarm.mediaSourceFactory(name, appCtx, info.size, info.key)

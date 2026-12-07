@@ -39,30 +39,7 @@ object VdWarm {
         }.start()
     }
 
-    private val all = ConcurrentHashMap.newKeySet<String>()
-
-    /**
-     * UZ: Faylning BARCHA 18 MiB oynalarini Cloudflare keshga isitadi (ko'rish yoki yuklab olish bosilganda). Faqat serverda ishlaydi — telefon trafigi ketmaydi.
-     * EN: warms every 18 MiB window of the file into the Cloudflare cache (on play or download); server-side only, no phone traffic.
-     */
-    fun warmAll(name: String, total: Long) {
-        if (total <= 0 || !all.add(name)) return
-        val windows = (total + VdApi.WARM_WINDOW - 1) / VdApi.WARM_WINDOW
-        Thread({
-            try {
-                var ok = true
-                for (w in 0 until windows) {
-                    if (done.contains("$name:$w")) continue
-                    if (VdApi.warmBlocking(name, w)) done.add("$name:$w") else { ok = false; break }
-                }
-                if (!ok) all.remove(name)
-            } catch (_: Exception) {
-                all.remove(name)
-            }
-        }, "vd-warm-all").apply { isDaemon = true; start() }
-    }
-
-    fun forget(name: String) { done.removeAll { it.startsWith("$name:") }; all.remove(name) }
+    fun forget(name: String) { done.removeAll { it.startsWith("$name:") } }
 
     fun markWarm(name: String, window: Long = 0) { done.add("$name:$window") }
 

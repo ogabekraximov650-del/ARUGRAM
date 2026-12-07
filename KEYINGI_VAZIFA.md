@@ -8276,3 +8276,9 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - Nima: `ARUmultiplatform/ample-rs/src/backup.rs` — Ample xizmatining o'zi har `BACKUP_SECS` (standart 900 s) da MAHALLIY bazani o'qib, faqat mazmuni (sha256) o'zgargan jadvalni Supabase `aru_pipeline` orqali yuboradi (delete + insert paketlari). Ample trafigi sarflanmaydi, GitHub Actions/Python kerak emas (`ample-backup.yml` o'chirildi).
 - Yoqish: xizmat muhitiga `SB_URL`, `SB_ANON`, `SB_KEY` (`tool/migrate/supabase_rpc.enc` ichidagi url/anon/k) qo'yiladi; yo'q bo'lsa o'chiq. Ichki jadvallar (`kv_conf`, `kv_marks`, `jr_state`, `arch_*`, `am_*`) zaxiralanmaydi.
 - DIQQAT: yangi `tgstore-jr` binarisi Ample serveriga joylanmaguncha zaxira ISHLAMAYDI; qayta ishga tushirish bazada qisqa uzilish beradi. Supabase identity ketma-ketliklari (setval) hali avtomatik emas — Supabase'ga qaytishdan oldin `tool/ample/sync.py fix-seq`.
+
+## Butun faylni keshga isitish olib tashlandi (foydalanuvchi talabi, 2026-12-07)
+
+- `VdWarm.warmAll` va uning chaqiruvlari (`AruPlayer`, `VdDownloads.start`) o'chirildi: endi faqat SO'RALGAN oyna (va pleyerda keyingi oyna) keshlanadi, butun fayl bittada emas. Sabab: video "Kesh tayyor emas (oyna 4)" / Cloudflare 1101 xatosi berdi.
+- Yuklab olishdagi 6 ta parallel oyna (`WINDOWS_AT_ONCE = 6`) saqlandi.
+- Worker `vd::warm` ichki xatosi endi 1101 emas, JSON `status: "error ..."` bo'lib qaytadi (ilovada ko'rinadi).

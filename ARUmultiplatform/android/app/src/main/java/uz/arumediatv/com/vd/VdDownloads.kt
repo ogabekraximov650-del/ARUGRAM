@@ -67,7 +67,6 @@ object VdDownloads {
         val job = Job(info.name, info.size)
         if (jobs.putIfAbsent(info.name, job) != null) return
         BlockCache.pin(app, info.name)
-        VdWarm.warmAll(info.name, info.size)
         Thread({
             var held = false
             try {
