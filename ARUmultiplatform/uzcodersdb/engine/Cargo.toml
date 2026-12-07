@@ -1,0 +1,8 @@
+[package]
+name = "uzcodersdb"
+version = "0.1.0"
+edition = "2021"
+description = "UZ: UZCODERSDB — noldan Rust'da yozilgan, hech qanday tashqi kutubxonasiz kichik SQL bazasi (tajriba). EN: UZCODERSDB — a small SQL database written from scratch in Rust with zero dependencies (experimental). RU: UZCODERSDB — небольшая SQL-база на Rust без зависимостей (эксперимент)."
+
+# UZ: tashqi kutubxona YO'Q (foydalanuvchi talabi: hechkimga qaram bo'lmaslik). EN: NO dependencies. RU: без зависимостей.
+[dependencies]

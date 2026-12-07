@@ -8282,3 +8282,11 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - `VdWarm.warmAll` va uning chaqiruvlari (`AruPlayer`, `VdDownloads.start`) o'chirildi: endi faqat SO'RALGAN oyna (va pleyerda keyingi oyna) keshlanadi, butun fayl bittada emas. Sabab: video "Kesh tayyor emas (oyna 4)" / Cloudflare 1101 xatosi berdi.
 - Yuklab olishdagi 6 ta parallel oyna (`WINDOWS_AT_ONCE = 6`) saqlandi.
 - Worker `vd::warm` ichki xatosi endi 1101 emas, JSON `status: "error ..."` bo'lib qaytadi (ilovada ko'rinadi).
+
+## uzcodersdb: noldan Rust bazasi (sinov)
+
+- Nima: `ARUmultiplatform/uzcodersdb/` — tashqi kutubxonasiz ichki baza (KV + WAL + snapshot + SQL qismi), SQLite bilan differensial fuzz-test va SQLite/PostgreSQL/MySQL bilan benchmark.
+- Nega: foydalanuvchi maqsadi — tez, xavfsiz, kam resursli, hechkimga qaram bo'lmagan baza. Production'ga TEGMAYDI (sinov).
+- CI: `.github/workflows/uzcodersdb.yml` (testlar → differensial → benchmark jadvali `$GITHUB_STEP_SUMMARY`da).
+- Mahalliy tez sinov (20k qator, fsync): INSERT 0.43×, nuqtali o'qish 1.22×, UPDATE 2.4× SQLite'ga nisbatan; RSS yuqoriroq. Haqiqiy raqamlar — CI'dan.
+- Keyingi: diskka asoslangan B-daraxt (RSS kamaytirish), GROUP BY/JOIN, parallel o'quvchilar, INSERT/diapazon tezlatish.

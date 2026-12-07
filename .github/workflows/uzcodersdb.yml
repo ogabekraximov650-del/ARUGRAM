@@ -1,0 +1,84 @@
+# UZ: UZCODERSDB (ARUmultiplatform/uzcodersdb): testlar + SQLite bilan differensial test + SQLite/PostgreSQL/MySQL bilan taqqoslash. EN: tests, differential fuzz vs SQLite, and benchmark vs SQLite/PostgreSQL/MySQL. RU: тесты, дифференциальный тест с SQLite и сравнение производительности.
+name: uzcodersdb — testlar va taqqoslash
+
+on:
+  push:
+    paths:
+      - 'ARUmultiplatform/uzcodersdb/**'
+      - '.github/workflows/uzcodersdb.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ARUmultiplatform/uzcodersdb
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ARUmultiplatform/uzcodersdb
+      - name: Dvigatel testlari (tashqi kutubxonasiz)
+        run: cargo test --release -p uzcodersdb
+      - name: Dvigatelda tashqi kutubxona yo'qligini tekshirish
+        run: |
+          # [dependencies] bo'limi bo'sh bo'lishi shart (foydalanuvchi talabi: hechkimga qaram bo'lmaslik)
+          awk '/^\[dependencies\]/{f=1;next} /^\[/{f=0} f && NF && $1 !~ /^#/ {bad=1; print "TASHQI KUTUBXONA: " $0} END{exit bad}' engine/Cargo.toml
+      - name: SQLite bilan differensial test (tasodifiy buyruqlar)
+        env:
+          DIFF_SEEDS: '200'
+          DIFF_STEPS: '3000'
+        run: cargo test --release -p uzcodersdb-bench --test differential
+
+  bench:
+    needs: test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: bench
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: bench
+          MYSQL_DATABASE: bench
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pbench" --health-interval 5s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: ARUmultiplatform/uzcodersdb
+    env:
+      BENCH_N: '100000'
+      PG_URL: host=127.0.0.1 user=postgres password=bench dbname=postgres
+      MYSQL_URL: mysql://root:bench@127.0.0.1:3306/bench
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ARUmultiplatform/uzcodersdb
+      - name: Yig'ish
+        run: cargo build --release -p uzcodersdb-bench
+      - name: Taqqoslash
+        run: |
+          B=target/release/uzcodersdb-bench
+          : > results.jsonl
+          for args in "--backend sqlite" "--backend uzcodersdb" "--backend sqlite --relaxed" "--backend uzcodersdb --relaxed" "--backend postgresql" "--backend mysql"; do
+            echo "== $args"
+            $B $args | tee -a results.jsonl
+          done
+      - name: Jadval
+        run: |
+          python3 tool/summarize.py results.jsonl | tee summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: uzcodersdb-bench
+          path: |
+            ARUmultiplatform/uzcodersdb/results.jsonl
+            ARUmultiplatform/uzcodersdb/summary.md

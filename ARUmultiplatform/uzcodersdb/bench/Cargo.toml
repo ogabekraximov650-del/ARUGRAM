@@ -1,0 +1,13 @@
+[package]
+name = "uzcodersdb-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# UZ: taqqoslash dasturi — bu yerda boshqa bazalarning kutubxonalari bor (faqat o'lchash uchun). Dvigatelning o'zi (`engine`) hech narsaga qaram emas.
+# EN: benchmark runner — holds the OTHER databases' client crates (for measuring only). The engine itself has zero dependencies.
+[dependencies]
+mysql = { version = "28.0.4", default-features = false, features = ["minimal", "derive"] }
+postgres = "0.19.15"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+uzcodersdb = { path = "../engine" }
