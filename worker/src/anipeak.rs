@@ -381,19 +381,80 @@ fn cur_year() -> i64 {
     y + if mp < 10 { 1 } else { 0 }
 }
 
-/// "\u{1F4C5} Yil bo'yicha": oxirgi 20 yil tugmalari (eski yilni yozib bo'ladi).
-async fn years_panel(env: &Env, chat: i64) {
-    let cy = cur_year();
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    let mut row: Vec<String> = Vec::new();
-    for y in (cy - 19)..=cy {
-        row.push(format!("\u{1F4C5} {y}-yil"));
-        if row.len() == 2 { rows.push(std::mem::take(&mut row)); }
+/// Yillar: `(yil, soni)`, YANGI YIL TEPADA (anibla.rs'dagidek). Har yil alohida
+/// arzon so'rov bilan (`per_page=1`, faqat `meta.total`) hisoblanadi. Bitta
+/// invocation'dagi 50-subrequest cheklovi tufayli skan 45 yillik bo'laklarga
+/// bo'linadi: holati `app_config.anipeak_years`da saqlanadi, keyingi bosishda
+/// davom etadi; tayyor ro'yxat 24 soat saqlanadi (xatoda eskisi ko'rsatiladi).
+async fn year_counts(env: &Env) -> std::result::Result<(Vec<(i64, i64)>, bool), String> {
+    const TTL: i64 = 24 * 3600 * 1000;
+    const BATCH: i64 = 45;
+    let cached = config_get(env, "anipeak_years").await
+        .and_then(|v| serde_json::from_str::<Value>(&v).ok());
+    if let Some(j) = &cached {
+        if j["done"].as_i64() == Some(1) && now_ms() - j["at"].as_i64().unwrap_or(0) < TTL {
+            let l: Vec<(i64, i64)> = j["l"].as_array().cloned().unwrap_or_default().iter()
+                .filter_map(|x| Some((x[0].as_i64()?, x[1].as_i64()?))).collect();
+            if !l.is_empty() { return Ok((l, true)); }
+        }
     }
-    if !row.is_empty() { rows.push(row); }
-    send_list(env, chat,
-        "\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} yil tanlang (eski yillarni yozib yuboring, masalan: 1998).",
-        vec![], rows, false).await;
+    let mut l: Vec<(i64, i64)> = cached.as_ref().map(|j| j["l"].as_array().cloned().unwrap_or_default().iter()
+        .filter_map(|x| Some((x[0].as_i64()?, x[1].as_i64()?))).collect()).unwrap_or_default();
+    let mut y = match cached.as_ref().and_then(|j| j["next"].as_i64()) {
+        Some(n) => n,
+        None => cur_year(),
+    };
+    let mut zeros = 0;
+    let mut probes = 0;
+    while y >= 1940 && probes < BATCH {
+        let v = get(env, &format!("api/series?search=&page=1&per_page=1&year={y}"), true).await?;
+        let n = jint(&v["meta"], "total");
+        probes += 1;
+        if n > 0 {
+            l.push((y, n));
+            zeros = 0;
+        } else {
+            zeros += 1;
+            if zeros >= 4 { break; }
+        }
+        y -= 1;
+    }
+    l.sort_by(|a, b| b.0.cmp(&a.0));
+    let done = y < 1940 || zeros >= 4;
+    if done {
+        config_put(env, "anipeak_years", &json!({"at": now_ms(), "l": l, "done": 1}).to_string()).await;
+    } else {
+        config_put(env, "anipeak_years", &json!({"at": now_ms(), "next": y, "l": l}).to_string()).await;
+    }
+    Ok((l, done))
+}
+
+/// "\u{1F4C5} Yil bo'yicha": barcha yillar va har yildagi animelar soni
+/// (tugma \u2014 shu yil ro'yxati), yangi yil tepada.
+async fn years_panel(env: &Env, chat: i64) {
+    let (l, done) = match year_counts(env).await {
+        Ok(x) => x,
+        Err(e) => {
+            encbot_send(env, chat, &format!(
+                "\u{274C} Yillar ro'yxatini olib bo'lmadi, birozdan keyin qayta urinib ko'ring.\n<code>{}</code>",
+                html_escape(&e)), None).await;
+            return;
+        }
+    };
+    if l.is_empty() {
+        encbot_send(env, chat, "\u{1F937} Yillar topilmadi.", None).await;
+        return;
+    }
+    let total: i64 = l.iter().map(|x| x.1).sum();
+    let rows: Vec<Vec<String>> = l.chunks(2).map(|ch| {
+        ch.iter().map(|(y, n)| format!("\u{1F4C5} {y}-yil \u{00B7} {n} ta anime")).collect()
+    }).collect();
+    let note = if done { String::new() } else {
+        "\n\n\u{23F3} Eski yillar hali tekshirilmoqda \u{2014} \u{1F4C5} Yil bo'yicha ni yana bir marta bosing.".to_string()
+    };
+    let text = format!("\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} jami {total} ta anime, {} ta yil.\n\n\
+                        \u{2B07}\u{FE0F} Yilni tanlang:{note}", l.len());
+    encbot_send(env, chat, &text, Some(panel(rows, false))).await;
 }
 
 async fn nav_put(env: &Env, nav: &Nav) {
@@ -483,10 +544,17 @@ pub(crate) async fn on_message(env: &Env, msg: &Value, chat: i64) {
         years_panel(env, chat).await;
         return;
     }
-    // Yil tugmasi: "\u{1F4C5} 2026-yil" yoki yozilgan yil: "2002".
-    if let Some(y) = text.strip_prefix("\u{1F4C5} ").and_then(|r| r.strip_suffix("-yil"))
-        .and_then(|n| n.trim().parse::<i64>().ok())
-        .or_else(|| text.parse::<i64>().ok()) {
+    // Yil tugmasi: "\u{1F4C5} 2026-yil \u{00B7} 53 ta anime" yoki yozilgan yil: "2002".
+    if let Some(rest) = text.strip_prefix("\u{1F4C5} ") {
+        let num: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(y) = num.parse::<i64>() {
+            if (1900..=2100).contains(&y) && rest.contains("-yil") {
+                listing(env, chat, "", &format!("{y}-yil"), 1).await;
+                return;
+            }
+        }
+    }
+    if let Ok(y) = text.parse::<i64>() {
         if (1900..=2100).contains(&y) {
             listing(env, chat, "", &format!("{y}-yil"), 1).await;
             return;
