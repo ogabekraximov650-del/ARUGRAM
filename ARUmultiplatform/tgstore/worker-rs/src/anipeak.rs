@@ -46,6 +46,7 @@ const BTN_NEW: &str = "\u{1F195} Oxirgi yuklanganlar";
 const BTN_PREV: &str = "\u{25C0}\u{FE0F} Oldingi";
 const BTN_NEXT: &str = "Keyingi \u{25B6}\u{FE0F}";
 const BTN_BACK: &str = "\u{2B05}\u{FE0F} Orqaga";
+const BTN_YEARS: &str = "\u{1F4C5} Yil bo'yicha";
 
 const BASE: &str = "https://rust.ohya.men";
 /// Qismlar sahifasi (pastki panel, 3 tadan qatorda) — `anibla.rs` bilan bir xil cheklov.
@@ -368,6 +369,33 @@ async fn nav_get(env: &Env) -> Nav {
         .unwrap_or_default()
 }
 
+/// Hozirgi UTC yil (tashqi kutubxonasiz, civil-from-days).
+fn cur_year() -> i64 {
+    let z = now_ms() / 86_400_000 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    y + if mp < 10 { 1 } else { 0 }
+}
+
+/// "\u{1F4C5} Yil bo'yicha": oxirgi 20 yil tugmalari (eski yilni yozib bo'ladi).
+async fn years_panel(env: &Env, chat: i64) {
+    let cy = cur_year();
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    for y in (cy - 19)..=cy {
+        row.push(format!("\u{1F4C5} {y}-yil"));
+        if row.len() == 2 { rows.push(std::mem::take(&mut row)); }
+    }
+    if !row.is_empty() { rows.push(row); }
+    send_list(env, chat,
+        "\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} yil tanlang (eski yillarni yozib yuboring, masalan: 1998).",
+        vec![], rows, false).await;
+}
+
 async fn nav_put(env: &Env, nav: &Nav) {
     config_put(env, "anipeak_nav", &serde_json::to_string(nav).unwrap_or_default()).await;
 }
@@ -390,6 +418,7 @@ fn panel(rows: Vec<Vec<String>>, back: bool) -> Value {
     } else {
         vec![
             vec![BTN_NEW.to_string(), BTN_SEARCH.to_string()],
+            vec![BTN_YEARS.to_string()],
             vec![BTN_QUEUE.to_string(), ENCBOT_BTN_STATUS.to_string(), postbot::BTN_HOME.to_string()],
         ]
     };
@@ -449,6 +478,19 @@ pub(crate) async fn on_message(env: &Env, msg: &Value, chat: i64) {
     if text == BTN_NEW {
         listing(env, chat, "", "Oxirgi yuklanganlar", 1).await;
         return;
+    }
+    if text == BTN_YEARS {
+        years_panel(env, chat).await;
+        return;
+    }
+    // Yil tugmasi: "\u{1F4C5} 2026-yil" yoki yozilgan yil: "2002".
+    if let Some(y) = text.strip_prefix("\u{1F4C5} ").and_then(|r| r.strip_suffix("-yil"))
+        .and_then(|n| n.trim().parse::<i64>().ok())
+        .or_else(|| text.parse::<i64>().ok()) {
+        if (1900..=2100).contains(&y) {
+            listing(env, chat, "", &format!("{y}-yil"), 1).await;
+            return;
+        }
     }
     let mut nav = nav_get(env).await;
     if text == BTN_BACK {
@@ -535,12 +577,17 @@ pub(crate) async fn on_message(env: &Env, msg: &Value, chat: i64) {
 // ─── Ro'yxat: qidiruv va oxirgi yuklanganlar ─────────────────────
 
 async fn listing(env: &Env, chat: i64, q: &str, label: &str, page: i64) {
-    let path = if q.is_empty() {
-        format!("api/v2/home/series?page={page}")
+    // Yil bo'yicha: label "2026-yil" bo'lsa — `year=` parametri bilan so'raladi.
+    let y: i64 = label.strip_suffix("-yil").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    // /api/series endi bearer talab qiladi; /api/v2/home/series ochiq qoldi.
+    let (path, auth) = if y > 0 {
+        (format!("api/series?search=&page={page}&year={y}"), true)
+    } else if q.is_empty() {
+        (format!("api/v2/home/series?page={page}"), false)
     } else {
-        format!("api/series?search={}&page={page}", enc(q))
+        (format!("api/series?search={}&page={page}", enc(q)), true)
     };
-    let v = match get(env, &path, false).await {
+    let v = match get(env, &path, auth).await {
         Ok(v) => v,
         Err(e) => {
             encbot_send(env, chat, &format!("\u{274C} Ro'yxatni olib bo'lmadi: {}", html_escape(&e)), None).await;
@@ -587,7 +634,8 @@ async fn list_view(env: &Env, chat: i64, mut nav: Nav) {
     if !nr.is_empty() { top.push(nr); }
     let items: Vec<Vec<String>> = nav.items.iter().map(|it| vec![it.label()]).collect();
     let head = if nav.q.is_empty() {
-        format!("\u{1F195} <b>{}</b> \u{2014} {} ta", html_escape(&nav.lt), nav.total)
+        let icon = if nav.lt.ends_with("-yil") { "\u{1F4C5}" } else { "\u{1F195}" };
+        format!("{icon} <b>{}</b> \u{2014} {} ta", html_escape(&nav.lt), nav.total)
     } else {
         format!("\u{1F50D} <b>\u{00AB}{}\u{00BB}</b> \u{2014} {} ta natija", html_escape(&nav.q), nav.total)
     };
