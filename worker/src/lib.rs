@@ -12448,7 +12448,7 @@ fn encode_paused(env: &Env) -> bool {
 
 /// Pauza paytida kodlash repo'sidagi ishlayotgan va navbatdagi run'larni bekor qiladi (qaytadigan son — bekor qilinganlar).
 /// Workflow'ning `max_age_ms` dan eski, tugamagan (`queued`/`in_progress`) run'larini bekor qiladi. Soni qaytadi.
-async fn encode_cancel_stale(env: &Env, repo: &str, wf: &str, max_age_ms: i64) -> usize {
+pub(crate) async fn encode_cancel_stale(env: &Env, repo: &str, wf: &str, max_age_ms: i64) -> usize {
     let now = now_ms();
     let mut n = 0usize;
     let Ok((200, v)) = gh_api(env, Method::Get, &format!("/repos/{repo}/actions/workflows/{wf}/runs?per_page=10"), None).await else { return 0 };
@@ -15782,6 +15782,9 @@ async fn scheduled(ev: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     // Kodlash navbati BIRINCHI: Cloudflare bitta chaqiruvda ~50 ta ichki so'rovga ruxsat beradi (subrequest). Quyidagi bot/navbatlar ularni
     // ishlatib bo'lgach 720p/1080p workflow'lari ishga tushmay qolardi (har 10 daqiqada bitta-ikkita sifat, "oxirgi sifat kech boshlanadi").
     let msg = encode_kick_full(&env, true).await;
+    // "Anibla yuklash" navbati — ALOHIDA workflow (`anibla::kick`). Kodlashdan
+    // keyin DARHOL: subrequest budjeti tugab qolsa ham yuklovchi to'xtab qolmasin.
+    let _ = anibla::kick(&env).await;
     // Asosiy bot webhook'i: bot almashsa (token yangilansa) unga hech kim so'rov
     // yubormaguncha webhook qo'yilmasdi va bot /start'ga jim turardi. Cron uni
     // 10 daqiqa ichida o'zi qo'yadi (manzil — oldingi webhook'dan saqlangan).
@@ -15805,8 +15808,6 @@ async fn scheduled(ev: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let _ = partdel::tick(&env).await;
     // Bir martalik qismlar oralig'ini tozalash (`app_config.ep_purge` bo'lsagina).
     purge::tick(&env).await;
-    // "Anibla yuklash" navbati — ALOHIDA workflow (`anibla::kick`).
-    let _ = anibla::kick(&env).await;
     // "Manga tarjima" navbati — ALOHIDA workflow (`trbot::kick`).
     let _ = trbot::kick(&env).await;
     // "Siqish" navbati — ALOHIDA workflow (`cmpbot::kick`).

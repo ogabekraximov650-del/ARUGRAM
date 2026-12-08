@@ -1740,7 +1740,18 @@ pub(crate) async fn kick(env: &Env) -> String {
         return "\u{26A0}\u{FE0F} GH_REPO o'rnatilmagan \u{2014} Actions ishga tushirilmadi.".into();
     }
     match gh_workflow_busy(env, &repo, WORKFLOW).await {
-        Ok(true) => return "\u{23F3} GitHub Actions ishga tushmoqda \u{2014} biroz kuting.".into(),
+        Ok(true) => {
+            // QO'RIQCHI (encode'dagi `encode_cancel_stale` bilan bir xil g'oya):
+            // navbatda ish bor, FAOL ijara yo'q (yuqorida tekshirildi), lekin run
+            // "tugamagan" — osilib qolgan run yangi run'ga abadiy yo'l bermasin.
+            // 25 daqiqadan eski bunday run bekor qilinadi; bekor qilingan bo'lsa
+            // davom etamiz va yangi run ishga tushiramiz. So'nggi run 25 daqiqadan
+            // yangi bo'lsa — bu oddiy kutish (Actions hali ishga tushmoqda).
+            let n = encode_cancel_stale(env, &repo, WORKFLOW, 25 * 60 * 1000).await;
+            if n == 0 {
+                return "\u{23F3} GitHub Actions ishga tushmoqda \u{2014} biroz kuting.".into();
+            }
+        }
         Ok(false) => {}
         Err(e) => return e,
     }
