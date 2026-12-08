@@ -675,7 +675,7 @@ async fn show_item(env: &Env, chat: i64, mut nav: Nav) {
             nav.j = 0;
             show_eps(env, chat, nav, 0).await;
         }
-        Ok(_) => encbot_send(env, chat, &format!("{}\n\n\u{1F937} Fasllar topilmadi.", item_head(&it, &info)), None).await,
+        Ok(_) => encbot_send(env, chat, &format!("{}\n\n\u{1F937} Bu anime AniPeak'da hali qismlarsiz (fasllar qo'shilmagan) \u{2014} boshqa anime tanlab ko'ring.", item_head(&it, &info)), None).await,
         Err(e) => encbot_send(env, chat, &format!("{}\n\n\u{274C} {}", item_head(&it, &info), html_escape(&e)), None).await,
     }
 }
