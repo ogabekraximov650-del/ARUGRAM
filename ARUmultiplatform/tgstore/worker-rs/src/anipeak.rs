@@ -602,11 +602,23 @@ async fn list_view(env: &Env, chat: i64, mut nav: Nav) {
 async fn seasons(env: &Env, uuid: &str) -> std::result::Result<Vec<Season>, String> {
     let v = get(env, &format!("api/series/seasons/{}", enc(uuid)), true).await?;
     // API tartibi (`order` bo'yicha) saqlanadi.
-    Ok(data_list(&v).iter().map(|s| Season {
+    let ss: Vec<Season> = data_list(&v).iter().map(|s| Season {
         u: s["uuid"].as_str().unwrap_or("").to_string(),
         label: s["label"].as_str().or_else(|| s["title"].as_str()).unwrap_or("").trim().to_string(),
         cnt: jint(s, "episode_count"),
-    }).filter(|s| !s.u.is_empty()).collect())
+    }).filter(|s| !s.u.is_empty()).collect();
+    if !ss.is_empty() { return Ok(ss); }
+    // Fasllarsiz animelar (yangi chiqqanlar, masalan Psyren 2026): qismlar
+    // to'g'ridan-to'g'ri series uuid bilan bor — bitta virtual "1-fasl" qilib
+    // qaytaramiz, pastdagi oqim (qism/SUB-DUB/sifat) o'zgarmas ishlaydi.
+    let ev = get(env, &format!("api/series/episode/{}", enc(uuid)), true).await?;
+    let eps = data_list(&ev);
+    if eps.is_empty() { return Ok(vec![]); }
+    Ok(vec![Season {
+        u: uuid.to_string(),
+        label: "Season 1".to_string(),
+        cnt: eps.len() as i64,
+    }])
 }
 
 async fn episodes(env: &Env, season_uuid: &str) -> std::result::Result<Vec<Episode>, String> {
