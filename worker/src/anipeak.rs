@@ -381,63 +381,38 @@ fn cur_year() -> i64 {
     y + if mp < 10 { 1 } else { 0 }
 }
 
-/// Yillar: `(yil, soni)`, YANGI YIL TEPADA (anibla.rs'dagidek). Har yil alohida
-/// arzon so'rov bilan (`per_page=1`, faqat `meta.total`) hisoblanadi. Bitta
-/// invocation'dagi 50-subrequest cheklovi tufayli skan 45 yillik bo'laklarga
-/// bo'linadi: holati `app_config.anipeak_years`da saqlanadi, keyingi bosishda
-/// davom etadi; tayyor ro'yxat 24 soat saqlanadi (xatoda eskisi ko'rsatiladi).
-async fn year_counts(env: &Env) -> std::result::Result<(Vec<(i64, i64)>, bool), String> {
-    const TTL: i64 = 24 * 3600 * 1000;
-    // Cloudflare bitta invocation'da ~50 subrequest beradi: 30 ta probe + boshqa
-    // DB/Telegram so'rovlari sig'ishi kerak (45 bo'lsa limitdan oshib, bot jim qolardi).
-    const BATCH: i64 = 30;
-    let cached = config_get(env, "anipeak_years").await
-        .and_then(|v| serde_json::from_str::<Value>(&v).ok());
-    if let Some(j) = &cached {
-        if j["done"].as_i64() == Some(1) && now_ms() - j["at"].as_i64().unwrap_or(0) < TTL {
-            let l: Vec<(i64, i64)> = j["l"].as_array().cloned().unwrap_or_default().iter()
-                .filter_map(|x| Some((x[0].as_i64()?, x[1].as_i64()?))).collect();
-            if !l.is_empty() { return Ok((l, true)); }
-        }
-    }
-    let mut l: Vec<(i64, i64)> = cached.as_ref().map(|j| j["l"].as_array().cloned().unwrap_or_default().iter()
-        .filter_map(|x| Some((x[0].as_i64()?, x[1].as_i64()?))).collect()).unwrap_or_default();
-    let mut y = match cached.as_ref().and_then(|j| j["next"].as_i64()) {
-        Some(n) => n,
-        None => cur_year(),
+/// Yillar 10 TADAN sahifalanadi: har sahifada FAQAT shu 10 yil so'raladi
+/// (`per_page=1`, har javob ~100 bayt, max 10 subrequest) — Cloudflare'ning
+/// 50-subrequest chegarasiga aniq sig'adi. Sonlar `app_config.anipeak_years`da
+/// 24 soat keshlanadi; sahifa joyi `anipeak_ypage`da saqlanadi.
+const YEARS_KEY: &str = "anipeak_years";
+const YPAGE_KEY: &str = "anipeak_ypage";
+const YEAR_PAGE: i64 = 10;
+const YEAR_FLOOR: i64 = 1940;
+const BTN_YEARS_UP: &str = "\u{2B06}\u{FE0F} Yangi yillar";
+const BTN_YEARS_DOWN: &str = "\u{2B07}\u{FE0F} Eski yillar";
+
+/// Kesh: {"at": ts, "m": {"2026": 276, ...}} -> (yil->soni, saqlangan vaqt).
+fn year_map_of(raw: Option<String>) -> (std::collections::BTreeMap<i64, i64>, i64) {
+    let Some(j) = raw.and_then(|v| serde_json::from_str::<Value>(&v).ok()) else {
+        return (std::collections::BTreeMap::new(), 0);
     };
-    let mut zeros = 0;
-    let mut probes = 0;
-    while y >= 1940 && probes < BATCH {
-        let v = get(env, &format!("api/series?search=&page=1&per_page=1&year={y}"), true).await?;
-        let n = jint(&v["meta"], "total");
-        probes += 1;
-        if n > 0 {
-            l.push((y, n));
-            zeros = 0;
-        } else {
-            zeros += 1;
-            if zeros >= 4 { break; }
-        }
-        y -= 1;
-    }
-    l.sort_by(|a, b| b.0.cmp(&a.0));
-    let done = y < 1940 || zeros >= 4;
-    if done {
-        config_put(env, "anipeak_years", &json!({"at": now_ms(), "l": l, "done": 1}).to_string()).await;
-    } else {
-        config_put(env, "anipeak_years", &json!({"at": now_ms(), "next": y, "l": l}).to_string()).await;
-    }
-    Ok((l, done))
+    let m: std::collections::BTreeMap<i64, i64> = j["m"].as_object().map(|o| o.iter()
+        .filter_map(|(k, x)| Some((k.parse::<i64>().ok()?, x.as_i64()?)))
+        .collect()).unwrap_or_default();
+    (m, j["at"].as_i64().unwrap_or(0))
 }
 
-/// "\u{1F4C5} Yil bo'yicha": barcha yillar va har yildagi animelar soni
-/// (tugma \u2014 shu yil ro'yxati), yangi yil tepada.
-async fn years_panel(env: &Env, chat: i64) {
-    // Skan 30 ta ketma-ket so'rov oladi (~20-40 soniya) — DARHOL "⏳" xabar
-    // yuboramiz va oxirida SHU xabarni natijaga almashtiramiz (bot jim qolmasin).
+/// "📅 Yil bo'yicha": 10 tadan sahifa (yangi yil TEPADA). Faqat shu sahifaning
+/// yillari so'raladi (max 10 subrequest); "⬆️ Yangi yillar / ⬇️ Eski yillar"
+/// bilan sahifa almashinadi.
+async fn years_panel(env: &Env, chat: i64, from: i64) {
+    let cy = cur_year();
+    let top = from.clamp(YEAR_FLOOR, cy);
+    let years: Vec<i64> = (0..YEAR_PAGE).map(|i| top - i).filter(|y| *y >= YEAR_FLOOR).collect();
+    // DARHOL "⏳" xabar — keyin SHU xabar natijaga almashtiriladi (bot jim qolmasin).
     let status = encbot_api(env, "sendMessage", json!({
-        "chat_id": chat, "text": "\u{23F3} Yillar tekshirilmoqda... (30 soniyacha)"
+        "chat_id": chat, "text": "\u{23F3} Yillar tekshirilmoqda..."
     })).await.ok().and_then(|v| v["message_id"].as_i64()).unwrap_or(0);
     let edit = |t: &str, kb: Option<Value>| {
         let mut b = json!({"chat_id": chat, "message_id": status, "parse_mode": "HTML",
@@ -445,30 +420,47 @@ async fn years_panel(env: &Env, chat: i64) {
         if let Some(k) = kb { b["reply_markup"] = k; }
         async move { encbot_api(env, "editMessageText", b).await.is_err() }
     };
-    let (l, done) = match year_counts(env).await {
-        Ok(x) => x,
-        Err(e) => {
-            let t = format!("\u{274C} Yillar ro'yxatini olib bo'lmadi, birozdan keyin qayta urinib ko'ring.\n<code>{}</code>",
-                html_escape(&e));
-            if status == 0 || edit(&t, None).await { encbot_send(env, chat, &t, None).await; }
-            return;
+    let (mut m, at) = year_map_of(config_get(env, YEARS_KEY).await);
+    let stale = now_ms() - at > 24 * 3600 * 1000;
+    let mut err = String::new();
+    for y in &years {
+        if !stale && m.contains_key(y) { continue; }
+        match get(env, &format!("api/series?search=&page=1&per_page=1&year={y}"), true).await {
+            Ok(v) => { m.insert(*y, jint(&v["meta"], "total")); }
+            Err(e) => { err = e; break; }
         }
-    };
-    if l.is_empty() {
-        let t = "\u{1F937} Yillar topilmadi.".to_string();
+    }
+    if m.is_empty() {
+        let t = if err.is_empty() { "\u{1F937} Yillar topilmadi.".to_string() } else {
+            format!("\u{274C} Yillar ro'yxatini olib bo'lmadi, birozdan keyin qayta urinib ko'ring.\n<code>{}</code>", html_escape(&err))
+        };
         if status == 0 || edit(&t, None).await { encbot_send(env, chat, &t, None).await; }
         return;
     }
-    let total: i64 = l.iter().map(|x| x.1).sum();
-    let rows: Vec<Vec<String>> = l.chunks(2).map(|ch| {
-        ch.iter().map(|(y, n)| format!("\u{1F4C5} {y}-yil \u{00B7} {n} ta anime")).collect()
-    }).collect();
-    let note = if done { String::new() } else {
-        "\n\n\u{23F3} Eski yillar hali tekshirilmoqda \u{2014} \u{1F4C5} Yil bo'yicha ni yana bir marta bosing.".to_string()
+    if err.is_empty() {
+        let map_json: std::collections::BTreeMap<String, i64> = m.iter()
+            .map(|(k, v)| (k.to_string(), *v)).collect();
+        config_put(env, YEARS_KEY, &json!({"at": now_ms(), "m": map_json}).to_string()).await;
+    }
+    config_put(env, YPAGE_KEY, &top.to_string()).await;
+    // Bo'sh (0 ta anime) yillar ko'rsatilmaydi.
+    let shown: Vec<i64> = years.iter().copied().filter(|y| m.get(y).copied().unwrap_or(0) > 0).collect();
+    let rows: Vec<Vec<String>> = shown.iter()
+        .map(|y| vec![format!("\u{1F4C5} {y}-yil \u{00B7} {} ta anime", m[y])]).collect();
+    let mut nav_rows: Vec<Vec<String>> = Vec::new();
+    let mut nr: Vec<String> = Vec::new();
+    if top < cy { nr.push(BTN_YEARS_UP.to_string()); }
+    if top - YEAR_PAGE >= YEAR_FLOOR { nr.push(BTN_YEARS_DOWN.to_string()); }
+    if !nr.is_empty() { nav_rows.push(nr); }
+    let total: i64 = shown.iter().map(|y| m[y]).sum();
+    let note = if err.is_empty() { String::new() } else {
+        "\n\n\u{26A0}\u{FE0F} Ba'zi yillar hali olinmadi \u{2014} sahifani yana ochib ko'ring.".to_string()
     };
-    let text = format!("\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} jami {total} ta anime, {} ta yil.\n\n\
-                        \u{2B07}\u{FE0F} Yilni tanlang:{note}", l.len());
-    let pnl = panel(rows, false);
+    let text = format!("\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} shu sahifada {total} ta anime.\n\n\
+                        \u{2B07}\u{FE0F} Yilni tanlang:{note}");
+    let mut all_rows = rows;
+    all_rows.extend(nav_rows);
+    let pnl = panel(all_rows, false);
     if status == 0 || edit(&text, Some(pnl.clone())).await { encbot_send(env, chat, &text, Some(pnl)).await; }
 }
 
@@ -556,7 +548,14 @@ pub(crate) async fn on_message(env: &Env, msg: &Value, chat: i64) {
         return;
     }
     if text == BTN_YEARS {
-        years_panel(env, chat).await;
+        years_panel(env, chat, cur_year()).await;
+        return;
+    }
+    if text == BTN_YEARS_UP || text == BTN_YEARS_DOWN {
+        let cur = config_get(env, YPAGE_KEY).await
+            .and_then(|v| v.parse::<i64>().ok()).unwrap_or_else(cur_year);
+        let d = if text == BTN_YEARS_UP { YEAR_PAGE } else { -YEAR_PAGE };
+        years_panel(env, chat, cur + d).await;
         return;
     }
     // Yil tugmasi: "\u{1F4C5} 2026-yil \u{00B7} 53 ta anime" yoki yozilgan yil: "2002".
