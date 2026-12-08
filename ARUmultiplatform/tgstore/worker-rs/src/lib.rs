@@ -59,6 +59,8 @@ mod vcache;
 mod vd;
 // anibla.uz dan qidirib yuklash (kodlash botining uchinchi bo'limi).
 mod anibla;
+// AniPeak ilovasi API'sidan (rust.ohya.men) qidirib yuklash — SUB/DUB va sifat bilan.
+mod anipeak;
 // Uchala bo'lim uchun bitta jonli "Holat" xabari.
 mod livewatch;
 // Telegram Mini App (`web/`, arumediatv.pages.dev) uchun kirish.
@@ -782,7 +784,7 @@ async fn ensure_db(env: &Env) {
 /// Sxema belgisi manzili: worker manba kodining FNV xeshi bilan.
 fn schema_mark_url() -> String {
     let mut h: u64 = 0xcbf29ce484222325;
-    for part in [include_str!("lib.rs"), include_str!("channels.rs"), include_str!("packs.rs"), include_str!("postbot.rs"), include_str!("anibla.rs")] {
+    for part in [include_str!("lib.rs"), include_str!("channels.rs"), include_str!("packs.rs"), include_str!("postbot.rs"), include_str!("anibla.rs"), include_str!("anipeak.rs")] {
         for b in part.as_bytes() {
             h ^= *b as u64;
             h = h.wrapping_mul(0x100000001b3);
@@ -13172,6 +13174,10 @@ async fn encbot_webhook(env: &Env, mut req: Request) -> Result<Response> {
         anibla::menu(env, chat).await;
         return ok(json!({"ok": true}));
     }
+    if text == anipeak::BTN {
+        anipeak::menu(env, chat).await;
+        return ok(json!({"ok": true}));
+    }
     // "👥 Adminlar" (`admins.rs`) — faqat asosiy admin.
     if text == admins::BTN {
         admins::start(env, chat).await;
@@ -13219,7 +13225,7 @@ async fn encbot_webhook(env: &Env, mut req: Request) -> Result<Response> {
     // holati (`livewatch.rs`): yangi xabar, faqat shu xabar yangilanadi.
     if is_status {
         match config_get(env, "encbot_mode").await.as_deref() {
-            Some("anibla") => anibla::status(env, chat).await,
+            Some("anibla") | Some("anipeak") => anibla::status(env, chat).await,
             Some("post") => postbot::status(env, chat).await,
             Some("tr") => trbot::status(env, chat).await,
             Some("cmp") => cmpbot::status(env, chat).await,
@@ -13239,11 +13245,15 @@ async fn encbot_webhook(env: &Env, mut req: Request) -> Result<Response> {
         || text.strip_prefix("\u{1F39E}")
             .map(|r| r.trim().trim_end_matches("-qism").trim().parse::<i64>().is_ok()).unwrap_or(false)
         || text.strip_prefix("\u{1F4C2}").map(|r| r.contains("-bo'lim")).unwrap_or(false);
-    if ilova_btn && config_get(env, "encbot_mode").await.as_deref() == Some("anibla") {
+    if ilova_btn && matches!(config_get(env, "encbot_mode").await.as_deref(), Some("anibla") | Some("anipeak")) {
         config_put(env, "encbot_mode", "").await;
     }
     if !is_status && config_get(env, "encbot_mode").await.as_deref() == Some("anibla") {
         anibla::on_message(env, msg, chat).await;
+        return ok(json!({"ok": true}));
+    }
+    if !is_status && config_get(env, "encbot_mode").await.as_deref() == Some("anipeak") {
+        anipeak::on_message(env, msg, chat).await;
         return ok(json!({"ok": true}));
     }
     if !is_status && config_get(env, "encbot_mode").await.as_deref() == Some("tr") {

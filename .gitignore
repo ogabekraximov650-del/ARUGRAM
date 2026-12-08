@@ -41,3 +41,5 @@ ARUmultiplatform/arumediatv-rs/target/
 ARUmultiplatform/arumediatv-rs/jniLibs/
 ARUmultiplatform/arumediatv-rs/Cargo.lock
 tool/tgs/*.session*
+ARUmultiplatform/tgstore/worker-rs/target/
+ARUmultiplatform/tgstore/worker-rs/Cargo.lock
