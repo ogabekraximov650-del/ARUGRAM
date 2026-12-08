@@ -388,7 +388,9 @@ fn cur_year() -> i64 {
 /// davom etadi; tayyor ro'yxat 24 soat saqlanadi (xatoda eskisi ko'rsatiladi).
 async fn year_counts(env: &Env) -> std::result::Result<(Vec<(i64, i64)>, bool), String> {
     const TTL: i64 = 24 * 3600 * 1000;
-    const BATCH: i64 = 45;
+    // Cloudflare bitta invocation'da ~50 subrequest beradi: 30 ta probe + boshqa
+    // DB/Telegram so'rovlari sig'ishi kerak (45 bo'lsa limitdan oshib, bot jim qolardi).
+    const BATCH: i64 = 30;
     let cached = config_get(env, "anipeak_years").await
         .and_then(|v| serde_json::from_str::<Value>(&v).ok());
     if let Some(j) = &cached {
@@ -432,17 +434,29 @@ async fn year_counts(env: &Env) -> std::result::Result<(Vec<(i64, i64)>, bool), 
 /// "\u{1F4C5} Yil bo'yicha": barcha yillar va har yildagi animelar soni
 /// (tugma \u2014 shu yil ro'yxati), yangi yil tepada.
 async fn years_panel(env: &Env, chat: i64) {
+    // Skan 30 ta ketma-ket so'rov oladi (~20-40 soniya) — DARHOL "⏳" xabar
+    // yuboramiz va oxirida SHU xabarni natijaga almashtiramiz (bot jim qolmasin).
+    let status = encbot_api(env, "sendMessage", json!({
+        "chat_id": chat, "text": "\u{23F3} Yillar tekshirilmoqda... (30 soniyacha)"
+    })).await.ok().and_then(|v| v["message_id"].as_i64()).unwrap_or(0);
+    let edit = |t: &str, kb: Option<Value>| {
+        let mut b = json!({"chat_id": chat, "message_id": status, "parse_mode": "HTML",
+                           "disable_web_page_preview": true, "text": t});
+        if let Some(k) = kb { b["reply_markup"] = k; }
+        async move { encbot_api(env, "editMessageText", b).await.is_err() }
+    };
     let (l, done) = match year_counts(env).await {
         Ok(x) => x,
         Err(e) => {
-            encbot_send(env, chat, &format!(
-                "\u{274C} Yillar ro'yxatini olib bo'lmadi, birozdan keyin qayta urinib ko'ring.\n<code>{}</code>",
-                html_escape(&e)), None).await;
+            let t = format!("\u{274C} Yillar ro'yxatini olib bo'lmadi, birozdan keyin qayta urinib ko'ring.\n<code>{}</code>",
+                html_escape(&e));
+            if status == 0 || edit(&t, None).await { encbot_send(env, chat, &t, None).await; }
             return;
         }
     };
     if l.is_empty() {
-        encbot_send(env, chat, "\u{1F937} Yillar topilmadi.", None).await;
+        let t = "\u{1F937} Yillar topilmadi.".to_string();
+        if status == 0 || edit(&t, None).await { encbot_send(env, chat, &t, None).await; }
         return;
     }
     let total: i64 = l.iter().map(|x| x.1).sum();
@@ -454,7 +468,8 @@ async fn years_panel(env: &Env, chat: i64) {
     };
     let text = format!("\u{1F4C5} <b>Yil bo'yicha</b> \u{2014} jami {total} ta anime, {} ta yil.\n\n\
                         \u{2B07}\u{FE0F} Yilni tanlang:{note}", l.len());
-    encbot_send(env, chat, &text, Some(panel(rows, false))).await;
+    let pnl = panel(rows, false);
+    if status == 0 || edit(&text, Some(pnl.clone())).await { encbot_send(env, chat, &text, Some(pnl)).await; }
 }
 
 async fn nav_put(env: &Env, nav: &Nav) {
