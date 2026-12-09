@@ -1,1 +1,1 @@
-{"mode": "meta", "arg1": "5 santimetr", "ts": 59}
+{"mode": "sql", "arg1": "SELECT nomi,studiya,rejissyor,yosh,janri,turi,holati,davlat,yili FROM season_db WHERE anime_id IN (5,9,11) AND studiya<>'' LIMIT 5", "ts": 60}
