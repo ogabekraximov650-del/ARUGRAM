@@ -353,6 +353,50 @@ def cmd_meta(jwt, q):
             [{k: e.get(k) for k in ('number', 'episode_number', 'slug', 'name')} for e in epr[:60]], ensure_ascii=False)[:3000])
 
 
+IMG_BASE = "https://amediatv.up-it.uz"
+
+
+def cmd_addanime(jwt, q, year):
+    # AniBla filmini to'liq qo'shish: anime (poster+nom) -> bo'lim -> film navbatga.
+    year = year or ""
+    d = anibla(f"media/mobile?search={enc(q)}&limit=10&page=1")
+    items = d.get("data", [])
+    if isinstance(items, dict):
+        items = items.get("rows", items.get("data", []))
+    if not items:
+        raise SystemExit(f"'{q}' topilmadi")
+    it = items[0]
+    slug = it.get("slug")
+    uz = it.get("uz", {}) or {}
+    name = (uz.get("title") or slug).strip()
+    tavsif = (uz.get("description") or "").strip()
+    thumb = (it.get("thumbnail") or "").strip()
+    poster = urllib.parse.urljoin(IMG_BASE + "/", thumb.lstrip("/")) if thumb else ""
+    print(f"anime: {name} | poster: {poster[:80]}")
+    # 1) anime
+    d = bridge("anime", {"name": name, "photo_url": poster, "davlat": "Yaponiya",
+                         "janri": "Romantika, Drama", "tavsif": tavsif})
+    print("anime:", json.dumps(d, ensure_ascii=False)[:300])
+    if not d.get("ok"):
+        return
+    aid = d["anime_id"]
+    # 2) bo'lim (1-bo'lim — Film)
+    d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": "Film", "photo_url": poster,
+                          "yili": year, "turi": "Film", "holati": "Tugallangan",
+                          "janri": "Romantika, Drama", "tavsif": tavsif, "davlat": "Yaponiya"})
+    print("season:", json.dumps(d, ensure_ascii=False)[:300])
+    if not d.get("ok"):
+        return
+    sid = d["season_id"]
+    # 3) film -> navbat
+    det = anibla(f"movies/{enc(slug)}", jwt)
+    master = _master((det.get("data") or {}).get("video", ""))
+    if not master:
+        raise SystemExit("film video manzili topilmadi")
+    d = bridge("queue", {"target": f"{aid}/{sid}/1", "url": master})
+    print("queue:", json.dumps(d, ensure_ascii=False)[:400])
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -621,6 +665,8 @@ if __name__ == "__main__":
         cmd_purge(a1, a2)
     elif mode == "meta":
         cmd_meta(jwt, a1)
+    elif mode == "addanime":
+        cmd_addanime(jwt, a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
