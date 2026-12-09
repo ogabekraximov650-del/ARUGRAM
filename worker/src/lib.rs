@@ -8237,8 +8237,16 @@ async fn is_encbot_admin(env: &Env, id: i64) -> bool {
     admins::is_admin(env, id).await
 }
 
+/// Email bo'yicha adminlar — Google orqali kirgan, Telegram'siz akkauntlar uchun
+/// (masalan `ogabekraximov650@gmail.com`). Har doim kichik harflarda solishtiriladi.
+const ADMIN_EMAILS: [&str; 1] = ["ogabekraximov650@gmail.com"];
+
 fn is_admin(u: &Value) -> bool {
-    u["telegram_id"].as_i64().unwrap_or(0) == ADMIN_TELEGRAM_ID
+    if u["telegram_id"].as_i64().unwrap_or(0) == ADMIN_TELEGRAM_ID {
+        return true;
+    }
+    let email = u["email"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+    !email.is_empty() && ADMIN_EMAILS.contains(&email.as_str())
 }
 
 /// Bitta xabarning eng uzun uzunligi.
