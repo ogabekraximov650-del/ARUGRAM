@@ -145,6 +145,10 @@ if __name__ == "__main__":
         cmd_probe(jwt, a1)
     elif mode == "show":
         cmd_show(jwt, a1, a2 or None)
+    elif mode == "info":
+        aid = int(a1 or 0)
+        d = bridge("empty", {"anime_id": aid})
+        print("== bo'sh qismlar:", json.dumps(d, ensure_ascii=False)[:6000])
     elif mode == "queue":
         cmd_queue(jwt, a1)
     else:
