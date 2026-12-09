@@ -124,7 +124,7 @@ async fn verify(tok: &str) -> std::result::Result<String, String> {
 }
 
 /// Yangi token: tekshiriladi, shifrlanib saqlanadi.
-async fn connect_token(env: &Env, tok: &str) -> std::result::Result<String, String> {
+pub(crate) async fn connect_token(env: &Env, tok: &str) -> std::result::Result<String, String> {
     let tok = tok.trim().to_string();
     let name = verify(&tok).await?;
     let iv_hex = random_hex(32);
@@ -728,6 +728,40 @@ async fn list_view(env: &Env, chat: i64, mut nav: Nav) {
 }
 
 // ─── Anime / fasl / qism ─────────────────────────────────────────
+
+// ─── BRIDGE YORDAMCHILARI (bridge.rs) ─────────────────────────────
+// Agent panel bot o'rniga to'g'ridan-to'g'ri so'rov yuborishi uchun.
+// Qidiruvga bearer KERAK (api/series), shuning uchun hammasi auth bilan.
+pub(crate) async fn search_items(env: &Env, q: &str, page: i64) -> std::result::Result<Vec<Value>, String> {
+    let (path, auth) = if q.trim().is_empty() {
+        (format!("api/v2/home/series?page={}", page.max(1)), false)
+    } else {
+        (format!("api/series?search={}&page={}", enc(q), page.max(1)), true)
+    };
+    let v = get(env, &path, auth).await?;
+    Ok(data_list(&v).iter().map(|x| json!({
+        "uuid": x["uuid"].as_str().unwrap_or(""),
+        "name": x["title"].as_str().unwrap_or(""),
+        "name_en": x["title_en"].as_str().unwrap_or(""),
+        "year": x["start_date"].as_str().unwrap_or(""),
+        "img": x["url_thumbnail"].as_str().unwrap_or(""),
+        "score": x["mal_score"].as_str().unwrap_or(""),
+    })).filter(|x| !x["uuid"].as_str().unwrap_or("").is_empty()).collect())
+}
+
+/// Fasllar (bridge): uuid, nomi, qismlar soni.
+pub(crate) async fn seasons_pub(env: &Env, uuid: &str) -> std::result::Result<Vec<Value>, String> {
+    Ok(seasons(env, uuid).await?.iter().map(|s| json!({
+        "uuid": s.u, "label": season_label(s), "count": s.cnt,
+    })).collect())
+}
+
+/// Qismlar (bridge): uuid, raqam, nomi.
+pub(crate) async fn episodes_pub(env: &Env, season_uuid: &str) -> std::result::Result<Vec<Value>, String> {
+    Ok(episodes(env, season_uuid).await?.iter().map(|e| json!({
+        "uuid": e.u, "num": e.num, "title": e.t,
+    })).collect())
+}
 
 async fn seasons(env: &Env, uuid: &str) -> std::result::Result<Vec<Season>, String> {
     let v = get(env, &format!("api/series/seasons/{}", enc(uuid)), true).await?;

@@ -21,6 +21,12 @@
 //                — AniPeak: worker o'zi YANGI to'g'ridan-to'g'ri manzilni oladi;
 //                yoki {target: "...", url: "https://..."} — tayyor manzil (Anibla va b.).
 //   "status" — navbat holati: yuklash navbati (`anibla_jobs`) va kodlash navbati (`encode_jobs`).
+//   "token"  — AniPeak tokenini ulash: {token: "eyJ..."} (panel botdagi "Token ulash" bilan bir xil).
+//   "peak_search"   — AniPeak qidiruvi: {q, page}
+//   "peak_seasons"  — AniPeak fasllari: {uuid}
+//   "peak_episodes" — AniPeak qismlari: {uuid}
+//   "anime_list"    — ilovadagi animelar: {q?} (nom bo'yicha qidiruv)
+//   "empty"         — bo'sh qismlar: {anime_id} — qaysi bo'limda qaysi qismlar hali tayyor emas
 //
 // EN: a single authenticated control endpoint so the coding agent can perform the same
 //     actions as the panel bot (add anime/season, queue an episode, read queue status).
@@ -38,8 +44,100 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "season" => add_season(env, &b).await,
         "queue" => queue(env, &b).await,
         "status" => status(env).await,
-        _ => err404("act: anime|season|queue|status"),
+        "token" => set_token(env, &b).await,
+        "peak_search" => peak_search(env, &b).await,
+        "peak_seasons" => peak_seasons(env, &b).await,
+        "peak_episodes" => peak_episodes(env, &b).await,
+        "anime_list" => anime_list(env, &b).await,
+        "empty" => empty(env, &b).await,
+        _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty"),
     }
+}
+
+/// AniPeak tokenini ulash (panel botdagi "Token ulash" bilan bir xil: tekshiriladi, shifrlanib saqlanadi).
+async fn set_token(env: &Env, b: &Value) -> Result<Response> {
+    let tok = b["token"].as_str().unwrap_or("").trim();
+    if tok.is_empty() {
+        return json_resp(&json!({"error": "token kerak"}), 400);
+    }
+    match anipeak::connect_token(env, tok).await {
+        Ok(name) => ok(json!({"ok": true, "account": name})),
+        Err(e) => json_resp(&json!({"error": e}), 400),
+    }
+}
+
+async fn peak_search(env: &Env, b: &Value) -> Result<Response> {
+    match anipeak::search_items(env, b["q"].as_str().unwrap_or(""), jint(b, "page")).await {
+        Ok(items) => ok(json!({"items": items})),
+        Err(e) => json_resp(&json!({"error": e}), 502),
+    }
+}
+
+async fn peak_seasons(env: &Env, b: &Value) -> Result<Response> {
+    let uuid = b["uuid"].as_str().unwrap_or("");
+    if uuid.is_empty() { return json_resp(&json!({"error": "uuid kerak"}), 400); }
+    match anipeak::seasons_pub(env, uuid).await {
+        Ok(items) => ok(json!({"seasons": items})),
+        Err(e) => json_resp(&json!({"error": e}), 502),
+    }
+}
+
+async fn peak_episodes(env: &Env, b: &Value) -> Result<Response> {
+    let uuid = b["uuid"].as_str().unwrap_or("");
+    if uuid.is_empty() { return json_resp(&json!({"error": "uuid kerak"}), 400); }
+    match anipeak::episodes_pub(env, uuid).await {
+        Ok(items) => ok(json!({"episodes": items})),
+        Err(e) => json_resp(&json!({"error": e}), 502),
+    }
+}
+
+/// Ilova katalogidan qidiruv (`anime_db`).
+async fn anime_list(env: &Env, b: &Value) -> Result<Response> {
+    let q = b["q"].as_str().unwrap_or("").trim();
+    let res = if q.is_empty() {
+        turso_exec(env, "SELECT id, name, photo_url FROM anime_db ORDER BY id DESC LIMIT 50", vec![]).await?
+    } else {
+        let like = format!("%{q}%");
+        turso_exec(env, "SELECT id, name, photo_url FROM anime_db WHERE name LIKE ? ORDER BY id DESC LIMIT 50",
+            vec![TursoArg::text(&like)]).await?
+    };
+    let cols = res["cols"].as_array().cloned().unwrap_or_default();
+    let items: Vec<Value> = rows_of(&res).iter()
+        .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect();
+    ok(json!({"items": items}))
+}
+
+/// Bo'sh qismlar: {anime_id} — har bo'lim uchun qismlar soni, tayyorlari va HALI TAYYOR EMASLARI.
+/// Qism "bo'sh" deb hisoblanadi: 4 sifatning HECH BIRI yo'q (url_360p/480p/720p/1080p hammasi bo'sh).
+async fn empty(env: &Env, b: &Value) -> Result<Response> {
+    let aid = jint(b, "anime_id");
+    if aid <= 0 { return json_resp(&json!({"error": "anime_id kerak"}), 400); }
+    let ss = turso_exec(env,
+        "SELECT season_id, bolim_id, nomi FROM season_db WHERE anime_id=? ORDER BY season_id",
+        vec![TursoArg::int(aid)]).await?;
+    let mut out: Vec<Value> = Vec::new();
+    for s in rows_of(&ss) {
+        let sid = jint(&s, "season_id");
+        let eps = turso_exec(env,
+            "SELECT epizod_id, epizod_number, epizod_name,
+                    (COALESCE(url_360p,'')<>'' OR COALESCE(url_480p,'')<>''
+                     OR COALESCE(url_720p,'')<>'' OR COALESCE(url_1080p,'')<>'') AS ready
+               FROM epizod_db WHERE anime_id=? AND season_id=? ORDER BY epizod_number",
+            vec![TursoArg::int(aid), TursoArg::int(sid)]).await?;
+        let rows = rows_of(&eps);
+        let empty_nums: Vec<i64> = rows.iter()
+            .filter(|r| jint(r, "ready") == 0)
+            .map(|r| jint(r, "epizod_number")).collect();
+        out.push(json!({
+            "season_id": sid,
+            "bolim_id": jint(&s, "bolim_id"),
+            "nomi": s["nomi"].as_str().unwrap_or(""),
+            "qismlar": rows.len(),
+            "tayyor": rows.len() - empty_nums.len(),
+            "bush": empty_nums,
+        }));
+    }
+    ok(json!({"anime_id": aid, "bolimlar": out}))
 }
 
 /// Yangi anime (`anime_db`). Panel botdagi "Anime qo'shish" bilan bir xil ustunlar.
