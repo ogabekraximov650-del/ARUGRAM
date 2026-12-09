@@ -36,12 +36,17 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Python paketlari
+        run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5
+
       - name: Ishga tushirish
         env:
           MODE: ${{ github.event.inputs.mode }}
           ARG1: ${{ github.event.inputs.arg1 }}
           ARG2: ${{ github.event.inputs.arg2 }}
           ARG3: ${{ github.event.inputs.arg3 }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
           # Buyruq: dispatch inputlari yoki push'dagi `ci/agent_cmd.json`.
           if [ -z "$MODE" ] && [ -f ci/agent_cmd.json ]; then
@@ -58,4 +63,11 @@ jobs:
             GH2=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/gh2.enc 2>/dev/null || true)
             export GH2
           fi
+          # Telegram sessiyasi (tgclean uchun — foydalanuvchi hisobi, istalgan yoshdagi xabarni o'chiradi).
+          if [ -f tool/encode/session.enc ]; then
+            K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+              -in tool/encode/session.enc -out tool/agent/tg_session.session 2>/dev/null || true
+          fi
           python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
+          rm -f tool/agent/tg_session.session tool/agent/tg_session.session-journal
+          rm -f tool/agent/tgclean_ids.json

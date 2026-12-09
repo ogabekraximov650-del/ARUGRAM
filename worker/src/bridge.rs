@@ -54,6 +54,8 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "epstat" => epstat(env, &b).await,
         "unqueue" => unqueue(env, &b).await,
         "jobs" => jobs_q(env, &b).await,
+        "purge_run" => purge_run(env, &b).await,
+        "tgfiles" => tgfiles(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
@@ -318,6 +320,34 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
     // Yuklovchini kutmasdan uyg'otish (cron ham har 10 daqiqada chaqiradi).
     let kick = anibla::kick(env).await;
     ok(json!({"ok": true, "id": id, "episode": n, "quality": qlabel, "target": target, "kick": kick}))
+}
+
+/// Diapazonni tozalash (agent): {anime, season, from, to, limit?} — purge::run_range.
+/// Bazadan o'chiradi va kanal fayllarini tozalash navbatiga beradi.
+async fn purge_run(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s, lo, hi) = (jint(b, "anime"), jint(b, "season"), jint(b, "from"), jint(b, "to"));
+    if a <= 0 || s <= 0 || lo <= 0 || hi < lo {
+        return json_resp(&json!({"error": "anime/season/from/to kerak (to>=from)"}), 400);
+    }
+    let limit = jint(b, "limit").clamp(1, 20);
+    let n = purge::run_range(env, a, s, lo, hi, limit).await;
+    ok(json!({"ok": true, "deleted": n}))
+}
+
+/// `tg_files` yozuvlari (agent, faqat o'qish): {like: "%Naruto%", limit?} —
+/// kanal xabar raqamlari sessiya bilan tozalash uchun.
+async fn tgfiles(env: &Env, b: &Value) -> Result<Response> {
+    let like = b["like"].as_str().unwrap_or("").trim().to_string();
+    if like.is_empty() { return json_resp(&json!({"error": "like kerak"}), 400); }
+    let lim = jint(b, "limit").clamp(1, 1000);
+    let r = turso_exec(env,
+        "SELECT file_name, msg_id FROM tg_files WHERE file_name LIKE ?1 LIMIT ?2",
+        vec![TursoArg::text(&like), TursoArg::int(lim)]).await?;
+    let rows: Vec<Value> = rows_of(&r).iter().map(|x| json!({
+        "file_name": x["file_name"].as_str().unwrap_or(""),
+        "msg_id": jint(x, "msg_id"),
+    })).collect();
+    ok(json!({"ok": true, "channel": tg_channel_id(env), "rows": rows}))
 }
 
 /// Navbat yozuvlarini ko'rish (agent, faqat o'qish): {like: "9/5/%" | "%Naruto%", limit?}.

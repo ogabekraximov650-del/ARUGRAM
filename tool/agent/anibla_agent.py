@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -259,6 +260,106 @@ def cmd_unqueue(ranges):
     print(json.dumps(d, ensure_ascii=False)[:2000])
 
 
+def cmd_clean(ranges):
+    # "9/5/146-195,9/6/1-1,9/7/196-220": navbatni bo'shatish -> tg_files yig'ish ->
+    # har diapazonni purge_run bilan tozalash (bazadan + kanal fayllari navbatiga).
+    rs = []
+    for part in ranges.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        pre, rng = part.rsplit("/", 1)
+        lo, hi = (int(x) for x in rng.split("-"))
+        rs.append((pre, lo, hi))
+    # 1) navbatdagi ishlarni o'chirish (bo'lim prefix bo'yicha)
+    for pre, lo, hi in rs:
+        d = bridge("unqueue", {"like": pre + "/%"})
+        print(f"unqueue {pre}: {json.dumps(d, ensure_ascii=False)[:300]}")
+    # 2) tg_files yozuvlarini OLDINDAN yig'ish (purge o'chirib tashlaydi) — sessiya tozalashi uchun
+    collected = []
+    chan = 0
+    d = bridge("tgfiles", {"like": "%naruto%", "limit": 1000})
+    chan = d.get("channel", 0)
+    for r in d.get("rows", []):
+        if r.get("msg_id", 0) > 0:
+            collected.append(r["msg_id"])
+    print(f"tg_files: {len(collected)} ta xabar yig'ildi (kanal {chan})")
+    # 3) navbat bo'shguncha kutamiz (running ishlar tugasin)
+    for i in range(20):
+        d = bridge("jobs", {"like": "%naruto%", "limit": 50})
+        rows = d.get("rows", [])
+        if not rows:
+            print("navbat bo'sh")
+            break
+        print(f"navbatda {len(rows)} ish, 30s kutilyapti...")
+        time.sleep(30)
+    # 4) har diapazonni purge_run bilan tozalash
+    for pre, lo, hi in rs:
+        a, s = (int(x) for x in pre.split("/"))
+        total = 0
+        for i in range(60):
+            d = bridge("purge_run", {"anime": a, "season": s, "from": lo, "to": hi, "limit": 8})
+            n = d.get("deleted", 0)
+            total += n
+            if n == 0:
+                break
+            time.sleep(2)
+        print(f"purge {pre} {lo}-{hi}: {total} ta qism o'chirildi")
+    # 5) sessiya tozalashi uchun ro'yxatni faylga yozamiz (tgclean bosqichi o'qiydi)
+    if chan and collected:
+        with open("tool/agent/tgclean_ids.json", "w") as f:
+            json.dump({"channel": chan, "ids": sorted(set(collected))}, f)
+        print(f"tgclean_ids.json: {len(set(collected))} ta xabar (kanal {chan})")
+    else:
+        print("sessiya tozalashi kerak emas (tg_files bo'sh)")
+    d = bridge("epstat", {"anime_id": 9})
+    rows = d.get("qismlar", [])
+    bad = [r["n"] for r in rows if 146 <= r["n"] <= 220 and not any(r.get("q", []))]
+    print(f"Naruto 146-220 sifatsiz qoldi: {bad}")
+
+
+def cmd_tgclean():
+    # tool/agent/tgclean_ids.json dagi xabarlarni foydalanuvchi sessiyasi bilan kanaldan o'chiradi.
+    import asyncio
+    data = json.load(open("tool/agent/tgclean_ids.json"))
+    chan, ids = data["channel"], data["ids"]
+    if not chan or not ids:
+        print("o'chadigan narsa yo'q")
+        return
+    from pyrogram import Client
+    api_id = 0
+    import sqlite3
+    sess = "tool/agent/tg_session"
+    try:
+        c = sqlite3.connect(f"file:{sess}.session?mode=ro", uri=True)
+        api_id = int(c.execute("SELECT api_id FROM sessions").fetchone()[0] or 0)
+    except Exception:
+        pass
+    api_id = api_id or int(os.environ["TG_API_ID"])
+
+    async def main():
+        app = Client(sess, api_id=api_id, api_hash=os.environ["TG_API_HASH"], no_updates=True)
+        await app.start()
+        ok_n = 0
+        for i in range(0, len(ids), 100):
+            chunk = ids[i:i + 100]
+            try:
+                r = await app.delete_messages(chan, chunk)
+                ok_n += len(r) if r is not None else len(chunk)
+            except Exception as x:  # noqa: BLE001
+                print(f"guruh {i}: xato {x!r} — birma-bir urinamiz")
+                for m in chunk:
+                    try:
+                        await app.delete_messages(chan, m)
+                        ok_n += 1
+                    except Exception:
+                        pass
+        await app.stop()
+        print(f"sessiya bilan o'chirildi: ~{ok_n}/{len(ids)}")
+
+    asyncio.run(main())
+
+
 def cmd_movie(jwt, slug, target):
     # Film: movies/<slug> -> video -> master -> navbat (target: "9/6/1").
     det = anibla(f"movies/{enc(slug)}", jwt)
@@ -453,6 +554,10 @@ if __name__ == "__main__":
         cmd_checkdur(jwt, a1, a2)
     elif mode == "unqueue":
         cmd_unqueue(a1)
+    elif mode == "clean":
+        cmd_clean(a1)
+    elif mode == "tgclean":
+        cmd_tgclean()
     elif mode == "jobs":
         d = bridge("jobs", {"like": a1, "limit": 200})
         for r in d.get("rows", []):

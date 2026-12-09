@@ -1,13 +1,15 @@
-// ══════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════
 //  BIR MARTALIK TOZALASH: bo'limdagi qismlar oralig'ini bazadan VA kanaldan o'chirish
-// ══════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════
 //
 // UZ: `app_config.ep_purge` = `<anime>/<bo'lim>/<dan>/<gacha>` (ilovadagi qism RAQAMLARI, ikkalasi ham kiradi) qo'yilsa, cron har safar
 //     (har 10 daqiqada) shu oraliqdagi qismlarni admin "qismni o'chirish" yo'li bilan BIR XIL tozalaydi: baza (qism, kodlash navbati, tomosha tarixi,
 //     kadrlar navbati, hisoblagich) AVVAL, so'ng kanal fayllari (sifatlar, asl video, kadrlar) ish yurituvchiga (`job_enqueue_cleanup`) topshiriladi.
 //     Bir tikda 5 tadan ko'p qism olinmaydi (Cloudflare so'rov chegarasi). Qism qolmagach belgi o'chadi, Anibla navbatidagi shu anime ishlari
 //     (`ep_purge_q` = nomdan bir bo'lak, masalan "One Piece") tozalanadi va admin'ga xabar ketadi. Belgi bo'lmasa HECH NARSA qilinmaydi.
+//     Agent (`bridge purge_run`) ham xuddi shu `run_range` ni chaqiradi — belgisiz, to'g'ridan-to'g'ri diapazon bilan.
 // EN: A one-time range purge driven by `app_config.ep_purge`; reuses the admin episode-delete path (DB first, then channel files via the cleanup job).
+//     The bridge `purge_run` act calls the same `run_range` directly (agent-driven, no config flag).
 
 use super::*;
 
@@ -21,14 +23,11 @@ pub(crate) async fn tick(env: &Env) {
         return;
     }
     let (a, s, lo, hi) = (p[0], p[1], p[2], p[3]);
-    let res = turso_exec(env,
-        "SELECT url_360p,url_480p,url_720p,url_1080p,origin_video, anime_id, season_id, epizod_id, epizod_number, collage_msg,
-                q360_vd_msgs,q480_vd_msgs,q720_vd_msgs,q1080_vd_msgs
-           FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_number BETWEEN ? AND ? ORDER BY epizod_number LIMIT ?",
-        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(lo), TursoArg::int(hi), TursoArg::int(PER_TICK)]).await;
-    let Ok(res) = res else { return };
-    let rows = rows_of(&res);
-    if rows.is_empty() {
+    let left = turso_exec(env,
+        "SELECT COUNT(*) AS n FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_number BETWEEN ? AND ?",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(lo), TursoArg::int(hi)]).await;
+    let left = left.ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "n")).unwrap_or(0);
+    if left == 0 {
         // Hammasi o'chdi: belgini olib tashlaymiz, shu anime'ning kutayotgan Anibla ishlarini ham.
         config_put(env, "ep_purge", "").await;
         let mut dropped = 0usize;
@@ -45,6 +44,20 @@ pub(crate) async fn tick(env: &Env) {
              Anibla navbatidan olib tashlangan ishlar: {dropped}.")).await;
         return;
     }
+    run_range(env, a, s, lo, hi, PER_TICK).await;
+}
+
+/// Diapazondagi ko'pi bilan `limit` ta qismni bazadan VA kanal fayllari navbatiga olib tashlaydi
+/// (admin "qismni o'chirish" yo'li bilan bir xil). Qaytaradi: o'chirilgan qismlar soni.
+pub(crate) async fn run_range(env: &Env, a: i64, s: i64, lo: i64, hi: i64, limit: i64) -> usize {
+    let res = turso_exec(env,
+        "SELECT url_360p,url_480p,url_720p,url_1080p,origin_video, anime_id, season_id, epizod_id, epizod_number, collage_msg,
+                q360_vd_msgs,q480_vd_msgs,q720_vd_msgs,q1080_vd_msgs
+           FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_number BETWEEN ? AND ? ORDER BY epizod_number LIMIT ?",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(lo), TursoArg::int(hi), TursoArg::int(limit)]).await;
+    let Ok(res) = res else { return 0 };
+    let rows = rows_of(&res);
+    if rows.is_empty() { return 0; }
     let mut gone = Vec::new();
     for row in &rows {
         let eid = jint(row, "epizod_id");
@@ -60,7 +73,7 @@ pub(crate) async fn tick(env: &Env) {
              vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(a), TursoArg::int(s)]),
         ]).await;
         if let Err(e) = db {
-            console_log!("ep_purge: {eid} o'chmadi: {e}");
+            console_log!("purge_range: {eid} o'chmadi: {e}");
             continue;
         }
         let mut items = cleanup_items(&[row.clone()], &[("url_360p", "q360_vd_msgs"), ("url_480p", "q480_vd_msgs"), ("url_720p", "q720_vd_msgs"), ("url_1080p", "q1080_vd_msgs")]);
@@ -73,5 +86,6 @@ pub(crate) async fn tick(env: &Env) {
         gone.push(jint(row, "epizod_number"));
     }
     free_seasons_forget().await;
-    console_log!("ep_purge: o'chirildi {gone:?}");
+    console_log!("purge_range {a}/{s} {lo}-{hi}: o'chirildi {gone:?}");
+    gone.len()
 }
