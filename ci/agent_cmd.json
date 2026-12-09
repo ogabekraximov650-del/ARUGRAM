@@ -1,1 +1,1 @@
-{"mode": "imgtest", "arg1": "anime_1796817554056.jpg", "ts": 63}
+{"mode": "sqlall", "arg1": "[\"SELECT id,name,photo_url FROM anime_db WHERE photo_url LIKE 'anime_1794496813037%' LIMIT 5\",\"SELECT anime_id,season_id,nomi,photo_url FROM season_db WHERE photo_url LIKE 'anime_1794496813037%' LIMIT 5\",\"SELECT season_id,nomi,photo_url FROM season_db WHERE anime_id=9 LIMIT 3\"]", "ts": 64}
