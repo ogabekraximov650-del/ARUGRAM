@@ -155,6 +155,37 @@ if __name__ == "__main__":
         # `::` va `##[` Actions log buyruqlari sifatida yashirilmasin.
         safe = str(t).replace("##[", "# [").replace("::", ": :")
         print(f"== kick HTTP {c}\n{safe[:6000]}")
+    elif mode == "unstick":
+        # Ikkinchi akkauntdagi repoda qotgan (25 daqiqadan eski, tugamagan)
+        # anibla.yml runlarini bekor qiladi va workflow'ni qayta ishga tushiradi.
+        tok = os.environ.get("GH2", "")
+        if not tok:
+            raise SystemExit("GH2 bo'sh — gh2.enc ochilmadi")
+        repo = os.environ.get("GH2_REPO", "aniraxuzuser/avtoencode")
+        g = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+        c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/anibla.yml/runs?per_page=10", headers=g)
+        runs = json.loads(t).get("workflow_runs", [])
+        import time as _t
+        now = _t.time()
+        for r in runs:
+            if r.get("status") == "completed":
+                continue
+            started = r.get("run_started_at") or r.get("created_at") or ""
+            age = 0
+            if started:
+                from datetime import datetime, timezone
+                dt = datetime.fromisoformat(started.replace("Z", "+00:00"))
+                age = now - dt.timestamp()
+            print(f"run {r['id']}: {r['status']}/{r.get('conclusion')} age={int(age)}s")
+            if age > 25 * 60:
+                try:
+                    c, t = http(f"https://api.github.com/repos/{repo}/actions/runs/{r['id']}/cancel", "POST", headers=g)
+                    print(f"  cancel -> HTTP {c}")
+                except Exception as x:  # noqa: BLE001
+                    print(f"  cancel xato: {x!r}")
+        c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/anibla.yml/dispatches", "POST",
+                    {"ref": "main"}, g)
+        print(f"dispatch -> HTTP {c}")
     elif mode == "queue":
         cmd_queue(jwt, a1)
     else:
