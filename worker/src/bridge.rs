@@ -57,6 +57,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "purge_run" => purge_run(env, &b).await,
         "tgfiles" => tgfiles(env, &b).await,
         "anime_upd" => anime_upd(env, &b).await,
+        "sqlq" => sqlq(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
@@ -343,6 +344,27 @@ async fn anime_upd(env: &Env, b: &Value) -> Result<Response> {
     args.push(TursoArg::int(aid));
     turso_exec(env, &format!("UPDATE anime_db SET {} WHERE id=?", sets.join(", ")), args).await?;
     ok(json!({"ok": true, "anime_id": aid, "updated": sets.len()}))
+}
+
+/// Agent SQL (diagnoz/tahrir): {q}. Faqat SELECT va UPDATE; boshqa hamma narsa rad.
+async fn sqlq(env: &Env, b: &Value) -> Result<Response> {
+    let q = b["q"].as_str().unwrap_or("").trim().to_string();
+    let ql = q.to_ascii_lowercase();
+    if !(ql.starts_with("select") || ql.starts_with("update")) {
+        return json_resp(&json!({"error": "faqat SELECT yoki UPDATE"}), 400);
+    }
+    if [";", "--", "/*"].iter().any(|s| q.contains(s)) {
+        return json_resp(&json!({"error": "ko'p bayonotlar taqiqlangan"}), 400);
+    }
+    if ql.starts_with("select") && !ql.contains("limit") {
+        return json_resp(&json!({"error": "SELECT LIMIT bilan kerak"}), 400);
+    }
+    let r = turso_exec(env, &q, vec![]).await?;
+    if ql.starts_with("select") {
+        ok(json!({"ok": true, "rows": rows_of(&r)}))
+    } else {
+        ok(json!({"ok": true}))
+    }
 }
 
 /// Diapazonni tozalash (agent): {anime, season, from, to, limit?} — purge::run_range.

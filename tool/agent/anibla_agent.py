@@ -403,6 +403,31 @@ def cmd_animeupd(aid, fields):
     print(json.dumps(d, ensure_ascii=False)[:300])
 
 
+def cmd_sql(q):
+    d = bridge("sqlq", {"q": q})
+    print(json.dumps(d, ensure_ascii=False)[:4000])
+
+
+def cmd_fixanime(aid):
+    # Anime 13: tarjimon + poster tashxisi va tuzatish.
+    aid = int(aid)
+    for q in [f"SELECT id,name,photo_url,translator_id,davlat,janri FROM anime_db WHERE id={aid} LIMIT 1",
+              f"SELECT season_id,bolim_id,photo_url,nomi,yili,turi FROM season_db WHERE anime_id={aid} LIMIT 10",
+              "SELECT id,name FROM translator_db LIMIT 20"]:
+        print("Q:", json.dumps(bridge("sqlq", {"q": q}), ensure_ascii=False)[:1500])
+    # poster URL holati
+    d = bridge("sqlq", {"q": f"SELECT photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    rows = d.get("rows", [])
+    if rows:
+        pu = (rows[0].get("photo_url") or "").strip()
+        if pu:
+            try:
+                c, t = http(pu)
+                print(f"POSTER {pu[:80]} -> HTTP {c} ({len(t)} bayt)")
+            except urllib.error.HTTPError as e:
+                print(f"POSTER {pu[:80]} -> HTTP {e.code} (XATO)")
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -675,6 +700,10 @@ if __name__ == "__main__":
         cmd_addanime(jwt, a1, a2)
     elif mode == "animeupd":
         cmd_animeupd(a1, a2)
+    elif mode == "sql":
+        cmd_sql(a1)
+    elif mode == "fixanime":
+        cmd_fixanime(a1)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
