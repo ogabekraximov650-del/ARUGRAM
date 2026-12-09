@@ -41,11 +41,12 @@ jobs:
           MODE: ${{ github.event.inputs.mode }}
           ARG1: ${{ github.event.inputs.arg1 }}
           ARG2: ${{ github.event.inputs.arg2 }}
+          ARG3: ${{ github.event.inputs.arg3 }}
         run: |
           # Buyruq: dispatch inputlari yoki push'dagi `ci/agent_cmd.json`.
           if [ -z "$MODE" ] && [ -f ci/agent_cmd.json ]; then
-            readarray -t A < <(python3 -c "import json,sys; d=json.load(open('ci/agent_cmd.json')); print(d.get('mode','probe')); print(d.get('arg1','')); print(d.get('arg2',''))")
-            MODE="${A[0]}"; ARG1="${A[1]}"; ARG2="${A[2]}"
+            readarray -t A < <(python3 -c "import json,sys; d=json.load(open('ci/agent_cmd.json')); print(d.get('mode','probe')); print(d.get('arg1','')); print(d.get('arg2','')); print(d.get('arg3',''))")
+            MODE="${A[0]}"; ARG1="${A[1]}"; ARG2="${A[2]}"; ARG3="${A[3]}"
           fi
           # JWT va ikkinchi akkaunt tokeni: shifrlangan fayllardan (kalit — ENCODE_TOKEN).
           K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
@@ -57,4 +58,4 @@ jobs:
             GH2=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/gh2.enc 2>/dev/null || true)
             export GH2
           fi
-          python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2"
+          python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
