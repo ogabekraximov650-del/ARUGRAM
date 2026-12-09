@@ -155,6 +155,93 @@ def cmd_batch(jwt, slug, rng, target):
     print(f"TAYYOR: {ok_n}/{end - start + 1}")
 
 
+def _ep_map(slug, season_slug):
+    """fasl -> {raqam: qism-slug}"""
+    eps = anibla(f"episodes/{enc(slug)}/{enc(season_slug)}?view=compact")
+    epr = eps.get("data", [])
+    if isinstance(epr, dict):
+        epr = epr.get("rows", [])
+    m = {}
+    for e in epr:
+        n = e.get("number") or e.get("episode_number")
+        if n is None:
+            try:
+                n = int(str(e.get("slug", "")).strip("-epq"))
+            except ValueError:
+                continue
+        m[int(n)] = e.get("slug")
+    return m
+
+
+def _playlist_dur(master):
+    """HLS master -> birinchi variant playlistining umumiy davomiyligi (sek)."""
+    c, t = http(master)
+    if c != 200:
+        return -1.0
+    variant = ""
+    for ln in t.decode(errors="replace").splitlines():
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            variant = ln
+            break
+    if not variant:
+        return -1.0
+    vurl = urllib.parse.urljoin(master, variant)
+    c2, t2 = http(vurl)
+    if c2 != 200:
+        return -1.0
+    tot = 0.0
+    for ln in t2.decode(errors="replace").splitlines():
+        ln = ln.strip()
+        if ln.startswith("#EXTINF:"):
+            try:
+                tot += float(ln.split(":", 1)[1].split(",")[0])
+            except ValueError:
+                pass
+    return tot
+
+
+def cmd_checkdur(jwt, slug, rng):
+    """Diapazondagi har qism: URL va haqiqiy davomiylik (30s filler aniqlash)."""
+    start, end = (int(x) for x in rng.split("-"))
+    ss = anibla(f"seasons/{enc(slug)}")
+    seasons = ss.get("data", [])
+    if isinstance(seasons, dict):
+        seasons = seasons.get("rows", [])
+    by_num, used = {}, ""
+    for so in seasons:
+        m = _ep_map(slug, so.get("slug"))
+        if start in m and end in m:
+            by_num, used = m, so.get("slug")
+            break
+    if not by_num:
+        raise SystemExit(f"{start}-{end} topilmadi")
+    print(f"fasl '{used}'")
+    urls = {}
+    for n in range(start, end + 1):
+        es = by_num.get(n)
+        if not es:
+            print(f"#{n}: YO'Q")
+            continue
+        try:
+            det = anibla(f"episodes/{enc(slug)}/{enc(used)}/{enc(es)}", jwt)
+            master = _master((det.get("data") or {}).get("video", ""))
+        except Exception as x:  # noqa: BLE001
+            print(f"#{n}: xato {x!r}")
+            continue
+        if not master:
+            print(f"#{n}: video yo'q")
+            continue
+        d = _playlist_dur(master)
+        urls.setdefault(master, []).append(n)
+        tail = master.split("/")[-1][:40]
+        print(f"#{n}: {d:.0f}s  {tail}")
+    print("== bir xil URL guruhlari:")
+    for u, ns in urls.items():
+        if len(ns) > 1:
+            print(f"  {len(ns)} qism bir xil: {ns[:15]}... -> {u[:80]}")
+
+
 def cmd_movie(jwt, slug, target):
     # Film: movies/<slug> -> video -> master -> navbat (target: "9/6/1").
     det = anibla(f"movies/{enc(slug)}", jwt)
@@ -345,6 +432,8 @@ if __name__ == "__main__":
         cmd_peakspeed(a1, a2)
     elif mode == "batch":
         cmd_batch(jwt, a1, a2, a3)
+    elif mode == "checkdur":
+        cmd_checkdur(jwt, a1, a2)
     elif mode == "movie":
         cmd_movie(jwt, a1, a2)
     elif mode == "info":
