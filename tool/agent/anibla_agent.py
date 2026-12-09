@@ -1,0 +1,144 @@
+"""Vaqtincha agent: AniBla qismlarini tekshirish va navbatga qo'yish (Actions'dan).
+
+Tarmoqfaqat Actions runner'da ochiq, shu sabab bridge va anibla.uz
+so'rovlari shu skript orqali ketadi:
+
+  probe  — token ulash + "Avatar" qidiruvi (AniBla) + bizning ilovadagi mos animelar
+  show   — slug -> fasllar/qismlar + har qismning video master m3u8 manzili
+  queue  — ro'yxatdagi qismlarni bridge `queue` bilan navbatga qo'yish
+
+Token (eyJ...) workflow inputida beriladi — bridge'ga yoziladi (shifrlangan).
+"""
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+SITE = "https://anibla.uz"
+API = SITE + "/api/backend/api/v1"
+API_BASE = os.environ.get("API_BASE") or "https://arumediatv.uzcom.workers.dev"
+BRIDGE = API_BASE.rstrip("/") + "/api/bridge"
+ET = os.environ["ENCODE_TOKEN"]
+
+
+def http(url, method="GET", body=None, headers=None):
+    h = {"User-Agent": "Mozilla/5.0 (arumediatv-agent)"}
+    if headers:
+        h.update(headers)
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=h, method=method)
+    with urllib.request.urlopen(req, timeout=90) as r:
+        return r.status, r.read().decode()
+
+
+def bridge(act, payload):
+    c, t = http(BRIDGE, "POST", {"act": act, **payload}, {"X-Encode-Token": ET})
+    print(f"== bridge {act} -> HTTP {c}")
+    try:
+        return json.loads(t)
+    except ValueError:
+        print(t[:2000])
+        return {}
+
+
+def anibla(path, token=None):
+    h = {}
+    if token:
+        h["Cookie"] = "access_token=" + token
+    c, t = http(API + "/" + path, headers=h)
+    if c != 200:
+        raise SystemExit(f"anibla HTTP {c}: {t[:300]}")
+    return json.loads(t)
+
+
+def enc(s):
+    return urllib.parse.quote(s, safe="-_.~")
+
+
+def cmd_probe(jwt, arg):
+    d = bridge("token", {"token": jwt})
+    print("token:", json.dumps(d, ensure_ascii=False))
+    q = arg or "avatar"
+    m = anibla(f"media/mobile?search={enc(q)}&limit=30&page=1")
+    rows = m.get("data") if isinstance(m.get("data"), list) else m.get("data", {}).get("rows", [])
+    if not rows and isinstance(m.get("data"), dict):
+        rows = m["data"].get("data", [])
+    print(f"== AniBla qidiruv '{q}': {len(rows)} natija")
+    for it in rows:
+        print(json.dumps({
+            "name": it.get("name") or it.get("title"),
+            "orig": it.get("original_name"),
+            "year": it.get("year") or (it.get("date") or "")[:4],
+            "kind": it.get("kind") or it.get("type"),
+            "slug": it.get("slug"),
+        }, ensure_ascii=False))
+    d2 = bridge("anime_list", {"q": q})
+    print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
+
+
+def cmd_show(jwt, slug, season=None):
+    ss = anibla(f"seasons/{enc(slug)}")
+    seasons = ss.get("data", [])
+    if isinstance(seasons, dict):
+        seasons = seasons.get("rows", [])
+    print("== Fasllar:", json.dumps(seasons, ensure_ascii=False)[:2000])
+    sl = season or (seasons[0].get("slug") if seasons else "")
+    eps = anibla(f"episodes/{enc(slug)}/{enc(sl)}?view=compact")
+    epr = eps.get("data", [])
+    if isinstance(epr, dict):
+        epr = epr.get("rows", [])
+    print(f"== Fasl '{sl}': {len(epr)} qism")
+    out = []
+    for e in epr:
+        row = {"n": e.get("number") or e.get("episode_number"), "slug": e.get("slug"), "name": e.get("name")}
+        try:
+            det = anibla(f"episodes/{enc(slug)}/{enc(sl)}/{enc(e['slug'])}", jwt)
+            dv = det.get("data", {})
+            row["video"] = dv.get("video", "")
+        except SystemExit as x:
+            row["err"] = str(x)
+        except Exception as x:  # noqa: BLE001
+            row["err"] = repr(x)
+        if row.get("video"):
+            sep = "&" if "?" in row["video"] else "?"
+            try:
+                c, t = http(row["video"] + sep + "format=api")
+                master = json.loads(t).get("file", "")
+                row["master"] = urllib.parse.urljoin(row["video"], master) if master else ""
+            except Exception as x:  # noqa: BLE001
+                row["err"] = f"m3u8: {x!r}"
+        out.append(row)
+        print(json.dumps(row, ensure_ascii=False))
+
+
+def cmd_queue(jwt, payload):
+    items = json.loads(payload)
+    ok_n = 0
+    for it in items:
+        d = bridge("queue", it)
+        if d.get("ok"):
+            ok_n += 1
+        else:
+            print("XATO:", json.dumps(it, ensure_ascii=False), "->", json.dumps(d, ensure_ascii=False))
+    print(f"navbatga qo'yildi: {ok_n}/{len(items)}")
+    d = bridge("status", {})
+    print("holat:", json.dumps(d, ensure_ascii=False)[:1500])
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "probe"
+    jwt = os.environ.get("ANIBLA_JWT", "")
+    a1 = sys.argv[2] if len(sys.argv) > 2 else ""
+    a2 = sys.argv[3] if len(sys.argv) > 3 else ""
+    if mode == "probe":
+        cmd_probe(jwt, a1)
+    elif mode == "show":
+        cmd_show(jwt, a1, a2 or None)
+    elif mode == "queue":
+        cmd_queue(jwt, a1)
+    else:
+        raise SystemExit(f"noma'lum rejim: {mode}")

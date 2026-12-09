@@ -1,0 +1,50 @@
+name: Anibla agent
+
+# VAQTINCHA: agent (kod yordamchisi) AniBla qismlarini tekshirish va
+# navbatga qo'yish uchun. Tarmoq faqat Actions runner'da ochiq.
+# Ishlatib bo'lgach o'chirib qo'yish mumkin.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'probe | show | queue'
+        required: true
+        default: 'probe'
+      arg1:
+        description: 'probe: qidiruv; show: slug; queue: JSON ro\u0027yxat'
+        required: false
+        default: ''
+      arg2:
+        description: 'show: fasl slugi (ixtiyoriy)'
+        required: false
+        default: ''
+      jwt:
+        description: 'AniBla JWT (eyJ...) — bridgega yoziladi'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      API_BASE: ${{ secrets.API_BASE || 'https://arumediatv.uzcom.workers.dev' }}
+      ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+      ANIBLA_JWT: ${{ github.event.inputs.jwt }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Ishga tushirish
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          ARG1: ${{ github.event.inputs.arg1 }}
+          ARG2: ${{ github.event.inputs.arg2 }}
+        run: python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2"
