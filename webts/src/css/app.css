@@ -1,0 +1,483 @@
+/* ARUmediaTV — Telegram Mini App.
+ *
+ * Hamma o'lcham va rang ilovaning Flutter kodidan AYNAN olingan
+ * (`lib/widgets/glass.dart` -> AppColors, `lib/screens/*`). Flutter'dagi
+ * 1 dp = CSS'dagi 1 px (Android WebView'da ham shunday). */
+
+:root {
+  --bg: #0A0A0C;
+  --surface: #101012;
+  --card: #151517;
+  --card-alt: #1B1B1E;
+  --accent: #C2410C;
+  --accent2: #E2620F;
+  --accent3: #FFC93C;
+  --accent-tint: #281914;
+  --border: rgba(255, 255, 255, 0.06);       /* 0x0F */
+  --border-bright: rgba(255, 255, 255, 0.10); /* 0x1A */
+  --text: #F2F2F3;
+  --text-dim: #9A9AA0;
+  --text-faint: #6B6B70;
+  --success: #4ADE80;
+  --gold: #FFC93C;
+  --danger: #E5484D;
+  --telegram: #229ED9;
+
+  /* Xavfsiz hudud: Telegram (8.0+) o'z o'zgaruvchilarini beradi. */
+  /* Yuqori chekinish FAQAT Telegram to'liq ekran rejimida (`app.js -> applyInsets`):
+     oddiy rejimda Telegram o'z sarlavhasini o'zi chizadi, chekinish ikki marta qo'shilmasin. */
+  --safe-top: 0px;
+  --content-top: 0px;
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+}
+
+/* Shriftlar O'ZIMIZDA (assets/fonts): Google Fonts'ga bog'liq emas — u sekin/bloklangan tarmoqda butun sahifani 40+ soniya ushlab turardi. */
+@font-face { font-family: 'Roboto'; font-style: normal; font-weight: 400 900; font-display: swap; src: url('assets/fonts/roboto-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Roboto'; font-style: normal; font-weight: 400 900; font-display: swap; src: url('assets/fonts/roboto-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Roboto'; font-style: normal; font-weight: 400 900; font-display: swap; src: url('assets/fonts/roboto-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Ikonkalar: faqat kerakli o'qlar (opsz 24, wght 400, FILL 0..1, GRAD 0) — 1.4 MB o'rniga 0.5 MB. */
+@font-face { font-family: 'Material Symbols Rounded'; font-style: normal; font-weight: 400; font-display: block; src: url('assets/fonts/material-symbols-rounded.woff2') format('woff2'); }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button, a, [role="button"], .tap, .nav-item, .icon-btn, .btn { touch-action: manipulation; }
+
+@font-face {
+  font-family: 'TgEmoji'; src: url('assets/TgEmoji.ttf') format('truetype'); font-display: swap;
+  /* Faqat emoji belgilar; qator balandligini buzmasin */
+  unicode-range: U+1F000-1FAFF, U+2190-21FF, U+2300-23FF, U+25A0-25FF, U+2600-27BF, U+2900-297F, U+2B00-2BFF, U+3030, U+303D, U+3297, U+3299, U+00A9, U+00AE, U+203C, U+2049, U+2122, U+2139, U+FE0F, U+200D, U+20E3;
+  ascent-override: 93%; descent-override: 22%; line-gap-override: 0%;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Roboto', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body { overflow: hidden; }
+
+#app { position: fixed; inset: 0; background: var(--bg); }
+
+/* ── Ikonkalar (Flutter `Icons.*_rounded`) ───────────────────── */
+.ic {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+}
+.ic.fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+/* ── Sahifalar (IndexedStack) ────────────────────────────────── */
+.pages { position: absolute; inset: 0; padding-top: calc(var(--safe-top) + var(--content-top)); }
+.page {
+  position: absolute;
+  inset: calc(var(--safe-top) + var(--content-top)) 0 0 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  visibility: hidden;
+}
+.page.active { visibility: visible; }
+.page::-webkit-scrollbar { display: none; }
+
+/* ── Pastki navigatsiya (`root_screen.dart` -> _BottomNav) ───── */
+.bottom-nav-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* chekinish: kamida 26 + 12 */
+  padding-bottom: calc(max(var(--safe-bottom), 26px) + 12px);
+  pointer-events: none;
+}
+.bottom-nav {
+  pointer-events: auto;
+  margin: 0 16px;
+  padding: 10px 6px;
+  background: var(--surface);
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
+}
+.bottom-nav-inner { position: relative; height: 52px; display: flex; }
+.nav-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 20px;
+  background: linear-gradient(to bottom right, var(--accent), var(--accent2));
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.35);
+  will-change: transform;
+}
+.nav-item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.nav-item .ic { font-size: 22px; width: 22px; height: 22px; will-change: transform; }
+.nav-icon { position: relative; display: inline-block; }
+.nav-dot {
+  position: absolute;
+  right: -2px;
+  top: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1.4px solid #fff;
+  display: none;
+}
+.nav-label-clip { overflow: hidden; width: 100%; text-align: center; }
+.nav-label {
+  padding-top: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Bosh sahifa (`home_screen.dart`) ────────────────────────── */
+.home-head { display: flex; align-items: center; padding: 16px 16px 4px 16px; }
+.home-head.p20 { padding-left: 20px; padding-right: 20px; }
+.home-head .ph-title { font-size: 24px; font-weight: 900; line-height: normal; color: #fff; }
+.home-head .ph-title .m { color: var(--accent2); }
+.home-head .sub { margin-top: 2px; font-size: 13px; color: rgba(255, 255, 255, 0.45); line-height: normal; }
+.home-head .spacer { flex: 1; }
+.bell {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-head + .section-title { padding-bottom: 14px; }
+.bell .ic { font-size: 22px; color: rgba(255, 255, 255, 0.7); }
+.section-title { padding: 12px 20px 12px 20px; font-size: 18px; font-weight: 700; color: #fff; line-height: normal; }
+
+.center-box { height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.center-box .ic { font-size: 52px; color: rgba(255, 255, 255, 0.2); }
+.center-box .msg { margin-top: 12px; color: rgba(255, 255, 255, 0.4); font-size: 14px; }
+
+.grid {
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 14px;
+  row-gap: 14px;
+}
+.bottom-space { height: 120px; }
+
+/* Flutter `CircularProgressIndicator` (strokeWidth 2). */
+.spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Bo'lim kartochkasi (`SeasonCard`) ───────────────────────── */
+.tap { transition: transform 100ms linear; }
+.tap.down { transform: scale(0.95); }
+
+.season-card {
+  position: relative;
+  aspect-ratio: 0.65;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  cursor: pointer;
+}
+.season-card .ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.season-card .ph .ph-l { font-size: 84px; font-weight: 900; color: rgba(255, 255, 255, 0.16); line-height: 1; }
+.season-card .ph .ic { font-size: 36px; color: rgba(255, 255, 255, 0.38); }
+.season-card img.poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.season-card img.poster.ok { opacity: 1; }
+/* Tepa belgilar (Android `SeasonCard`): chap ustun — tarjimon logotipi + yosh; o'ng ustun — baho, ko'rishlar, "Pullik". */
+.badges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; align-items: flex-start; }
+.badges .bcol { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.badges .bcol.end { align-items: flex-end; }
+.tr-logo {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block;
+  border: 1.5px solid rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.35);
+}
+
+.card-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 10px;
+}
+.card-badge .ic { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.card-badge .ic.gold { color: var(--gold); }
+.card-badge span.t { margin-left: 3px; color: #fff; font-size: 10.5px; font-weight: 700; line-height: normal; }
+
+.age-badge {
+  padding: 2.5px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: normal;
+}
+
+.paid-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px 7px;
+  background: rgba(0, 0, 0, 0.62);
+  border-radius: 7px;
+  border: 1px solid rgba(255, 201, 60, 0.7);
+}
+.paid-badge.compact { padding: 3px 4px; }
+.paid-badge .ic { font-size: 12px; color: var(--gold); }
+.paid-badge.compact .ic { font-size: 13px; }
+.paid-badge span.t { margin-left: 3px; color: var(--gold); font-size: 10.5px; font-weight: 800; line-height: normal; }
+
+.card-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 10px 10px 10px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.65) 45%, rgba(0, 0, 0, 0.88) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.card-foot .tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  line-height: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-foot .name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 17px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* ── Vaqtinchalik sahifa (keyingi bosqichlar) ────────────────── */
+.soon { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 140px; }
+.soon .ic { font-size: 52px; color: rgba(255, 255, 255, 0.2); }
+.soon .msg { margin-top: 12px; color: rgba(255, 255, 255, 0.4); font-size: 14px; }
+
+/* ── Xabar (SnackBar o'rnida) ────────────────────────────────── */
+.toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(max(var(--safe-bottom), 26px) + 12px + 72px + 12px);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card-alt);
+  border: 1px solid var(--border-bright);
+  color: var(--text);
+  font-size: 14px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms, transform 180ms;
+  pointer-events: none;
+  z-index: 50;
+}
+.toast.show { opacity: 1; transform: none; }
+
+/* ── Telegram'dan tashqarida ochilganda ──────────────────────── */
+.gate { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+.gate img { height: 40px; margin-bottom: 18px; }
+.gate .msg { color: rgba(255, 255, 255, 0.6); font-size: 14.5px; line-height: 1.45; }
+
+/* ── Ekranlar steki (router.js) ──────────────────────────────── */
+.route {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: var(--bg);
+  overflow: hidden;
+  padding-top: calc(var(--safe-top) + var(--content-top));
+  display: flex;
+  flex-direction: column;
+}
+.route-fade { opacity: 0; transition: opacity 300ms cubic-bezier(0.215, 0.61, 0.355, 1); }
+.route-fade.in { opacity: 1; }
+.route-slide { will-change: transform; transform: translateX(100%); transition: transform 280ms cubic-bezier(0.2, 0, 0, 1); }
+.route-slide.in { transform: none; }
+.route.out { opacity: 0; transition: opacity 200ms; }
+.route-slide.out { transform: translateX(30%); opacity: 0; transition: transform 220ms, opacity 220ms; }
+.route .scroll { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.route .scroll::-webkit-scrollbar { display: none; }
+
+/* ── AppBar (Material 3, fon shaffof) ────────────────────────── */
+.appbar { height: 56px; display: flex; align-items: center; flex-shrink: 0; padding: 0 4px; }
+.appbar-back { margin-right: 4px; }
+.appbar-title { flex: 1; min-width: 0; padding-left: 12px; }
+.appbar-back + .appbar-title { padding-left: 4px; }
+.appbar-title .t { font-size: 18px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-title .s { font-size: 12px; color: rgba(255, 255, 255, 0.5); margin-top: 1px; }
+.appbar-actions { display: flex; align-items: center; }
+.icon-btn {
+  width: 48px; height: 48px; border: 0; background: transparent; color: #fff;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; position: relative; overflow: hidden; padding: 0;
+}
+.icon-btn:active { background: rgba(255, 255, 255, 0.08); }
+
+/* ── Glass ───────────────────────────────────────────────────── */
+.glass { background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+.glass-lite { background: var(--card-alt); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+.accent-card { background: var(--card); border: 1px solid rgba(194, 65, 12, 0.35); border-radius: 22px; overflow: hidden; }
+
+.empty-glass { padding-top: 90px; display: flex; justify-content: center; }
+.empty-glass .glass { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: calc(100% - 32px); }
+.empty-glass .eg-t { margin-top: 12px; color: rgba(255, 255, 255, 0.7); font-size: 14px; }
+.empty-glass .eg-s { margin-top: 6px; color: rgba(255, 255, 255, 0.4); font-size: 12.5px; }
+
+/* ── Tugmalar ────────────────────────────────────────────────── */
+.btn {
+  border: 0; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 500;
+  height: 40px; padding: 0 24px; border-radius: 20px; letter-spacing: 0.1px;
+  position: relative; overflow: hidden;
+}
+.btn-filled { background: var(--accent); color: #fff; }
+.btn-filled:disabled { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.38); }
+.btn-text { background: transparent; color: var(--accent2); padding: 0 12px; }
+.btn-outline { background: transparent; color: var(--accent2); border: 1px solid rgba(255, 255, 255, 0.24); }
+.btn.danger { color: var(--danger); }
+.btn-filled.danger { background: var(--danger); color: #fff; }
+.btn.block { width: 100%; }
+.btn:active { filter: brightness(1.12); }
+
+/* InkWell to'lqini */
+.ink { position: relative; overflow: hidden; }
+.ink-wave {
+  position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.12);
+  transform: scale(0); will-change: transform, opacity; animation: inkwave 550ms ease-out forwards; pointer-events: none;
+}
+@keyframes inkwave { to { transform: scale(1); opacity: 0; } }
+
+/* ── Matn maydoni ────────────────────────────────────────────── */
+.field {
+  width: 100%; height: 48px; border-radius: 14px; border: 1px solid var(--border-bright);
+  background: var(--card-alt); color: var(--text); font: inherit; font-size: 15px; padding: 0 14px;
+  outline: none; user-select: text; -webkit-user-select: text;
+}
+.field:focus { border-color: var(--accent); }
+textarea.field { height: auto; min-height: 96px; padding: 12px 14px; resize: none; line-height: 1.45; }
+
+/* ── Dialog ──────────────────────────────────────────────────── */
+.dlg-wrap {
+  position: absolute; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.54);
+  display: flex; align-items: center; justify-content: center; padding: 0 28px;
+  opacity: 0; transition: opacity 160ms;
+}
+.dlg-wrap.in { opacity: 1; }
+.dlg {
+  width: 100%; max-width: 420px; max-height: 86vh; overflow-y: auto; background: var(--card);
+  border: 1px solid var(--border); border-radius: 22px; padding: 22px 22px 16px;
+  transform: scale(0.96); transition: transform 160ms;
+}
+.dlg-wrap.in .dlg { transform: none; }
+.dlg-title { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 12px; }
+.dlg-text { color: rgba(255, 255, 255, 0.78); font-size: 14.5px; line-height: 1.45; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 18px; flex-wrap: wrap; }
+
+/* ── Pastki oyna (bottom sheet) ──────────────────────────────── */
+.sheet-wrap {
+  position: absolute; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.54);
+  display: flex; align-items: flex-end; opacity: 0; transition: opacity 200ms;
+}
+.sheet-wrap.in { opacity: 1; }
+.sheet {
+  width: 100%; max-height: 88vh; overflow-y: auto; background: var(--surface);
+  border-radius: 28px 28px 0 0; border-top: 1px solid var(--border);
+  padding: 0 0 calc(var(--safe-bottom) + 12px); transform: translateY(100%);
+  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+.sheet-wrap.in .sheet { transform: none; }
+.sheet-handle { width: 32px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); margin: 12px auto 10px; }
+
+/* ── Avatar ──────────────────────────────────────────────────── */
+.avatar {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; overflow: hidden; flex-shrink: 0; color: #fff; font-weight: 700;
+  background: linear-gradient(to bottom right, var(--accent), var(--accent2));
+}
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+
+.card-corner { position: absolute; top: 8px; right: 8px; }
+.paid-badge.compact { padding: 3px 4px; }
+
+/* Ro'yxat qatori (ListTile o'xshash) */
+.tile { display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; }
+.tile .tile-main { flex: 1; min-width: 0; }
+.tile .tile-t { font-size: 15px; color: #fff; }
+.tile .tile-s { font-size: 12.5px; color: rgba(255, 255, 255, 0.5); margin-top: 2px; }
+.section-label { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255, 255, 255, 0.45); padding: 0 4px; }
+
+/* Switch (Material) */
+.switch { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch .tr { position: absolute; inset: 0; border-radius: 16px; background: var(--card-alt); border: 2px solid rgba(255, 255, 255, 0.4); transition: background 150ms, border-color 150ms; }
+.switch .th { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); transition: all 150ms; }
+.switch input:checked + .tr { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .tr + .th { left: 24px; top: 4px; width: 24px; height: 24px; background: #fff; }
+
+input, textarea { font-family: inherit; }
+.emj, .tge-cell, input, textarea { font-family: 'Roboto', 'TgEmoji', sans-serif; }
+
