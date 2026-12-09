@@ -643,7 +643,7 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
         return;
     };
     let text = watch_text(&season);
-    // Admin uchun test sayt (`webts/`), qolganlar — oddiy sayt.
+    // Mini App havolasi — hammaga asosiy sayt (`arumediatv.pages.dev`).
     let web = tma::web_url_for(chat);
     let url = match e {
         Some(e) => format!("{}/?w={a}_{s}_{e}", web),

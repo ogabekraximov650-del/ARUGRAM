@@ -4584,7 +4584,7 @@ async fn tg_send(env: &Env, chat_id: i64, text: &str) {
 /// Yordam xabari + Mini App'ni ochadigan tugma (`tma.rs`). Chat
 /// pastidagi menyu tugmasi ham Mini App'ni ochadigan qilinadi.
 async fn tg_send_help(env: &Env, chat_id: i64) {
-    // Admin uchun test sayt (`webts/` → arumediatvtest.pages.dev), qolganlar — oddiy sayt.
+    // Mini App tugma — hammaga asosiy sayt (`arumediatv.pages.dev`).
     let _ = tg_api(env, "setChatMenuButton", json!({
         "chat_id": chat_id,
         "menu_button": {"type": "web_app", "text": "ARUmediaTV", "web_app": {"url": tma::web_url_for(chat_id)}},

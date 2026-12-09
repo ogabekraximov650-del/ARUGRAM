@@ -63,7 +63,6 @@
   flex: 1; min-width: 0; display: flex; align-items: center; padding: 6px 12px; border-radius: 30px;
   background: #1B1B1E; border: 1px solid var(--border-bright);
 }
-.cm-field .tge-btn { margin-bottom: 0; }
 .cm-field textarea {
   flex: 1; min-width: 0; margin-left: 8px; resize: none; border: 0; outline: none; background: transparent; color: #fff; font: inherit;
   font-size: 17px; line-height: 24px; padding: 10px 0; height: 44px; overflow-y: auto;

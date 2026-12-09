@@ -56,7 +56,7 @@
 .pkd-grid { display: grid; gap: 8px; margin-top: 14px; }
 .pkd-cell { aspect-ratio: 1; padding: 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .pkd-cell img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.pk-em { text-align: center; font-size: 26px; margin-top: 10px; font-family: 'Roboto', 'TgEmoji', sans-serif; }
+.pk-em { text-align: center; font-size: 26px; margin-top: 10px; font-family: 'Roboto', sans-serif; }
 /* Bosib turganda katta ko'rinish + menyu */
 .pkp-wrap { position: absolute; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.72); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 160ms; }
 .pkp-wrap.in { opacity: 1; }
@@ -72,6 +72,8 @@
 /* To'plamga qo'shish oynasi (`pack_add_screen.dart`) */
 .pka-in { padding: 4px 16px 0; }
 .pka-lim { color: rgba(255, 255, 255, 0.55); font-size: 12.5px; line-height: 1.45; margin: 0 4px 12px; }
+.pka-emin { padding: 0 16px 14px; }
+.pka-emin input { width: 100%; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--border); color: #fff; font-size: 22px; text-align: center; outline: none; }
 .pka-card { display: flex; gap: 12px; padding: 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); }
 .pka-prev { width: 96px; height: 96px; flex-shrink: 0; border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, 0.06); display: flex; align-items: center; justify-content: center; }
 .pka-prev img, .pka-prev video { width: 100%; height: 100%; object-fit: contain; }
@@ -84,7 +86,7 @@
 .pka-meta .st.failed { color: #E5484D; } .pka-meta .st.done { color: #4ADE80; }
 .pka-chip { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.75); font-size: 13px; cursor: pointer; }
 .pka-chip.off { background: rgba(255, 255, 255, 0.04); cursor: default; }
-.pka-chip .em { font-size: 19px; line-height: 1; font-family: 'Roboto', 'TgEmoji', sans-serif; }
+.pka-chip .em { font-size: 19px; line-height: 1; font-family: 'Roboto', sans-serif; }
 .pka-trim { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); }
 .pka-trim .row { display: flex; justify-content: space-between; color: rgba(255, 255, 255, 0.7); font-size: 13px; margin-top: 4px; }
 .pka-trim .row b { color: #fff; font-weight: 600; }

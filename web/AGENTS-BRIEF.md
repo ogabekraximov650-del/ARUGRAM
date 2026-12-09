@@ -1,5 +1,11 @@
 # Mini App ekranlarini ko'chirish — umumiy qoidalar (ichki hujjat)
 
+> NOTE (2026-12-09): bu papka endi ASOSIY Mini App kodi — to'liq TypeScript.
+> (Eski JS nusxa o'chirildi, `webts/` shu yerga ko'chirildi.) Barcha `src/js/*.ts`
+> — TypeScript; `tsc --noEmit` 0 xato bilan o'tishi SHART (deploy workflow'da
+> gate). Build `node build.mjs` (esbuild). Deploy — `arumediatv.pages.dev`
+> (`.github/workflows/deploy-web.yml`).
+
 Maqsad: Flutter ilovadagi (`lib/`) ekranlarni `web/src/` dagi Telegram Mini App'ga
 "ikki tomchi suvdek" ko'chirish: AYNAN o'sha ranglar, o'lchamlar (Flutter dp = CSS px),
 oraliqlar, burchaklar, shrift o'lchamlari/qalinligi, ikonkalar, matnlar (o'zbekcha, harfma-harf),

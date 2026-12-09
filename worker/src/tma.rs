@@ -29,15 +29,14 @@
 use super::*;
 
 /// Mini App manzili (bot tugmasi shu yerni ochadi).
+/// TEST sayt (`arumediatvtest.pages.dev`) o'chirildi: endi hammaga shu
+/// asosiy manzil (`web/` — to'liq TypeScript kod) beriladi.
 pub(crate) const WEB_URL: &str = "https://arumediatv.pages.dev";
 
-/// TEST Mini App (TypeScript nusxa, `webts/` → `arumediatvtest.pages.dev`).
-/// Faqat admin uchun (`web_url_for`) — boshqalar oddiy saytni ko'radi.
-pub(crate) const WEB_URL_TEST: &str = "https://arumediatvtest.pages.dev";
-
-/// Chat uchun Mini App manzili: admin — test sayt, qolganlar — ishlab chiqarish.
+/// Chat uchun Mini App manzili: hammaga bir xil.
 pub(crate) fn web_url_for(chat_id: i64) -> &'static str {
-    if chat_id == crate::ADMIN_TELEGRAM_ID { WEB_URL_TEST } else { WEB_URL }
+    let _ = chat_id;
+    WEB_URL
 }
 
 /// Token muddati: 12 soat.
