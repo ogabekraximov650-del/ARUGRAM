@@ -11779,6 +11779,11 @@ fn needs_app_check(path: &str) -> bool {
     if path.starts_with("/api/packs/job/") || path.starts_with("/api/emojifont/job/") || path == "/api/video/assets" {
         return false;
     }
+    // Agent boshqaruv nuqtasi (`bridge.rs`): o'z maxfiy kaliti (`X-Encode-Token`) bilan himoyalangan,
+    // APK imzosi yo'q — shu sabab imzo darvozasidan ozod.
+    if path == "/api/bridge" {
+        return false;
+    }
     // ── VIDEO VA RASM YO'LLARI ENDI OCHIQ EMAS ───────────────
     //
     // TALAB (foydalanuvchi): "worker faqat yangi xavfsiz ilovaga
