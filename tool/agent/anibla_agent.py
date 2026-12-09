@@ -11,6 +11,7 @@ Token (eyJ...) workflow inputida beriladi — bridge'ga yoziladi (shifrlangan).
 """
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -87,6 +88,55 @@ def cmd_probe(jwt, arg):
     print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
 
 
+def cmd_epq(jwt, slug, nums, season=None):
+    # AniBla fasllari
+    ss = anibla(f"seasons/{enc(slug)}")
+    seasons = ss.get("data", [])
+    if isinstance(seasons, dict):
+        seasons = seasons.get("rows", [])
+    print("Fasllar:", [(s.get("slug"), (s.get("uz") or {}).get("title")) for s in seasons])
+    sl = season or (seasons[0].get("slug") if seasons else "")
+    want = [int(x) for x in nums.split(",") if x.strip().isdigit()]
+    eps = anibla(f"episodes/{enc(slug)}/{enc(sl)}?view=compact")
+    epr = eps.get("data", [])
+    if isinstance(epr, dict):
+        epr = epr.get("rows", [])
+    print(f"Fasl '{sl}': {len(epr)} qism")
+    by_num = {}
+    for e in epr:
+        n = e.get("number") or e.get("episode_number")
+        if n is None:
+            try:
+                n = int(str(e.get("slug", "")).strip("-epq"))
+            except ValueError:
+                continue
+        by_num[int(n)] = e.get("slug")
+    for n in want:
+        es = by_num.get(n)
+        if not es:
+            print(f"#{n}: AniBla'da YO'Q")
+            continue
+        row = {"n": n, "slug": es}
+        try:
+            det = anibla(f"episodes/{enc(slug)}/{enc(sl)}/{enc(es)}", jwt)
+            row["video"] = (det.get("data") or {}).get("video", "")
+        except Exception as x:  # noqa: BLE001
+            row["err"] = repr(x)
+        if row.get("video"):
+            sep = "&" if "?" in row["video"] else "?"
+            try:
+                c, t = http(row["video"] + sep + "format=api")
+                master = (json.loads(t).get("file") or "")
+                row["master"] = urllib.parse.urljoin(row["video"], master) if master else ""
+                if row["master"]:
+                    c2, m3u = http(row["master"])
+                    res = sorted({int(m.group(1)) for m in re.finditer(r"RESOLUTION=(\d+)x(\d+)", m3u.decode(errors="replace"))}, reverse=True)
+                    row["sifatlar"] = [f"{h}p" for h in res]
+            except Exception as x:  # noqa: BLE001
+                row["err"] = repr(x)
+        print(json.dumps(row, ensure_ascii=False))
+
+
 def cmd_show(jwt, slug, season=None):
     ss = anibla(f"seasons/{enc(slug)}")
     seasons = ss.get("data", [])
@@ -141,10 +191,13 @@ if __name__ == "__main__":
     jwt = os.environ.get("ANIBLA_JWT", "")
     a1 = sys.argv[2] if len(sys.argv) > 2 else ""
     a2 = sys.argv[3] if len(sys.argv) > 3 else ""
+    a3 = sys.argv[4] if len(sys.argv) > 4 else ""
     if mode == "probe":
         cmd_probe(jwt, a1)
     elif mode == "show":
         cmd_show(jwt, a1, a2 or None)
+    elif mode == "epq":
+        cmd_epq(jwt, a1, a2, a3 or None)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
