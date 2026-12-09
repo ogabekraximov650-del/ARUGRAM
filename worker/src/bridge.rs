@@ -54,16 +54,63 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
     }
 }
 
-/// AniPeak tokenini ulash (panel botdagi "Token ulash" bilan bir xil: tekshiriladi, shifrlanib saqlanadi).
+/// Token ulash. `site` berilsa — shu saytga; berilmasa JWT payload'dan ANIQLANADI:
+/// `user_id` maydoni bor — AniPeak, yo'q — Anibla (panel botdagi "Token ulash" bilan bir xil).
 async fn set_token(env: &Env, b: &Value) -> Result<Response> {
     let tok = b["token"].as_str().unwrap_or("").trim();
     if tok.is_empty() {
         return json_resp(&json!({"error": "token kerak"}), 400);
     }
-    match anipeak::connect_token(env, tok).await {
-        Ok(name) => ok(json!({"ok": true, "account": name})),
-        Err(e) => json_resp(&json!({"error": e}), 400),
+    let site = b["site"].as_str().unwrap_or("").trim().to_lowercase();
+    let site = if !site.is_empty() {
+        site
+    } else {
+        // JWT payload'sidagi maydonlarga qarab saytni topamiz.
+        let is_peak = tok.split('.').nth(1)
+            .and_then(|p| base64_url_decode(p))
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .map(|v| v.get("user_id").is_some())
+            .unwrap_or(false);
+        if is_peak { "anipeak".into() } else { "anibla".into() }
+    };
+    match site.as_str() {
+        "anipeak" => match anipeak::connect_token(env, tok).await {
+            Ok(name) => ok(json!({"ok": true, "site": "anipeak", "account": name})),
+            Err(e) => json_resp(&json!({"error": e}), 400),
+        },
+        _ => match anibla::connect_token(env, tok).await {
+            Ok(exp) => ok(json!({"ok": true, "site": "anibla", "exp": exp})),
+            Err(e) => json_resp(&json!({"error": e}), 400),
+        },
     }
+}
+
+/// JWT payload (base64url) -> matn. Tashqi crate'ga bog'lanmaydi.
+fn base64_url_decode(s: &str) -> Option<String> {
+    const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let s = s.trim_end_matches('=');
+    let vals: Vec<u8> = s.bytes()
+        .map(|c| match c {
+            b'A'..=b'Z' => Some(c - b'A'),
+            b'a'..=b'z' => Some(c - b'a' + 26),
+            b'0'..=b'9' => Some(c - b'0' + 52),
+            b'+' | b'-' => Some(62),
+            b'/' | b'_' => Some(63),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let mut out = Vec::with_capacity(vals.len() * 3 / 4 + 3);
+    for ch in vals.chunks(4) {
+        let b0 = ch[0] as u32;
+        let b1 = *ch.get(1).unwrap_or(&0) as u32;
+        let b2 = *ch.get(2).unwrap_or(&0) as u32;
+        let b3 = *ch.get(3).unwrap_or(&0) as u32;
+        let n = (b0 << 18) | (b1 << 12) | (b2 << 6) | b3;
+        out.push((n >> 16) as u8);
+        if ch.len() > 1 { out.push((n >> 8) as u8); }
+        if ch.len() > 2 { out.push(n as u8); }
+    }
+    String::from_utf8(out).ok()
 }
 
 async fn peak_search(env: &Env, b: &Value) -> Result<Response> {
@@ -101,10 +148,8 @@ async fn anime_list(env: &Env, b: &Value) -> Result<Response> {
         turso_exec(env, "SELECT id, name, photo_url FROM anime_db WHERE name LIKE ? ORDER BY id DESC LIMIT 50",
             vec![TursoArg::text(&like)]).await?
     };
-    let cols = res["cols"].as_array().cloned().unwrap_or_default();
-    let items: Vec<Value> = rows_of(&res).iter()
-        .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect();
-    ok(json!({"items": items}))
+    // `rows_of` allaqachon obyektlar qaytaradi (qayta row_to_obj qilsa panic bo'lardi).
+    ok(json!({"items": rows_of(&res)}))
 }
 
 /// Bo'sh qismlar: {anime_id} — har bo'lim uchun qismlar soni, tayyorlari va HALI TAYYOR EMASLARI.
