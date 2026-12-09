@@ -1604,6 +1604,9 @@ async fn init_db(env: &Env) -> bool {
             PRIMARY KEY (anime_id, season_id, epizod_id)
         )", vec![]),
         ("CREATE INDEX IF NOT EXISTS idx_encode_q ON encode_jobs(state, queued_at)", vec![]),
+        // Asl videoning MANBASI (anibla/anipeak raw manzili va target): Bot API qismlari kanaldan yo'qolgan bo'lsa
+        // (file_id yaroqsiz, "wrong file_id") ish AVTOMATIK qayta yuklashga navbatga qaytadi (`encode_origin_lost`).
+        ("CREATE TABLE IF NOT EXISTS origin_src (origin TEXT PRIMARY KEY, raw TEXT NOT NULL, target TEXT DEFAULT '')", vec![]),
         // Sifat bo'yicha kodlash (4 ta alohida workflow: 360p/480p/720p/1080p): har qism-sifat uchun
         // alohida ijara va urinishlar. Qism yozuvi (`encode_jobs`) navbat sifatida qoladi.
         ("CREATE TABLE IF NOT EXISTS encode_q (
@@ -4150,6 +4153,110 @@ pub(crate) async fn origin_fids(env: &Env, origin: &str) -> Vec<String> {
 /// Kodlovchiga beriladigan qism xabarlari (tartib bilan); bitta fayl bo'lsa bo'sh ro'yxat. EN: ordered part message ids for the encoder.
 pub(crate) async fn origin_parts(env: &Env, origin: &str) -> Vec<i64> {
     origin_part_rows(env, origin).await.into_iter().map(|(_, m)| m).collect()
+}
+
+/// Bot API qismi `file_id` hali yaroqlimi? Qism xabari kanaldan o'chirilgan bo'lsa `getFile`
+/// "wrong file_id or the file is temporarily unavailable" bilan 400 qaytaradi — kodlovchi shunday
+/// xato bilan 5 marta urinib to'xtaydi (Bleach 348). `ANIBLA_PARTS_BOT` bo'lmasa tekshiruv o'tkazilmaydi.
+/// EN: is the Bot-API part file_id still usable? A deleted channel message makes `getFile` fail with 400.
+pub(crate) async fn bot_fid_ok(env: &Env, fid: &str) -> bool {
+    let tok = tg_secret(env, "ANIBLA_PARTS_BOT");
+    if tok.is_empty() {
+        return true; // tekshirib bo'lmasa — eski xatti-harakat (ish beriladi)
+    }
+    matches!(tg_api_tok(&tok, "getFile", json!({"file_id": fid})).await,
+             Ok(v) if v["file_path"].as_str().is_some())
+}
+
+/// Asl video Bot API qismlari YO'QOLGAN (file_id yaroqsiz): ish navbatdan ATOMIK olib tashlanadi,
+/// eskirgan yozuvlar tozalanadi va manba ma'lum bo'lsa video QAYTA YUKLASHGA (`anibla_jobs`) tushadi.
+/// `true` — shu chaqiruv ishni hal qildi (boshqa workflow'lar uchun ish yo'qoldi).
+async fn encode_origin_lost(env: &Env, a: i64, s: i64, e: i64, queued_at: i64, origin: &str) -> bool {
+    // 4 ta sifat-workflow bir vaqtda xulosa qilsa — faqat BITTASI ishni oladi (atomik DELETE).
+    let gone = turso_exec(env,
+        "DELETE FROM encode_jobs WHERE anime_id=? AND season_id=? AND epizod_id=? AND queued_at=? RETURNING epizod_id",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e), TursoArg::int(queued_at)]).await
+        .ok().and_then(|r| first_row(&r)).is_some();
+    if !gone {
+        return false;
+    }
+    let _ = turso_exec(env, "DELETE FROM encode_q WHERE anime_id=? AND season_id=? AND epizod_id=?",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await;
+    // Qism yozuvidan asl video olinadi — yangi yuklama qayta bog'lanadi.
+    let _ = turso_exec(env,
+        "UPDATE epizod_db SET origin_video='', origin_key='', origin_size=0, origin_height=0
+          WHERE anime_id=? AND season_id=? AND epizod_id=? AND origin_video=?",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e), TursoArg::text(origin)]).await;
+    // Eskirgan qism yozuvlari va `origin_src` tozalanadi (kanaldagi xabarlar allaqachon yo'q).
+    if origin.starts_with("orig_") {
+        tg_forget_file(env, origin).await;
+    }
+    let (an, sn) = encbot_titles(env, a, s).await
+        .unwrap_or_else(|| (format!("anime #{a}"), format!("bo'lim #{s}")));
+    let num = turso_exec(env,
+        "SELECT epizod_number FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_id=?",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await.ok()
+        .and_then(|r| first_row(&r)).and_then(|r| r["epizod_number"].as_i64()).unwrap_or(0);
+    // Qayta yuklash: manba saqlangan bo'lsa navbatga qo'yiladi (`anibla:` raw yoki `origin_src` dagisi).
+    let raw = match origin.strip_prefix("anibla:") {
+        Some(r) => Some((r.to_string(), format!("{a}/{s}/{num}"))),
+        None => turso_exec(env, "SELECT raw, target FROM origin_src WHERE origin=?",
+            vec![TursoArg::text(origin)]).await.ok()
+            .and_then(|r| first_row(&r))
+            .map(|r| (r["raw"].as_str().unwrap_or("").to_string(), r["target"].as_str().unwrap_or("").to_string()))
+            .filter(|(raw, _)| !raw.is_empty()),
+    };
+    match raw {
+        Some((raw, target)) => {
+            // Raw (`anibla:` JSON yoki oddiy manzil) yangi yuklovchi manziliga resolve qilinadi:
+            // JSON bo'lsa saytdan yangilanadi, oddiy manzil o'zgarmaydi.
+            let (url, label) = anibla::resolve_origin(env, &raw).await;
+            let caption = if label.is_empty() {
+                format!("{an} · {sn} · {num}-qism (qayta yuklash)")
+            } else {
+                format!("{label} · {num}-qism (qayta yuklash)")
+            };
+            let ins = turso_exec(env,
+                "INSERT INTO anibla_jobs (url, caption, file_name, chat, status_msg, queued_at, target) VALUES (?,?,?,?,?,?,?) RETURNING id",
+                vec![TursoArg::text(&url), TursoArg::text(&caption), TursoArg::text(""),
+                     TursoArg::int(ADMIN_TELEGRAM_ID), TursoArg::int(0), TursoArg::int(now_ms()),
+                     TursoArg::text(&target)]).await;
+            let k = anibla::kick(env).await;
+            if ins.is_ok() {
+                encode_notify(env, &format!(
+                    "\u{1F504} <b>{}</b>, {}, {num}-qism — asl video qismlari kanaldan o'chibdi, video QAYTA YUKLASHGA navbatga qo'yildi.\n{k}",
+                    html_escape(&an), html_escape(&sn))).await;
+            } else {
+                encode_notify(env, &format!(
+                    "\u{274C} <b>{}</b>, {}, {num}-qism — asl video qismlari kanaldan o'chibdi, qayta yuklash navbatga qo'yilmadi. Qismni qayta qo'shing.",
+                    html_escape(&an), html_escape(&sn))).await;
+            }
+        }
+        None => {
+            encode_notify(env, &format!(
+                "\u{274C} <b>{}</b>, {}, {num}-qism — asl video qismlari kanaldan o'chibdi (file_id yaroqsiz). Kodlash navbatdan olib tashlandi; qismni qayta qo'shing (AniPeak/Anibla yuklash).",
+                html_escape(&an), html_escape(&sn))).await;
+        }
+    }
+    true
+}
+
+/// Cron: "wrong file_id" bilan allaqachon to'xtab qolgan eski ishlarni bir marta qayta yuklashga ko'chiradi
+/// (Bleach 348 kabi tuzatishdan OLDIN xato bo'lib qolganlar). Ishlar shu yerda yeyiladi — takrorlanmaydi.
+pub(crate) async fn origin_lost_sweep(env: &Env) {
+    let res = turso_exec(env,
+        "SELECT anime_id, season_id, epizod_id, queued_at, origin FROM encode_jobs
+          WHERE state='error' AND (error LIKE '%wrong file_id%' OR error LIKE '%wrong file id%'
+                                   OR error LIKE '%temporarily unavailable%')
+          ORDER BY queued_at ASC LIMIT 3", vec![]).await.unwrap_or_default();
+    for r in rows_of(&res) {
+        let (a, s, e, q) = (jint(&r, "anime_id"), jint(&r, "season_id"), jint(&r, "epizod_id"), jint(&r, "queued_at"));
+        let o = r["origin"].as_str().unwrap_or("").to_string();
+        if o.is_empty() {
+            continue;
+        }
+        encode_origin_lost(env, a, s, e, q, &o).await;
+    }
 }
 
 /// Qism yozuvidan kalitlarni olib tashlaydi — ro'yxat hammaga
@@ -12254,6 +12361,8 @@ async fn tg_forget_file(env: &Env, value: &str) {
         let _ = turso_batch(env, &[
             ("DELETE FROM bot_parts WHERE file_name LIKE ? ESCAPE '\\'", vec![TursoArg::text(&pat)]),
             ("DELETE FROM tg_files WHERE file_name LIKE ? ESCAPE '\\'", vec![TursoArg::text(&pat)]),
+            // Manba yozuvi ham o'chadi: asl video yo'q — qayta yuklash uchun eski raw kerak emas.
+            ("DELETE FROM origin_src WHERE origin=?", vec![TursoArg::text(name)]),
         ]).await;
     }
     let res = turso_exec(env, "SELECT msg_id FROM tg_files WHERE file_name=?",
@@ -12275,6 +12384,7 @@ async fn tg_forget_file(env: &Env, value: &str) {
     }
     let _ = turso_batch(env, &[
         ("DELETE FROM tg_files WHERE file_name=?", vec![TursoArg::text(name)]),
+        ("DELETE FROM origin_src WHERE origin=?", vec![TursoArg::text(name)]),
     ]).await;
 }
 
@@ -12785,6 +12895,18 @@ async fn encode_claim_q(env: &Env, b: &Value, wq: &'static str, now: i64) -> Res
                 }
                 continue;
             };
+            // Asl video Bot API qismlari hali yaroqlimi? Qismlar kanaldan o'chirilgan bo'lsa kodlovchi
+            // 5 marta "wrong file_id" bilan urinib to'xtaydi — oldindan aniqlanadi va ish QAYTA YUKLASHGA qaytadi.
+            let fids = origin_fids(env, &origin).await;
+            if !fids.is_empty() {
+                let last = fids[fids.len() - 1].clone();
+                if !bot_fid_ok(env, &fids[0]).await || !bot_fid_ok(env, &last).await {
+                    if encode_origin_lost(env, a, s, e, queued_at, &origin).await {
+                        progressed = true;
+                    }
+                    continue;
+                }
+            }
             let lease = if b["no_heartbeat"].as_bool() == Some(true) { ENCODE_RUN_LEASE_MS } else { ENCODE_LEASE_MS };
             let got = turso_exec(env,
                 "INSERT INTO encode_q (anime_id,season_id,epizod_id,quality,queued_at,state,runner,lease_until,attempts,error,progress)
@@ -12841,7 +12963,7 @@ async fn encode_claim_q(env: &Env, b: &Value, wq: &'static str, now: i64) -> Res
                     "src_h": h,
                     "origin_msg": src["msg_id"],
                     "origin_parts": origin_parts(env, &origin).await,
-                    "origin_fids": origin_fids(env, &origin).await,
+                    "origin_fids": fids,
                     "origin_vd": src["vd"].as_bool().unwrap_or(false),
                     "origin_url": anibla_url.unwrap_or_default(),
                     "origin_label": anibla_label,
@@ -12998,6 +13120,20 @@ async fn encode_finish_q(env: &Env, b: &Value, job: &Value, wq: &str) -> Result<
         return ok(json!({"ok": true, "retry": true}));
     }
     let why: String = b["error"].as_str().unwrap_or("noma'lum xato").chars().take(300).collect();
+    // Asl video qismlari kanaldan o'chgan ("wrong file_id / temporarily unavailable"): urinishlarni
+    // sanab o'tirmasdan ish QAYTA YUKLASHGA qaytariladi (`encode_origin_lost`).
+    if b["origin_lost"].as_bool() == Some(true)
+        || why.contains("wrong file_id") || why.contains("wrong file id")
+        || why.contains("temporarily unavailable") {
+        let or = turso_exec(env,
+            "SELECT origin FROM encode_jobs WHERE anime_id=? AND season_id=? AND epizod_id=?",
+            vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await.ok()
+            .and_then(|r| first_row(&r)).and_then(|r| r["origin"].as_str().map(String::from));
+        if let Some(o) = or {
+            encode_origin_lost(env, a, s, e, queued_at, &o).await;
+            return ok(json!({"ok": true, "retry": false}));
+        }
+    }
     let att = turso_exec(env, &format!("SELECT attempts FROM encode_q {WHERE}"), pkq(vec![])).await.ok()
         .and_then(|r| first_row(&r)).map(|r| jint(&r, "attempts")).unwrap_or(0);
     let fatal = b["fatal"].as_bool() == Some(true);
@@ -13701,6 +13837,16 @@ async fn encode_route(mut req: Request, env: &Env, path: &str, method: Method) -
                 // Bot hali ko'chirmagan — tartib buzilmasin, kutiladi.
                 return ok(json!({"wait": true}));
             };
+            // Asl video Bot API qismlari yaroqligini tekshirish: qismlar kanaldan o'chirilgan bo'lsa
+            // ish 5 marta "wrong file_id" bilan to'xtaydi — oldindan aniqlanadi va qayta yuklashga qaytadi.
+            let fids = origin_fids(env, &origin).await;
+            if !fids.is_empty() {
+                let last = fids[fids.len() - 1].clone();
+                if !bot_fid_ok(env, &fids[0]).await || !bot_fid_ok(env, &last).await {
+                    encode_origin_lost(env, a, s, e, queued_at, &origin).await;
+                    continue;
+                }
+            }
             // Egallash: faqat hali hech kim olmagan bo'lsa.
             let lease = if b["no_heartbeat"].as_bool() == Some(true) {
                 ENCODE_RUN_LEASE_MS
@@ -13767,7 +13913,7 @@ async fn encode_route(mut req: Request, env: &Env, path: &str, method: Method) -
                     "uploaded": uploaded,
                     "origin_msg": src["msg_id"],
                     "origin_parts": origin_parts(env, &origin).await,
-                    "origin_fids": origin_fids(env, &origin).await,
+                    "origin_fids": fids,
                     "origin_vd": src["vd"].as_bool().unwrap_or(false),
                     "origin_url": anibla_url.unwrap_or_default(),
                     "origin_label": anibla_label,
@@ -13941,6 +14087,15 @@ async fn encode_route(mut req: Request, env: &Env, path: &str, method: Method) -
             return ok(json!({"ok": true, "retry": true}));
         }
         let why: String = b["error"].as_str().unwrap_or("noma'lum xato").chars().take(300).collect();
+        // Asl video qismlari kanaldan o'chgan: ish QAYTA YUKLASHGA qaytariladi (`encode_origin_lost`).
+        if b["origin_lost"].as_bool() == Some(true)
+            || why.contains("wrong file_id") || why.contains("wrong file id")
+            || why.contains("temporarily unavailable") {
+            let o = job["origin"].as_str().unwrap_or("").to_string();
+            if encode_origin_lost(env, a, s, e, queued_at, &o).await {
+                return ok(json!({"ok": true, "retry": false}));
+            }
+        }
         let give_up = b["fatal"].as_bool() == Some(true) || jint(&job, "attempts") >= ENCODE_MAX_ATTEMPTS;
         let mut args = vec![TursoArg::text(if give_up { "error" } else { "queued" }), TursoArg::text(&why)];
         args.extend(pk());
@@ -15782,6 +15937,9 @@ async fn scheduled(ev: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     // Kodlash navbati BIRINCHI: Cloudflare bitta chaqiruvda ~50 ta ichki so'rovga ruxsat beradi (subrequest). Quyidagi bot/navbatlar ularni
     // ishlatib bo'lgach 720p/1080p workflow'lari ishga tushmay qolardi (har 10 daqiqada bitta-ikkita sifat, "oxirgi sifat kech boshlanadi").
     let msg = encode_kick_full(&env, true).await;
+    // "wrong file_id" bilan to'xtagan eski ishlarni qayta yuklashga ko'chirish (Bleach 348 kabi);
+    // shu yerda yeyiladi — navbatga qaytarilsa pastdagi `anibla::kick` o'sha tickda yo'lga tushiradi.
+    origin_lost_sweep(&env).await;
     // "Anibla yuklash" navbati — ALOHIDA workflow (`anibla::kick`). Kodlashdan
     // keyin DARHOL: subrequest budjeti tugab qolsa ham yuklovchi to'xtab qolmasin.
     let _ = anibla::kick(&env).await;

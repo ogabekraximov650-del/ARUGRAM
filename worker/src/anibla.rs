@@ -2415,6 +2415,15 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
                 } else {
                     "\u{274C} Anime yoki bo'lim topilmadi (o'chirilgan bo'lishi mumkin) \u{2014} video yopiq kanalda qoldi.".into()
                 };
+                if res.starts_with('\u{2705}') {
+                    // Manba (anibla/anipeak manzili) saqlanadi: asl video Bot API qismlari kanaldan
+                    // yo'qolgan bo'lsa ("wrong file_id") ish SHU manbadan qayta yuklashga avtomatik qaytadi.
+                    let _ = turso_exec(env,
+                        "INSERT INTO origin_src (origin, raw, target) VALUES (?,?,?)
+                         ON CONFLICT(origin) DO UPDATE SET raw=excluded.raw, target=excluded.target",
+                        vec![TursoArg::text(&origin), TursoArg::text(job["url"].as_str().unwrap_or("")),
+                             TursoArg::text(job["target"].as_str().unwrap_or(""))]).await;
+                }
                 let ok_line = if res.starts_with('\u{2705}') { format!("\u{2705} Ilovaga {n}-qism bo'lib qo'shildi \u{2014} asl video Telegram'ga qo'yildi{}, kodlash navbatida.", if parts.len() > 1 { format!(" ({} qismda)", parts.len()) } else { String::new() }) }
                               else { "\u{26A0}\u{FE0F} Ilovaga qo'shilmadi \u{2014} sababi pastda.".to_string() };
                 { let body = status(ok_line); mirror(body.clone()).await; let _ = encbot_api(env, "editMessageText", body).await; }

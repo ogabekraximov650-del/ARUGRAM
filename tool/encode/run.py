@@ -1545,8 +1545,14 @@ async def process(app: Client, channel: int, job: dict):
             pass
     except Exception as ex:
         log("  XATO:", ex)
+        msg = str(ex)
+        # Asl video Bot API qismlari kanaldan o'chirilgan (file_id yaroqsiz): qayta urinishlar
+        # foydasiz — worker ishni QAYTA YUKLASHGA qaytaradi (`encode_origin_lost`, Bleach 348 yamosi).
+        lost = ("wrong file_id" in msg or "wrong file id" in msg
+                or "temporarily unavailable" in msg
+                or "asl video (Bot API qismlari) yuklab olinmadi" in msg)
         try:
-            api("finish", {**ident, "ok": False, "error": str(ex)})
+            api("finish", {**ident, "ok": False, "error": msg, "fatal": lost, "origin_lost": lost})
         except Exception:
             pass
     finally:
