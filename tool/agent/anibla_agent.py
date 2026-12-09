@@ -397,6 +397,12 @@ def cmd_addanime(jwt, q, year):
     print("queue:", json.dumps(d, ensure_ascii=False)[:400])
 
 
+def cmd_animeupd(aid, fields):
+    # Anime yozuvini tahrirlash: fields — JSON (masalan '{"janri":"","tavsif":""}').
+    d = bridge("anime_upd", {"anime_id": int(aid), **json.loads(fields)})
+    print(json.dumps(d, ensure_ascii=False)[:300])
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -667,6 +673,8 @@ if __name__ == "__main__":
         cmd_meta(jwt, a1)
     elif mode == "addanime":
         cmd_addanime(jwt, a1, a2)
+    elif mode == "animeupd":
+        cmd_animeupd(a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":

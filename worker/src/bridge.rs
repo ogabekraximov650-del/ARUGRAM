@@ -56,6 +56,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "jobs" => jobs_q(env, &b).await,
         "purge_run" => purge_run(env, &b).await,
         "tgfiles" => tgfiles(env, &b).await,
+        "anime_upd" => anime_upd(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
@@ -320,6 +321,28 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
     // Yuklovchini kutmasdan uyg'otish (cron ham har 10 daqiqada chaqiradi).
     let kick = anibla::kick(env).await;
     ok(json!({"ok": true, "id": id, "episode": n, "quality": qlabel, "target": target, "kick": kick}))
+}
+
+/// Anime yozuvini tahrirlash (agent): {anime_id, name?, photo_url?, davlat?, studiya?, janri?, tavsif?}.
+/// Faqat berilgan maydonlar yangilanadi (bo'sh satr "" — tozalash).
+async fn anime_upd(env: &Env, b: &Value) -> Result<Response> {
+    let aid = jint(b, "anime_id");
+    if aid <= 0 { return json_resp(&json!({"error": "anime_id kerak"}), 400); }
+    let mut sets: Vec<String> = vec![];
+    let mut args: Vec<TursoArg> = vec![];
+    for (k, col) in [("name", "name"), ("photo_url", "photo_url"), ("davlat", "davlat"),
+                     ("studiya", "studiya"), ("janri", "janri"), ("tavsif", "tavsif")] {
+        if let Some(v) = b[k].as_str() {
+            sets.push(format!("{col}=?"));
+            args.push(TursoArg::text(v));
+        }
+    }
+    if sets.is_empty() {
+        return json_resp(&json!({"error": "kamida bitta maydon kerak"}), 400);
+    }
+    args.push(TursoArg::int(aid));
+    turso_exec(env, &format!("UPDATE anime_db SET {} WHERE id=?", sets.join(", ")), args).await?;
+    ok(json!({"ok": true, "anime_id": aid, "updated": sets.len()}))
 }
 
 /// Diapazonni tozalash (agent): {anime, season, from, to, limit?} — purge::run_range.
