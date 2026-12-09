@@ -631,7 +631,7 @@ def cmd_scan(arg):
         "SUM(url_720p<>'') AS s720, SUM(url_720p<>'' AND COALESCE(q720_vd_chunks,0)=0) AS b720, "
         "SUM(url_1080p<>'') AS s1080, SUM(url_1080p<>'' AND COALESCE(q1080_vd_chunks,0)=0) AS b1080, "
         "SUM(url_360p='' AND url_480p='' AND url_720p='' AND url_1080p='') AS sifatsiz "
-        f"FROM epizod_db{w}"
+        f"FROM epizod_db{w} LIMIT 1"
     )
     d = bridge("sqlq", {"q": agg})
     print("JAMI:", json.dumps(d.get("rows"), ensure_ascii=False)[:600])
@@ -648,7 +648,7 @@ def cmd_scan(arg):
         br = [q for q in ("360", "480", "720", "1080") if (r.get(f"url_{q}p") or "") and not (r.get(f"q{q}_vd_chunks") or 0)]
         print(f"  anime={r['anime_id']} s={r['season_id']} ep={r['epizod_id']} n={r['epizod_number']} buzilgan={','.join(br)}")
     # sifatsiz (bo'sh) qismlar — anime bo'yicha faqat sanog'i
-    d = bridge("sqlq", {"q": f"SELECT anime_id, COUNT(*) AS n FROM epizod_db WHERE url_360p='' AND url_480p='' AND url_720p='' AND url_1080p='' GROUP BY anime_id ORDER BY anime_id"})
+    d = bridge("sqlq", {"q": f"SELECT anime_id, COUNT(*) AS n FROM epizod_db WHERE url_360p='' AND url_480p='' AND url_720p='' AND url_1080p='' GROUP BY anime_id ORDER BY anime_id LIMIT 100"})
     print("SIFATSIZ (bo'sh) qismlar:", json.dumps(d.get("rows"), ensure_ascii=False)[:1200])
 
 
