@@ -113,6 +113,40 @@ def cmd_peakq(q, ep_num):
     print(json.dumps(d.get("videos") or d, ensure_ascii=False)[:4000])
 
 
+def cmd_peakspeed(q, ep_num):
+    # AniPeak 720p URL'ining real yuklash tezligi (30 MB Range bilan).
+    import time
+    d = bridge("peak_search", {"q": q, "page": 1})
+    items = d.get("items") or []
+    if not items:
+        raise SystemExit("topilmadi")
+    it = items[0]
+    d = bridge("peak_seasons", {"uuid": it["uuid"]})
+    sl = (d.get("seasons") or [None])[0]
+    d = bridge("peak_episodes", {"uuid": sl["uuid"]})
+    eps = d.get("episodes") or d.get("items") or []
+    n = int(ep_num or 1)
+    ep = next((e for e in eps if int(e.get("num") or 0) == n), None) or eps[0]
+    d = bridge("peak_video", {"uuid": ep["uuid"]})
+    vids = d.get("videos") or []
+    v = next((x for x in vids if x.get("quality") == "720P"), vids[0] if vids else None)
+    if not v:
+        raise SystemExit("video yo'q")
+    print(f"label={v.get('label')} group={v.get('group')} quality={v.get('quality')} size={v.get('size', {}).get('format')}")
+    print(f"url: {v['url'][:90]}...")
+    t0 = time.time()
+    req = urllib.request.Request(v["url"], headers={"Range": "bytes=0-31457279"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        total = 0
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            total += len(chunk)
+    dt = time.time() - t0
+    print(f"yuklandi: {total / 1048576:.1f} MB / {dt:.1f} s = {total / 1048576 / dt:.1f} MB/s (HTTP {r.status})")
+
+
 def cmd_epq(jwt, slug, nums, season=None):
     # AniBla fasllari
     ss = anibla(f"seasons/{enc(slug)}")
@@ -225,6 +259,8 @@ if __name__ == "__main__":
         cmd_epq(jwt, a1, a2, a3 or None)
     elif mode == "peakq":
         cmd_peakq(a1, a2)
+    elif mode == "peakspeed":
+        cmd_peakspeed(a1, a2)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
