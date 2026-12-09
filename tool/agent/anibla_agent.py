@@ -487,15 +487,11 @@ def cmd_posterfix(aid, tr):
 
 
 def cmd_imgtest(name):
-    # vd rasmi haqiqatan ishlayaptimi: imginfo va baytlar.
-    c, t = http(f"{API_BASE.rstrip('/')}/api/vd/imginfo", "POST",
-                {"names": [name]}, {"X-Encode-Token": ET})
-    print(f"imginfo -> HTTP {c}: {t[:400]}")
-    try:
-        c, t = http(f"{API_BASE.rstrip('/')}/api/vd/img/{name}")
-        print(f"img bytes -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
-    except urllib.error.HTTPError as e:
-        print(f"img bytes -> HTTP {e.code} (XATO)")
+    # vd rasmi haqiqatan ishlayaptimi: imginfo va baytlar (bridge orqali — imzosiz).
+    d = bridge("vdinfo", {"names": [name]})
+    print(f"vdinfo: {json.dumps(d, ensure_ascii=False)[:400]}")
+    c, t = http(BRIDGE, "POST", {"act": "vdbin", "name": name}, {"X-Encode-Token": ET})
+    print(f"vdbin -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
 
 
 def cmd_purge(rng, aid):

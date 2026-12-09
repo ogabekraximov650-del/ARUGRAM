@@ -59,6 +59,14 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime_upd" => anime_upd(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
         "vdsmall" => vdsmall(env, &b).await,
+        "vdinfo" => {
+            let names = b["names"].clone();
+            vd::img_info(env, &json!({"names": names})).await
+        }
+        "vdbin" => {
+            let name = b["name"].as_str().unwrap_or("").to_string();
+            vd::img(env, &name).await
+        }
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
