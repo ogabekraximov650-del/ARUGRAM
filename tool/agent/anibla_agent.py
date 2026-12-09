@@ -337,6 +337,11 @@ def cmd_meta(jwt, q):
     try:
         mv = anibla(f"movies/{enc(slug)}", jwt)
         print("MOVIE:", json.dumps(mv.get("data", {}), ensure_ascii=False)[:1200])
+        md = dict(mv.get("data") or {})
+        for k in list(md):
+            if k in ("uz", "ru", "en") and isinstance(md[k], dict):
+                md[k] = {kk: (vv[:80] + "..." if isinstance(vv, str) and len(vv) > 80 else vv) for kk, vv in md[k].items()}
+        print("MFIELDS:", json.dumps(md, ensure_ascii=False)[:2500])
     except SystemExit as x:
         print("MOVIE topilmadi:", x)
     ss = anibla(f"seasons/{enc(slug)}")
