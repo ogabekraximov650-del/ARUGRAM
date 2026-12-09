@@ -31,6 +31,15 @@ use super::*;
 /// Mini App manzili (bot tugmasi shu yerni ochadi).
 pub(crate) const WEB_URL: &str = "https://arumediatv.pages.dev";
 
+/// TEST Mini App (TypeScript nusxa, `webts/` → `arumediatvtest.pages.dev`).
+/// Faqat admin uchun (`web_url_for`) — boshqalar oddiy saytni ko'radi.
+pub(crate) const WEB_URL_TEST: &str = "https://arumediatvtest.pages.dev";
+
+/// Chat uchun Mini App manzili: admin — test sayt, qolganlar — ishlab chiqarish.
+pub(crate) fn web_url_for(chat_id: i64) -> &'static str {
+    if chat_id == crate::ADMIN_TELEGRAM_ID { WEB_URL_TEST } else { WEB_URL }
+}
+
 /// Token muddati: 12 soat.
 const TOKEN_SECS: i64 = 12 * 3600;
 
@@ -178,10 +187,10 @@ pub(crate) async fn auth(mut req: Request, env: &Env) -> Result<Response> {
     ok_nostore(out)
 }
 
-/// Mini App'ni ochadigan tugma (xabar ostida).
-pub(crate) fn open_button() -> Value {
+/// Mini App'ni ochadigan tugma (xabar ostida). Admin uchun test sayt.
+pub(crate) fn open_button(chat_id: i64) -> Value {
     json!({"inline_keyboard": [[{
         "text": "\u{1F4FA} ARUmediaTV'ni ochish",
-        "web_app": {"url": WEB_URL},
+        "web_app": {"url": web_url_for(chat_id)},
     }]]})
 }

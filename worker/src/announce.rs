@@ -643,9 +643,11 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
         return;
     };
     let text = watch_text(&season);
+    // Admin uchun test sayt (`webts/`), qolganlar — oddiy sayt.
+    let web = tma::web_url_for(chat);
     let url = match e {
-        Some(e) => format!("{}/?w={a}_{s}_{e}", tma::WEB_URL),
-        None => format!("{}/?w={a}_{s}", tma::WEB_URL),
+        Some(e) => format!("{}/?w={a}_{s}_{e}", web),
+        None => format!("{}/?w={a}_{s}", web),
     };
     // Ikkinchi tugma: Android ilovada ochish — ilovadagi ulashish havolasi (`DeepLink.kt`): ilova bor bo'lsa shu qism ochiladi, yo'q bo'lsa
     // `link-web/s.html` sahifasida ilovani yuklab olish tugmasi chiqadi (`appapk.rs`).
@@ -667,7 +669,7 @@ pub(crate) async fn watch_card(env: &Env, chat: i64, a: i64, s: i64, e: Option<i
     // Bot menyu tugmasi — xabardan KEYIN (karta kechikmasin).
     let _ = tg_api(env, "setChatMenuButton", json!({
         "chat_id": chat,
-        "menu_button": {"type": "web_app", "text": "ARUmediaTV", "web_app": {"url": tma::WEB_URL}},
+        "menu_button": {"type": "web_app", "text": "ARUmediaTV", "web_app": {"url": tma::web_url_for(chat)}},
     })).await;
 }
 
