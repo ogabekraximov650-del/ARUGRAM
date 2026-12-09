@@ -12,6 +12,7 @@ Token (eyJ...) workflow inputida beriladi — bridge'ga yoziladi (shifrlangan).
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -31,8 +32,13 @@ def http(url, method="GET", body=None, headers=None):
         data = json.dumps(body).encode()
         h["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=h, method=method)
-    with urllib.request.urlopen(req, timeout=90) as r:
-        return r.status, r.read().decode()
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        t = e.read().decode(errors="replace")
+        print(f"HTTP {e.code} {url[:120]}\n{t[:1500]}")
+        raise
 
 
 def bridge(act, payload):
@@ -60,7 +66,8 @@ def enc(s):
 
 
 def cmd_probe(jwt, arg):
-    d = bridge("token", {"token": jwt})
+    # Sayt ANIQ ko'rsatiladi: AniBla JWT'ida ham `user_id` bor — avtodeteksiya noto'g'ri aniqlaydi.
+    d = bridge("token", {"token": jwt, "site": "anibla"})
     print("token:", json.dumps(d, ensure_ascii=False))
     q = arg or "avatar"
     m = anibla(f"media/mobile?search={enc(q)}&limit=30&page=1")
