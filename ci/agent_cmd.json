@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT name,state,layout,size,chunks,msg_ids FROM vd_queue WHERE name LIKE 'anime_%' OR name LIKE 'season_%' LIMIT 30", "ts": 55}
+{"mode": "sql", "arg1": "SELECT id,name,photo_url FROM anime_db WHERE photo_url LIKE '%1794496813037%' OR photo_url NOT LIKE 'anime_1794472%' LIMIT 15", "ts": 56}
