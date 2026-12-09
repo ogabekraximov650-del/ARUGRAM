@@ -1,1 +1,1 @@
-{"mode": "stat", "ts": 74}
+{"mode": "sqlall", "arg1": "[\"UPDATE anibla_jobs SET queued_at=(SELECT MIN(queued_at) FROM anibla_jobs WHERE state='queued') - 1 WHERE id=(SELECT id FROM anibla_jobs WHERE caption LIKE '%Naruto%133-qism%' AND state='queued' ORDER BY queued_at DESC LIMIT 1)\", \"SELECT id,state,caption,queued_at FROM anibla_jobs WHERE caption LIKE '%133-qism%' ORDER BY id DESC LIMIT 3\"]", "ts": 75}
