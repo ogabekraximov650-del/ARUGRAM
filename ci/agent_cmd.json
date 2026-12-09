@@ -1,1 +1,1 @@
-{"mode": "batch", "arg1": "bleach", "arg2": "96-96", "arg3": "11/1", "ts": 83}
+{"mode": "sqlall", "arg1": "[\"UPDATE anibla_jobs SET queued_at=(SELECT MIN(queued_at) FROM anibla_jobs WHERE state='queued') - 3 WHERE caption LIKE '%Bleach%96-qism%' AND state='queued'\", \"SELECT id,state,caption,queued_at FROM anibla_jobs WHERE state='queued' ORDER BY queued_at ASC LIMIT 6\"]", "ts": 84}
