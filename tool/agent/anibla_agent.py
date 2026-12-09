@@ -413,6 +413,13 @@ def cmd_sql(q):
     print(json.dumps(d, ensure_ascii=False)[:4000])
 
 
+def cmd_sqlall(raw):
+    # So'rovlalar ro'yxati (JSON massiv) — ketma-ket bajariladi; har biri alohida sqlq (sqlq ';' ni rad etadi).
+    for i, q in enumerate(json.loads(raw)):
+        d = bridge("sqlq", {"q": q})
+        print(f"[{i}] {json.dumps(d, ensure_ascii=False)[:2500]}")
+
+
 def cmd_fixanime(aid):
     # Anime 13: tarjimon + poster tashxisi va tuzatish.
     aid = int(aid)
@@ -765,6 +772,8 @@ if __name__ == "__main__":
         cmd_animeupd(a1, a2)
     elif mode == "sql":
         cmd_sql(a1)
+    elif mode == "sqlall":
+        cmd_sqlall(a1)
     elif mode == "fixanime":
         cmd_fixanime(a1)
     elif mode == "posterfix":
