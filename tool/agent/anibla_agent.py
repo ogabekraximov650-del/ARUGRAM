@@ -155,6 +155,21 @@ if __name__ == "__main__":
         # `::` va `##[` Actions log buyruqlari sifatida yashirilmasin.
         safe = str(t).replace("##[", "# [").replace("::", ": :")
         print(f"== kick HTTP {c}\n{safe[:6000]}")
+    elif mode == "epstat":
+        d = bridge("epstat", {"anime_id": int(a1 or 0)})
+        rows = d.get("qismlar", [])
+        no_quality = [r["n"] for r in rows if not any(r.get("q", []))]
+        partial = [r["n"] for r in rows if any(r.get("q", [])) and not all(r.get("q", []))]
+        no_kadr = [r["n"] for r in rows if not r.get("kadr")]
+        print(f"jami={len(rows)} sifatsiz={no_quality} qisman={partial}")
+        print(f"kadrsiz={len(no_kadr)}: {no_kadr[:60]}")
+        errs = {}
+        for f in d.get("frames_q", []):
+            e = (f.get("error") or "")[:90]
+            if e:
+                errs.setdefault(e, []).append(f.get("epizod_id"))
+        for e, ids in errs.items():
+            print(f"frames_xato x{len(ids)}: {e} | epizod_id: {ids[:12]}")
     elif mode == "stat":
         d = bridge("status", {})
         for j in d.get("anibla", [])[:30]:
