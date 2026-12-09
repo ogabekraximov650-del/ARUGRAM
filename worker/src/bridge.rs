@@ -53,6 +53,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "empty" => empty(env, &b).await,
         "epstat" => epstat(env, &b).await,
         "unqueue" => unqueue(env, &b).await,
+        "jobs" => jobs_q(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
@@ -319,18 +320,63 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
     ok(json!({"ok": true, "id": id, "episode": n, "quality": qlabel, "target": target, "kick": kick}))
 }
 
-/// Navbatdan olib tashlash (agent): {targets: ["anime_id/season_id/epizod", ...]}.
+/// Navbat yozuvlarini ko'rish (agent, faqat o'qish): {like: "9/5/%" | "%Naruto%", limit?}.
+async fn jobs_q(env: &Env, b: &Value) -> Result<Response> {
+    let like = b["like"].as_str().unwrap_or("").trim().to_string();
+    if like.is_empty() { return json_resp(&json!({"error": "like kerak"}), 400); }
+    let lim = jint(b, "limit").clamp(1, 200);
+    let r = turso_exec(env,
+        "SELECT id, target, state, caption, url FROM anibla_jobs WHERE target LIKE ?1 OR caption LIKE ?1 ORDER BY id DESC LIMIT ?2",
+        vec![TursoArg::text(&like), TursoArg::int(lim)]).await?;
+    let rows: Vec<Value> = rows_of(&r).iter().map(|x| json!({
+        "id": jint(x, "id"),
+        "target": x["target"].as_str().unwrap_or(""),
+        "state": x["state"].as_str().unwrap_or(""),
+        "caption": x["caption"].as_str().unwrap_or("").chars().take(60).collect::<String>(),
+        "url": x["url"].as_str().unwrap_or("").chars().take(70).collect::<String>(),
+    })).collect();
+    ok(json!({"ok": true, "rows": rows}))
+}
+
+/// Navbatdan olib tashlash (agent): {targets: ["a/s/n", ...]} yoki {like: "9/5/%"} yoki {ids: [..]}.
 /// Faqat 'queued' yozuvlar o'chiriladi; 'running'lar tegmaydi (hisobotda ko'rsatiladi).
 async fn unqueue(env: &Env, b: &Value) -> Result<Response> {
+    let mut deleted: Vec<String> = vec![];
+    let mut running: Vec<String> = vec![];
     let targets: Vec<String> = b["targets"].as_array()
         .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
              .filter(|s| !s.is_empty()).collect())
         .unwrap_or_default();
-    if targets.is_empty() {
-        return json_resp(&json!({"error": "targets ro'yxati kerak"}), 400);
+    let like = b["like"].as_str().unwrap_or("").trim().to_string();
+    if !like.is_empty() {
+        if let Ok(r) = turso_exec(env,
+            "DELETE FROM anibla_jobs WHERE (target LIKE ?1 OR caption LIKE ?1) AND state='queued' RETURNING target",
+            vec![TursoArg::text(&like)]).await {
+            for x in rows_of(&r) {
+                deleted.push(x["target"].as_str().unwrap_or("").to_string());
+            }
+        }
+        if let Ok(r) = turso_exec(env,
+            "SELECT target FROM anibla_jobs WHERE (target LIKE ?1 OR caption LIKE ?1) AND state='running' LIMIT 50",
+            vec![TursoArg::text(&like)]).await {
+            for x in rows_of(&r) {
+                running.push(x["target"].as_str().unwrap_or("").to_string());
+            }
+        }
+        return ok(json!({"ok": true, "deleted_targets": deleted, "running_left": running}));
     }
-    let mut deleted: Vec<String> = vec![];
-    let mut running: Vec<String> = vec![];
+    let ids: Vec<i64> = b["ids"].as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_i64()).collect())
+        .unwrap_or_default();
+    for id in &ids {
+        if let Ok(r) = turso_exec(env,
+            "DELETE FROM anibla_jobs WHERE id=? AND state='queued' RETURNING target",
+            vec![TursoArg::int(*id)]).await {
+            if let Some(x) = first_row(&r) {
+                deleted.push(x["target"].as_str().unwrap_or("").to_string());
+            }
+        }
+    }
     for t in &targets {
         if let Ok(r) = turso_exec(env,
             "DELETE FROM anibla_jobs WHERE target=? AND state='queued' RETURNING id",

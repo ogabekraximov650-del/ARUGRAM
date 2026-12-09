@@ -453,6 +453,10 @@ if __name__ == "__main__":
         cmd_checkdur(jwt, a1, a2)
     elif mode == "unqueue":
         cmd_unqueue(a1)
+    elif mode == "jobs":
+        d = bridge("jobs", {"like": a1, "limit": 200})
+        for r in d.get("rows", []):
+            print(f"#{r['id']} {r['state']:8} {r['target']:12} {r['caption'][:45]}")
     elif mode == "movie":
         cmd_movie(jwt, a1, a2)
     elif mode == "info":
