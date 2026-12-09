@@ -58,8 +58,47 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "tgfiles" => tgfiles(env, &b).await,
         "anime_upd" => anime_upd(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
+        "vdsmall" => vdsmall(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
+}
+
+// ── RASM YUKLASH (vd ombori — Telegram kanal, shifrlangan) ──────────
+//
+// Agent poster/bo'lim rasmini ilova omboriga yuklaydi: baza (boshqa
+// barcha rasmlar qatorida) YANGI kanalga shifrlangan hujjat sifatida
+// tushadi (`vd::small_admin` → `store_small`). Himoya: xuddi shu
+// `X-Encode-Token`; faqat ommaviy rasm nomlari qabul qilinadi.
+
+fn b64_decode(s: &str) -> Vec<u8> {
+    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let val = |c: u8| -> u32 {
+        match T.iter().position(|&t| t == c) {
+            Some(i) => i as u32,
+            None => match c {
+                b'-' => 62,
+                b'_' => 63,
+                _ => 0,
+            },
+        }
+    };
+    let bytes: Vec<u8> = s.bytes().filter(|&c| c != b'=' && c != b'\n' && c != b'\r' && c != b' ').collect();
+    let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
+    for ch in bytes.chunks(4) {
+        let n = ch.iter().fold(0u32, |acc, &c| (acc << 6) | val(c));
+        out.push(((n >> 16) & 0xFF) as u8);
+        if ch.len() > 2 { out.push(((n >> 8) & 0xFF) as u8); }
+        if ch.len() > 3 { out.push((n & 0xFF) as u8); }
+    }
+    out
+}
+
+/// `vdsmall` — {name, b64}: rasm baytlari (base64) yangi vd omboriga
+/// (Telegram kanal) shifrlangan holda yuklanadi. Qaytadi: {ok, key, size}.
+async fn vdsmall(env: &Env, b: &Value) -> Result<Response> {
+    let name = b["name"].as_str().unwrap_or("").trim().to_string();
+    let data = b64_decode(b["b64"].as_str().unwrap_or(""));
+    vd::small_admin(env, &name, data).await
 }
 
 /// Token ulash. `site` berilsa — shu saytga; berilmasa JWT payload'dan ANIQLANADI:

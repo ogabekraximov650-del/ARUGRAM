@@ -1496,6 +1496,28 @@ async fn store_small(env: &Env, name: &str, mut bytes: Vec<u8>) -> Result<(Strin
     Ok((key_hex, size))
 }
 
+/// Bridge uchun (agent, faqat `X-Encode-Token` bilan): OMMVIY rasm baytlarini
+/// to'g'ridan-to'g'ri shifrlab yangi kanalga saqlaydi (`store_small` — xuddi
+/// `PUT /api/vd/small` dagidek, lekin sessiya o'rniga bridge himoyasi).
+/// Faqat rasm kengaytmalari va `ep_/orig_/chat_/pki_/frame_` prefiksisiz nomlar.
+pub(crate) async fn small_admin(env: &Env, name: &str, bytes: Vec<u8>) -> Result<Response> {
+    if !public_image_name(name) {
+        return json_resp(&json!({"error": "nom"}), 400);
+    }
+    if bytes.is_empty() || bytes.len() as u64 > CHUNK {
+        return json_resp(&json!({"error": "hajm", "limit": CHUNK}), 413);
+    }
+    ensure(env).await?;
+    // Xuddi shu nom allaqachon tayyor — qayta yuborilmasin.
+    if let Some(m) = meta_one(env, name).await.filter(|m| m["state"].as_str() == Some("ready")) {
+        return ok(json!({"ok": true, "key": m["key"], "size": m["size"], "existing": true}));
+    }
+    match store_small(env, name, bytes).await {
+        Ok((key_hex, size)) => ok_nostore(json!({"ok": true, "key": key_hex, "size": size})),
+        Err(e) => json_resp(&json!({"error": e.to_string()}), 502),
+    }
+}
+
 /// `PUT /api/vd/small?name=<nom>` (sessiya + ruxsat, tana = OCHIQ fayl, <= 18 MiB): worker yangi tasodifiy kalit yasaydi, AES-128-CTR bilan shifrlaydi,
 /// `.bin` hujjat sifatida YANGI kanalga yuboradi va bazaga `ready` yozadi (bitta bo'lak). Kesh ham shu zahoti to'ldiriladi (ma'lumot va
 /// shifrlangan bo'lak) — birinchi ochish ham tez. Qaytadi: `{ok, key, size}`; katta fayl uchun 413 (ilova R2 + Actions yo'liga o'tadi).

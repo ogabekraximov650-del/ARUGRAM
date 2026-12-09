@@ -428,59 +428,22 @@ def cmd_fixanime(aid):
                 print(f"POSTER {pu[:80]} -> HTTP {e.code} (XATO)")
 
 
-def _b2_upload(name, data, ct="image/jpeg"):
-    # B2 `arumedia` omboriga yuklash (worker b2_proxy bilan bir xil ombor).
-    import base64, hashlib
-    kid = os.environ.get("B2_KEY_ID", "")
-    kapp = os.environ.get("B2_APPLICATION_KEY", "")
-    if not kid or not kapp:
-        raise SystemExit("B2 secretlari yo'q (B2_KEY_ID/B2_APPLICATION_KEY)")
-    cred = base64.b64encode(f"{kid}:{kapp}".encode()).decode()
-    c, t = http("https://api.backblazeb2.com/b2api/v3/b2_authorize_account",
-                headers={"Authorization": f"Basic {cred}"})
-    auth = json.loads(t)
-    if c != 200:
-        raise SystemExit(f"B2 auth xato: {c} {auth.get('message', '')}")
-    api = auth["apiInfo"]["storageApi"]["apiUrl"]
-    tok = auth["authorizationToken"]
-    acct = auth["accountId"]
-    c, t = http(f"{api}/b2api/v3/b2_list_buckets", "POST",
-                {"accountId": acct, "bucketName": "arumedia"},
-                {"Authorization": tok})
-    buckets = (json.loads(t).get("buckets") or [])
-    if not buckets:
-        raise SystemExit("B2 'arumedia' ombori topilmadi")
-    bid = buckets[0]["bucketId"]
-    c, t = http(f"{api}/b2api/v3/b2_get_upload_url", "POST",
-                {"bucketId": bid}, {"Authorization": tok})
-    up = json.loads(t)
-    req = urllib.request.Request(
-        up["uploadUrl"], data=data, method="POST",
-        headers={"Authorization": up["authorizationToken"],
-                 "X-Bz-File-Name": urllib.parse.quote(name, safe=""),
-                 "Content-Type": ct,
-                 "X-Bz-Content-Sha1": hashlib.sha1(data).hexdigest()})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        body = json.loads(r.read())
-    print(f"B2 yuklandi: {body.get('fileName')} ({body.get('contentLength')} bayt)")
-
-
 def cmd_posterfix(aid, tr):
-    # Poster tashqi URL'dan yuklab olinib ilova omboriga (B2) yuklanadi,
+    # Poster tashqi URL'dan yuklab olinib ilova omboriga (vd — shifrlangan
+    # hujjat Telegram kanalida, boshqa barcha rasmlar kabi) yuklanadi,
     # photo_url bare nomga almashtiriladi; tarjimon bo'sh bo'lsa to'ldiriladi.
+    import base64
     aid = int(aid)
     tr = int(tr or 0)
-    d = bridge("sqlq", {"q": f"SELECT photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    d = bridge("sqlq", {"q": f"SELECT name,photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
     rows = d.get("rows", [])
     if not rows:
         raise SystemExit("anime topilmadi")
+    aname = (rows[0].get("name") or "").strip().replace("'", "''")
     pu = (rows[0].get("photo_url") or "").strip()
     if not pu:
         raise SystemExit("photo_url bo'sh")
-    if pu.startswith("/api/image/") or not pu.startswith("http"):
-        print(f"photo_url allaqachon bare nom: {pu} — yuklash kerak emas")
-        name = pu.rsplit("/", 1)[-1]
-    else:
+    if pu.startswith("http"):
         try:
             c, data = http(pu)
         except urllib.error.HTTPError as e:
@@ -488,19 +451,23 @@ def cmd_posterfix(aid, tr):
         if c != 200 or len(data) < 1000:
             raise SystemExit(f"poster yuklab olinmadi: HTTP {c}, {len(data)} bayt")
         name = f"anime_{int(time.time() * 1000)}.jpg"
-        _b2_upload(name, data)
-        # Worker orqali berilishini tekshiramiz
-        c2, t2 = http(f"{API_BASE.rstrip('/')}/api/image/{name}")
-        print(f"VERIFY /api/image/{name} -> HTTP {c2} ({len(t2)} bayt)")
-        if c2 != 200:
-            raise SystemExit("worker orqali poster berilmadi")
+        d = bridge("vdsmall", {"name": name, "b64": base64.b64encode(data).decode()})
+        print("vdsmall:", json.dumps(d, ensure_ascii=False)[:300])
+        if not d.get("ok"):
+            raise SystemExit("vd omborga yuklanmadi")
+        # Baza holati: 'ready' bo'lishi shart
+        d = bridge("sqlq", {"q": f"SELECT state,size FROM vd_queue WHERE name='{name}' LIMIT 1"})
+        print("vd_queue:", json.dumps(d.get("rows"), ensure_ascii=False)[:200])
+    else:
+        name = pu.rsplit("/", 1)[-1]
+        print(f"photo_url allaqachon bare nom: {name}")
     upd = [f"UPDATE anime_db SET photo_url='{name}' WHERE id={aid}"]
     if tr > 0:
         upd.append(f"UPDATE anime_db SET translator_id={tr} WHERE id={aid}")
     # Anime faqat nom+poster (davlat/janr/tavsif bo'limda qoladi)
     upd.append(f"UPDATE anime_db SET davlat='', studiya='', janri='', tavsif='' WHERE id={aid}")
     # Bo'lim nomi ham anime nomi bo'lsin, ma'lumotlari saqlanadi
-    upd.append(f"UPDATE season_db SET photo_url='{name}', nomi=(SELECT name FROM anime_db WHERE id={aid}) WHERE anime_id={aid}")
+    upd.append(f"UPDATE season_db SET photo_url='{name}', nomi='{aname}' WHERE anime_id={aid}")
     for q in upd:
         print("UPD:", json.dumps(bridge("sqlq", {"q": q}), ensure_ascii=False)[:200])
     print("Q:", json.dumps(bridge("sqlq", {"q": f"SELECT id,name,photo_url,translator_id,davlat,janri FROM anime_db WHERE id={aid} LIMIT 1"}), ensure_ascii=False)[:600])
