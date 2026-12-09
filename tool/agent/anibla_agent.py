@@ -149,6 +149,10 @@ if __name__ == "__main__":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
         print("== bo'sh qismlar:", json.dumps(d, ensure_ascii=False)[:6000])
+    elif mode == "kick":
+        c, t = http(API_BASE.rstrip("/") + "/api/anibla/kick", "POST", {},
+                    {"X-Encode-Token": ET})
+        print(f"== kick HTTP {c}\n{t[:5000]}")
     elif mode == "queue":
         cmd_queue(jwt, a1)
     else:
