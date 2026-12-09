@@ -330,6 +330,15 @@ def cmd_meta(jwt, q):
         print("ITEM:", json.dumps(it, ensure_ascii=False)[:800])
     it = items[0]
     slug = it.get("slug")
+    print("SLUG:", slug)
+    print("KEYS:", json.dumps({k: it.get(k) for k in ("slug", "thumbnail", "year", "kind", "kind_uz", "genres", "studio", "davlat", "country", "rejissyor", "yosh", "holati", "turi")}, ensure_ascii=False))
+    print("UZ:", json.dumps(it.get("uz", {}), ensure_ascii=False)[:1500])
+    # Film bo'lsa — movies/<slug> (JWT bilan)
+    try:
+        mv = anibla(f"movies/{enc(slug)}", jwt)
+        print("MOVIE:", json.dumps(mv.get("data", {}), ensure_ascii=False)[:1200])
+    except SystemExit as x:
+        print("MOVIE topilmadi:", x)
     ss = anibla(f"seasons/{enc(slug)}")
     seasons = ss.get("data", [])
     if isinstance(seasons, dict):
