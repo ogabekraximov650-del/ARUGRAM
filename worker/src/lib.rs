@@ -15583,9 +15583,21 @@ async fn encode_gh_busy(env: &Env, repo: &str) -> std::result::Result<bool, Stri
 async fn gh_workflow_busy(env: &Env, repo: &str, workflow: &str) -> std::result::Result<bool, String> {
     match gh_api(env, Method::Get,
         &format!("/repos/{repo}/actions/workflows/{workflow}/runs?per_page=10"), None).await {
-        Ok((200, v)) => Ok(v["workflow_runs"].as_array().map(|a| a.iter()
-            .any(|r| r["status"].as_str().map(|s| s != "completed").unwrap_or(false)))
-            .unwrap_or(false)),
+        Ok((200, v)) => {
+            // ZOMBI QO'RIQCHI: GitHub ba'zan runni 'queued' holatida ABADIY qoldiradi —
+            // uni bekor qilish ham (409), o'chirish ham (403, tugallanmagan) ishlamaydi.
+            // Bunday run yangi dispatch'ga abadiy yo'l bermasin: 8 soatdan eski
+            // 'tugamagan' runlar hisobga olinmaydi (legit run maksimal ~5,7 soat: 340 min).
+            let max_age_ms: i64 = 8 * 60 * 60 * 1000;
+            let now = js_sys::Date::now() as i64;
+            Ok(v["workflow_runs"].as_array().map(|a| a.iter().any(|r| {
+                let st = r["status"].as_str().unwrap_or("completed");
+                if st == "completed" { return false; }
+                let started = js_sys::Date::parse(r["run_started_at"].as_str()
+                    .or(r["created_at"].as_str()).unwrap_or("")) as i64;
+                started <= 0 || now - started < max_age_ms
+            })).unwrap_or(false))
+        }
         Ok((code, v)) => Err(format!("\u{26A0}\u{FE0F} GitHub javobi {code}: {}",
             html_escape(v["message"].as_str().unwrap_or("")))),
         Err(e) => Err(format!("\u{26A0}\u{FE0F} Actions avtomatik ishga tushmadi: {}",
