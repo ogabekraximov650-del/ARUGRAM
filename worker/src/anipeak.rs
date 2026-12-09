@@ -998,6 +998,13 @@ pub(crate) async fn pick_video(env: &Env, uuid: &str, group: &str, h: i64) -> st
     Ok((v.u.clone(), format!("{} · {}", group_label(&v.g), quality_name(v.h))))
 }
 
+/// Bridge uchun: qism videosining XOM ro'yxati (barcha maydonlar bilan —
+/// masalan obunadagi `fast` belgisini ko'rish uchun). Faqat o'qiydi.
+pub(crate) async fn videos_raw(env: &Env, ep_uuid: &str) -> std::result::Result<Value, String> {
+    let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
+    Ok(v["data"]["videos"].clone())
+}
+
 async fn episode_videos(env: &Env, ep_uuid: &str) -> std::result::Result<Vec<Vid>, String> {
     let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
     let vids: Vec<Vid> = v["data"]["videos"].as_array().cloned().unwrap_or_default().iter().map(|x| {

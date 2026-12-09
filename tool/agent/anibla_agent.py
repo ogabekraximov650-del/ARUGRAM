@@ -88,6 +88,31 @@ def cmd_probe(jwt, arg):
     print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
 
 
+def cmd_peakq(q, ep_num):
+    # AniPeak: qidiruv -> 1-fasl -> N-qism -> XOM video ro'yxati (fast belgisi bor-yo'qligi).
+    d = bridge("peak_search", {"q": q, "page": 1})
+    items = d.get("items") or []
+    if not items:
+        raise SystemExit(f"AniPeak'da '{q}' topilmadi")
+    it = items[0]
+    print(f"anime: {it.get('name')} ({it.get('year')}) uuid={it['uuid']}")
+    d = bridge("peak_seasons", {"uuid": it["uuid"]})
+    seasons = d.get("seasons") or []
+    if not seasons:
+        raise SystemExit("fasl topilmadi")
+    sl = seasons[0]
+    print(f"fasl: {sl.get('label')} uuid={sl['uuid']}")
+    d = bridge("peak_episodes", {"uuid": sl["uuid"]})
+    eps = d.get("episodes") or d.get("items") or []
+    if not eps:
+        raise SystemExit("qismlar topilmadi")
+    n = int(ep_num or 1)
+    ep = next((e for e in eps if int(e.get("num") or 0) == n), None) or eps[0]
+    print(f"qism: {ep.get('num')} uuid={ep['uuid']}")
+    d = bridge("peak_video", {"uuid": ep["uuid"]})
+    print(json.dumps(d.get("videos") or d, ensure_ascii=False)[:4000])
+
+
 def cmd_epq(jwt, slug, nums, season=None):
     # AniBla fasllari
     ss = anibla(f"seasons/{enc(slug)}")
@@ -198,6 +223,8 @@ if __name__ == "__main__":
         cmd_show(jwt, a1, a2 or None)
     elif mode == "epq":
         cmd_epq(jwt, a1, a2, a3 or None)
+    elif mode == "peakq":
+        cmd_peakq(a1, a2)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
