@@ -511,9 +511,77 @@ def cmd_sinfo(jwt, slug):
             if k in ("uz", "ru", "en") and isinstance(md[k], dict):
                 md[k] = {kk: (vv[:60] + "..." if isinstance(vv, str) and len(vv) > 60 else vv) for kk, vv in md[k].items()}
         print(f"{ep.upper()} MFIELDS:", json.dumps(md, ensure_ascii=False)[:2500])
+        print("GENRES:", json.dumps([g.get("name", {}).get("uz") for g in (det.get("genres") or [])], ensure_ascii=False))
+        print("YEAR:", json.dumps(det.get("year") or det.get("yil") or det.get("createdAt")))
+        print("THUMB:", json.dumps(det.get("thumbnail") or det.get("poster") or ""))
         uz = (det.get("uz") or {})
         print("UZDESC:", json.dumps(uz.get("description", ""), ensure_ascii=False)[:2000])
         return
+
+
+def cmd_addseason(jwt, slug, target):
+    # Yangi bo'lim: AniBla serial detailidan ma'lumotlarni O'ZI oladi,
+    # posterni yuklab vd omborga (season_<ms>.jpg) qo'yadi, bridge `season`
+    # akti bilan yangi bo'lim yaratadi. target: "anime_id/bolim_id/yosh".
+    import base64
+    aid, bid, yosh = (int(x) for x in target.split("/")[:3])
+    det = (anibla(f"series/{enc(slug)}", jwt).get("data") or {})
+    if not det:
+        raise SystemExit("serial detail bo'sh")
+    uz = det.get("uz") or {}
+    nomi = (uz.get("title") or "").strip()
+    tavsif = (uz.get("description") or "").strip()
+    davlat = (((det.get("country") or {}).get("name") or {}).get("uz") or "").strip()
+    studio = ((det.get("studio") or {}).get("name") or "").strip()
+    rejissyor = ((det.get("director") or {}).get("name") or "").strip()
+    janrlar = [((g.get("name") or {}).get("uz") or "").strip() for g in (det.get("genres") or [])]
+    janrlar = [j for j in janrlar if j]
+    yili = det.get("year") or ""
+    thumb = (det.get("thumbnail") or det.get("poster") or "").strip()
+    print(json.dumps({"nomi": nomi, "yili": yili, "davlat": davlat, "studio": studio,
+                      "rejissyor": rejissyor, "janrlar": janrlar, "yosh": yosh,
+                      "thumb": thumb, "tavsif_len": len(tavsif)}, ensure_ascii=False))
+    if not nomi:
+        raise SystemExit("nomi bo'sh")
+    # tarjimon: translator_db ichidan anibla bilan mosini olamiz
+    tr = "Anibla.uz"
+    d = bridge("sqlq", {"q": "SELECT id,name FROM translator_db LIMIT 50"})
+    for r in d.get("rows", []):
+        if "anibla" in (r.get("name") or "").lower():
+            tr = r["name"]
+            break
+    print("tarjimon:", tr)
+    # poster -> vd ombori
+    if not thumb.startswith("http"):
+        thumb = urllib.parse.urljoin(IMG_BASE + "/", thumb.lstrip("/"))
+    c, data = http(thumb)
+    if c != 200 or len(data) < 1000:
+        raise SystemExit(f"poster yuklab olinmadi: HTTP {c}, {len(data)} bayt")
+    pname = f"season_{int(time.time() * 1000)}.jpg"
+    d = bridge("vdsmall", {"name": pname, "b64": base64.b64encode(data).decode()})
+    print(f"vdsmall ({len(data)} bayt):", json.dumps(d, ensure_ascii=False)[:300])
+    if not d.get("ok"):
+        raise SystemExit("vd omborga yuklanmadi")
+    d = bridge("sqlq", {"q": f"SELECT state,size FROM vd_queue WHERE name='{pname}' LIMIT 1"})
+    print("vd_queue:", json.dumps(d.get("rows"), ensure_ascii=False)[:200])
+    # yangi bo'lim
+    d = bridge("season", {"anime_id": aid, "bolim_id": bid, "nomi": nomi, "photo_url": pname,
+                          "studio": studio, "tarjimon": tr, "yili": str(yili),
+                          "janri": ", ".join(janrlar), "turi": "TV", "holati": "Tugallangan",
+                          "tavsif": tavsif, "yosh": yosh, "davlat": davlat,
+                          "rejissyor": rejissyor})
+    print("season:", json.dumps(d, ensure_ascii=False)[:400])
+    if not d.get("ok"):
+        return
+    sid = d["season_id"]
+    # tasdiqlash
+    d = bridge("sqlq", {"q": f"SELECT anime_id,season_id,bolim_id,nomi,studio,yili,janri,turi,holati,yosh,davlat,rejissyor,LENGTH(tavsif) AS tavsif_len,photo_url,tarjimon FROM season_db WHERE anime_id={aid} AND season_id={sid} LIMIT 1"})
+    print("TASDIQ:", json.dumps(d.get("rows"), ensure_ascii=False)[:2000])
+    # anime 13 (Soniyasiga 5 santimetr) yosh chegarasi
+    d = bridge("sqlq", {"q": "UPDATE season_db SET yosh=13 WHERE anime_id=13"})
+    print("yosh13:", json.dumps(d, ensure_ascii=False)[:200])
+    d = bridge("sqlq", {"q": "SELECT anime_id,season_id,nomi,yosh FROM season_db WHERE anime_id=13 LIMIT 5"})
+    print("anime13:", json.dumps(d.get("rows"), ensure_ascii=False)[:300])
 
 
 def cmd_purge(rng, aid):
@@ -800,6 +868,8 @@ if __name__ == "__main__":
         cmd_imgtest(a1)
     elif mode == "sinfo":
         cmd_sinfo(jwt, a1)
+    elif mode == "addseason":
+        cmd_addseason(jwt, a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
