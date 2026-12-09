@@ -155,6 +155,14 @@ if __name__ == "__main__":
         # `::` va `##[` Actions log buyruqlari sifatida yashirilmasin.
         safe = str(t).replace("##[", "# [").replace("::", ": :")
         print(f"== kick HTTP {c}\n{safe[:6000]}")
+    elif mode == "stat":
+        d = bridge("status", {})
+        for j in d.get("anibla", [])[:30]:
+            cap = (j.get("caption") or "").replace("\n", " / ")
+            print(f"#{j.get('id')} {j.get('state'):8} urinish={j.get('attempts')} | {cap} | {(j.get('error') or '')[:100]}")
+        print("-- encode:")
+        for j in (d.get("encode") or [])[:12]:
+            print(f"  {j.get('state') or j.get('status')} | {(j.get('title') or j.get('caption') or '')[:80]}")
     elif mode == "unstick":
         # Ikkinchi akkauntdagi repoda qotgan (25 daqiqadan eski, tugamagan)
         # anibla.yml runlarini bekor qiladi va workflow'ni qayta ishga tushiradi.
