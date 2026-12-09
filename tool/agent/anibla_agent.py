@@ -619,6 +619,39 @@ def cmd_chk(aid, nums):
                         print(f"  vd {q}p [{name}] -> xato: {x!r}")
 
 
+def cmd_scan(arg):
+    # Barcha qismlarni skanerlash: manzili bor, lekin vd bo'laklari yo'q
+    # sifatlar (playback'da 503 beradi) va umuman sifatsiz qismlar.
+    # arg: anime_id (bo'sh — barcha animelar).
+    w = f" WHERE anime_id={int(arg)}" if (arg or "").isdigit() else ""
+    agg = (
+        "SELECT COUNT(*) AS jami, "
+        "SUM(url_360p<>'') AS s360, SUM(url_360p<>'' AND COALESCE(q360_vd_chunks,0)=0) AS b360, "
+        "SUM(url_480p<>'') AS s480, SUM(url_480p<>'' AND COALESCE(q480_vd_chunks,0)=0) AS b480, "
+        "SUM(url_720p<>'') AS s720, SUM(url_720p<>'' AND COALESCE(q720_vd_chunks,0)=0) AS b720, "
+        "SUM(url_1080p<>'') AS s1080, SUM(url_1080p<>'' AND COALESCE(q1080_vd_chunks,0)=0) AS b1080, "
+        "SUM(url_360p='' AND url_480p='' AND url_720p='' AND url_1080p='') AS sifatsiz "
+        f"FROM epizod_db{w}"
+    )
+    d = bridge("sqlq", {"q": agg})
+    print("JAMI:", json.dumps(d.get("rows"), ensure_ascii=False)[:600])
+    cond = (
+        "(url_360p<>'' AND COALESCE(q360_vd_chunks,0)=0) OR "
+        "(url_480p<>'' AND COALESCE(q480_vd_chunks,0)=0) OR "
+        "(url_720p<>'' AND COALESCE(q720_vd_chunks,0)=0) OR "
+        "(url_1080p<>'' AND COALESCE(q1080_vd_chunks,0)=0)"
+    )
+    d = bridge("sqlq", {"q": f"SELECT anime_id,season_id,epizod_id,epizod_number,url_360p,q360_vd_chunks,url_480p,q480_vd_chunks,url_720p,q720_vd_chunks,url_1080p,q1080_vd_chunks FROM epizod_db WHERE {cond}{(' AND anime_id=' + str(int(arg)) if w else '')} LIMIT 300"})
+    rows = d.get("rows", [])
+    print(f"== BUZILGAN (manzil bor, bo'lak yo'q): {len(rows)} ta")
+    for r in rows:
+        br = [q for q in ("360", "480", "720", "1080") if (r.get(f"url_{q}p") or "") and not (r.get(f"q{q}_vd_chunks") or 0)]
+        print(f"  anime={r['anime_id']} s={r['season_id']} ep={r['epizod_id']} n={r['epizod_number']} buzilgan={','.join(br)}")
+    # sifatsiz (bo'sh) qismlar — anime bo'yicha faqat sanog'i
+    d = bridge("sqlq", {"q": f"SELECT anime_id, COUNT(*) AS n FROM epizod_db WHERE url_360p='' AND url_480p='' AND url_720p='' AND url_1080p='' GROUP BY anime_id ORDER BY anime_id"})
+    print("SIFATSIZ (bo'sh) qismlar:", json.dumps(d.get("rows"), ensure_ascii=False)[:1200])
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -907,6 +940,8 @@ if __name__ == "__main__":
         cmd_addseason(jwt, a1, a2)
     elif mode == "chk":
         cmd_chk(a1, a2)
+    elif mode == "scan":
+        cmd_scan(a1)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
