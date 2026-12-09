@@ -135,7 +135,11 @@ def cmd_peakspeed(q, ep_num):
     print(f"label={v.get('label')} group={v.get('group')} quality={v.get('quality')} size={v.get('size', {}).get('format')}")
     print(f"url: {v['url'][:90]}...")
     t0 = time.time()
-    req = urllib.request.Request(v["url"], headers={"Range": "bytes=0-31457279"})
+    req = urllib.request.Request(v["url"], headers={
+        "Range": "bytes=0-31457279",
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+        "Referer": "https://rust.ohya.men/",
+    })
     with urllib.request.urlopen(req, timeout=120) as r:
         total = 0
         while True:
