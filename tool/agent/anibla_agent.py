@@ -34,7 +34,7 @@ def http(url, method="GET", body=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=h, method=method)
     try:
         with urllib.request.urlopen(req, timeout=90) as r:
-            return r.status, r.read().decode()
+            return r.status, r.read()
     except urllib.error.HTTPError as e:
         t = e.read().decode(errors="replace")
         print(f"HTTP {e.code} {url[:120]}\n{t[:1500]}")
@@ -153,7 +153,7 @@ if __name__ == "__main__":
         c, t = http(API_BASE.rstrip("/") + "/api/anibla/kick", "POST", {},
                     {"X-Encode-Token": ET})
         # `::` va `##[` Actions log buyruqlari sifatida yashirilmasin.
-        safe = str(t).replace("##[", "# [").replace("::", ": :")
+        safe = t.decode(errors="replace").replace("##[", "# [").replace("::", ": :")
         print(f"== kick HTTP {c}\n{safe[:6000]}")
     elif mode == "epstat":
         d = bridge("epstat", {"anime_id": int(a1 or 0)})
@@ -170,6 +170,22 @@ if __name__ == "__main__":
                 errs.setdefault(e, []).append(f.get("epizod_id"))
         for e, ids in errs.items():
             print(f"frames_xato x{len(ids)}: {e} | epizod_id: {ids[:12]}")
+        # Namuna qismlar uchun /frames endpointini sinash (ilova shu endpointdan kadrlarni oladi).
+        aid = int(a1 or 0)
+        sid = int(os.environ.get("EPSTAT_SID", "1"))
+        by_n = {r["n"]: r for r in rows}
+        samples = [int(x) for x in (a2 or "1,100,328,348,361,365").split(",") if x.strip().isdigit()]
+        for n in samples:
+            r = by_n.get(n)
+            if not r:
+                print(f"frames[{n}]: bazada yo'q")
+                continue
+            try:
+                c, t = http(f"{API_BASE.rstrip('/')}/api/epizods/{aid}/{sid}/{r['id']}/frames")
+                jpegs = t.count(b"\xff\xd8\xff") if isinstance(t, bytes) else -1
+                print(f"frames[{n}] id={r['id']} kadr_bayroq={r.get('kadr')} -> HTTP {c}, {len(t)} bayt, JPEG~{jpegs}")
+            except Exception as x:  # noqa: BLE001
+                print(f"frames[{n}] id={r['id']} -> xato: {x!r}")
     elif mode == "stat":
         d = bridge("status", {})
         for j in d.get("anibla", [])[:30]:
