@@ -1,14 +1,18 @@
 name: TEST saytni o'chirish (arumediatvtest.pages.dev)
 
-# BIR MARTALIK (qo'lda ishga tushiriladi): TS nusxa asosiy saytga ko'chirilgach
-# (`deploy-web.yml` endi `web/` dagi TypeScript kodni `arumediatv.pages.dev` ga
-# chiqaradi) sinov Pages loyihasi `arumediatvtest` butunlay o'chiriladi —
-# `arumediatvtest.pages.dev` manzili ishlamay qoladi.
+# BIR MARTALIK: TS nusxa asosiy saytga ko'chirilgach (`deploy-web.yml` endi
+# `web/` dagi TypeScript kodni `arumediatv.pages.dev` ga chiqaradi) sinov Pages
+# loyihasi `arumediatvtest` butunlay o'chiriladi — `arumediatvtest.pages.dev`
+# manzili ishlamay qoladi. Shu fayl o'zgarsa/push qilinsa avtomatik ishlaydi
+# (loyiha yo'q bo'lsa xatosiz tugaydi — allaqachon o'chirilgan).
 #
 # Kerak: CLOUDFLARE_API_TOKEN va CLOUDFLARE_ACCOUNT_ID (environment: secret).
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/delete-test-pages.yml']
 
 permissions:
   contents: read
