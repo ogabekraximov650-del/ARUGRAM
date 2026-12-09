@@ -50,6 +50,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "peak_episodes" => peak_episodes(env, &b).await,
         "anime_list" => anime_list(env, &b).await,
         "empty" => empty(env, &b).await,
+        "epstat" => epstat(env, &b).await,
         _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty"),
     }
 }
@@ -326,4 +327,40 @@ async fn status(env: &Env) -> Result<Response> {
             .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect::<Vec<_>>()
     };
     ok(json!({"anibla": obj(&anib), "encode": obj(&enc)}))
+}
+
+/// FAQAT O'QIYDIGAN diagnostika: anime bo'yicha qismlar holati —
+/// qaysi sifatlar bor (360/480/720/1080), kadrlar (collage) bor-yo'qligi,
+/// va kadrlar navbatidagi xatolar. Hech narsani o'zgartirmaydi.
+async fn epstat(env: &Env, b: &Value) -> Result<Response> {
+    let aid = jint(b, "anime_id");
+    if aid <= 0 { return json_resp(&json!({"error": "anime_id kerak"}), 400); }
+    let eps = turso_exec(env,
+        "SELECT epizod_id, epizod_number,
+                (COALESCE(url_360p,'')<>'') AS q360,
+                (COALESCE(url_480p,'')<>'') AS q480,
+                (COALESCE(url_720p,'')<>'') AS q720,
+                (COALESCE(url_1080p,'')<>'') AS q1080,
+                (COALESCE(collage_file_id,'')<>'') AS kadr
+           FROM epizod_db WHERE anime_id=? ORDER BY epizod_number",
+        vec![TursoArg::int(aid)]).await?;
+    let rows: Vec<Value> = rows_of(&eps).iter().map(|r| json!({
+        "n": jint(r, "epizod_number"),
+        "id": jint(r, "epizod_id"),
+        "q": [jint(r, "q360"), jint(r, "q480"), jint(r, "q720"), jint(r, "q1080")],
+        "kadr": jint(r, "kadr"),
+    })).collect();
+    // Kadrlar navbatidagi yozuvlar (xatolar bilan).
+    let fq = turso_exec(env,
+        "SELECT f.epizod_id, f.attempts, f.error, f.lease_until
+           FROM frames_q f JOIN epizod_db e ON e.anime_id=? AND e.epizod_id=f.epizod_id
+          ORDER BY f.epizod_id LIMIT 400",
+        vec![TursoArg::int(aid)]).await?;
+    let frames: Vec<Value> = rows_of(&fq).iter().map(|r| json!({
+        "epizod_id": jint(r, "epizod_id"),
+        "attempts": jint(r, "attempts"),
+        "error": r["error"].as_str().unwrap_or(""),
+        "lease_until": jint(r, "lease_until"),
+    })).collect();
+    ok(json!({"anime_id": aid, "qismlar": rows, "frames_q": frames}))
 }
