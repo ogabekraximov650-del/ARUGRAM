@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT anime_id,season_id,bolim_id,nomi,photo_url,yili,turi,holati FROM season_db WHERE anime_id=9 ORDER BY bolim_id LIMIT 15\",\"SELECT season_id,nomi,yosh FROM season_db WHERE yosh>0 LIMIT 10\",\"SELECT bolim_id,nomi,yosh FROM season_db WHERE anime_id=13 LIMIT 3\"]", "ts": 65}
+{"mode": "meta", "arg1": "naruto", "ts": 66}
