@@ -183,6 +183,13 @@ if __name__ == "__main__":
                     print(f"  cancel -> HTTP {c}")
                 except Exception as x:  # noqa: BLE001
                     print(f"  cancel xato: {x!r}")
+                    # 409: GitHub qotgan 'queued' runni bekor qilmaydi — runni O'CHIRISH yordam beradi
+                    # (ro'yxatdan yo'qoladi, `gh_workflow_busy` band deb hisoblamaydi).
+                    try:
+                        c, t = http(f"https://api.github.com/repos/{repo}/actions/runs/{r['id']}", "DELETE", headers=g)
+                        print(f"  delete -> HTTP {c}")
+                    except Exception as x:  # noqa: BLE001
+                        print(f"  delete xato: {x!r}")
         c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/anibla.yml/dispatches", "POST",
                     {"ref": "main"}, g)
         print(f"dispatch -> HTTP {c}")
