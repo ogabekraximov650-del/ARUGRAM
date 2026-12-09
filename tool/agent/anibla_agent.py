@@ -584,6 +584,41 @@ def cmd_addseason(jwt, slug, target):
     print("anime13:", json.dumps(d.get("rows"), ensure_ascii=False)[:300])
 
 
+def cmd_chk(aid, nums):
+    # Tashxis: qism(lar) bazadagi sifat maydonlari va manzillar holati.
+    # Masalan: chk 9 133,134 (ishlaydigan qism bilan solishtirish).
+    ns = [int(x) for x in nums.split(",") if x.strip().isdigit()]
+    for n in ns:
+        d = bridge("sqlq", {"q": f"SELECT season_id,epizod_id,epizod_number,url_360p,q360_vd_chunks,url_480p,q480_vd_chunks,url_720p,q720_vd_chunks,url_1080p,q1080_vd_chunks,origin_video,origin_size FROM epizod_db WHERE anime_id={int(aid)} AND epizod_number={n} LIMIT 4"})
+        print(f"== qism {n}:", json.dumps(d.get("rows"), ensure_ascii=False)[:3000])
+        for r in d.get("rows", []):
+            sid = r.get("season_id")
+            eid = r.get("epizod_id")
+            for q in ("360", "480", "720", "1080"):
+                u = (r.get(f"url_{q}p") or "").strip()
+                if not u:
+                    continue
+                label = u.split("?")[0].rsplit("/", 1)[-1][:60]
+                try:
+                    c, t = http(u, headers={"Range": "bytes=0-1023"})
+                    print(f"  {q}p [{label}] -> HTTP {c}, {len(t)} bayt")
+                except urllib.error.HTTPError as e:
+                    print(f"  {q}p [{label}] -> HTTP {e.code} XATO")
+                except Exception as x:  # noqa: BLE001
+                    print(f"  {q}p [{label}] -> xato: {x!r}")
+            # vd yo'li: ilova chunklarni /api/vd/ oynasidan oladi
+            for q in ("360", "480", "720", "1080"):
+                name = (r.get(f"url_{q}p") or "").strip().rsplit("/", 1)[-1].split("?")[0]
+                if name and not name.startswith("http"):
+                    try:
+                        c, t = http(f"{API_BASE.rstrip('/')}/api/vd/{name}", headers={"Range": "bytes=0-1023"})
+                        print(f"  vd {q}p [{name}] -> HTTP {c}, {len(t)} bayt")
+                    except urllib.error.HTTPError as e:
+                        print(f"  vd {q}p [{name}] -> HTTP {e.code} XATO")
+                    except Exception as x:  # noqa: BLE001
+                        print(f"  vd {q}p [{name}] -> xato: {x!r}")
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -870,6 +905,8 @@ if __name__ == "__main__":
         cmd_sinfo(jwt, a1)
     elif mode == "addseason":
         cmd_addseason(jwt, a1, a2)
+    elif mode == "chk":
+        cmd_chk(a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":

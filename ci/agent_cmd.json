@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"UPDATE season_db SET yili='2007' WHERE anime_id=9 AND season_id=8\", \"SELECT anime_id,season_id,bolim_id,nomi,yili,yosh,photo_url,tarjimon FROM season_db WHERE anime_id=9 AND season_id=8 LIMIT 1\"]", "ts": 70}
+{"mode": "chk", "arg1": "9", "arg2": "133,134", "ts": 71}
