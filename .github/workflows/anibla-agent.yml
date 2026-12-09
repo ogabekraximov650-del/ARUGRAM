@@ -47,6 +47,8 @@ jobs:
           ARG3: ${{ github.event.inputs.arg3 }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
         run: |
           # Buyruq: dispatch inputlari yoki push'dagi `ci/agent_cmd.json`.
           if [ -z "$MODE" ] && [ -f ci/agent_cmd.json ]; then
