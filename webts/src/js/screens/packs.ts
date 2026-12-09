@@ -11,7 +11,6 @@ import { icon, spinner, bindTap, toast, appBar, bindAppBar, confirmDialog, promp
 import { esc } from '../format.js';
 import { putPack, flushNow } from '../sync.js';
 import { ensureTelegram, openFile, uploadFile, isTelegramAuthorized } from '../tg/media.js';
-import { createEmojiPanel } from './tg-emoji.js';
 import { sheet } from '../ui.js';
 
 const KINDS = [['sticker', 'Stikerlar'], ['emoji', 'Emojilar'], ['gif', 'GIFlar']];
@@ -450,13 +449,16 @@ const packMaxSeconds = (kind) => (kind === 'emoji' ? 8 : kind === 'gif' ? 0 : 12
 const fmtMs = (ms) => { const t = ms / 1000; const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`; };
 
 function pickEmoji() {
+  // Emoji paneli olib tashlandi: emoji qurilma klaviaturasi orqali yoziladi.
   return sheet((b, close) => {
-    b.innerHTML = `<div class="pka-emh"><span>Mos emoji</span><b class="pka-none">Emojisiz</b></div>`;
-    const panel = createEmojiPanel({ onPick: (e) => close(e), onBackspace: () => {} });
-    panel.el.style.height = `${Math.min(380, Math.round(window.innerHeight * 0.55))}px`;
-    b.appendChild(panel.el);
+    b.innerHTML = `<div class="pka-emh"><span>Mos emoji</span><b class="pka-none">Emojisiz</b></div><div class="pka-emin"><input type="text" maxlength="8" placeholder="Emoji yozing..."></div>`;
+    const inp = b.querySelector('input') as any;
+    inp.addEventListener('input', () => {
+      const v = [...(inp.value || '')].pop() || '';
+      if (v) close(v);
+    });
     b.querySelector('.pka-none').addEventListener('click', () => close(''));
-    requestAnimationFrame(() => panel.show?.());
+    requestAnimationFrame(() => inp.focus());
   }, { cls: 'pka-sheet' });
 }
 

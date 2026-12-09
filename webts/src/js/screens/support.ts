@@ -25,7 +25,7 @@ import { currentUser } from '../api.js';
 import {
   ChatController, unreadBadge, hasMedia, isVoice, isInline, isViewable, fileNameOf,
 } from '../services/support.js';
-import { richText, plainEmojiText, emojiButtonHtml, bindEmojiInput } from './tg-emoji.js';
+import { richText, plainEmojiText } from './tg-emoji.js';
 import { renderPackMedia } from './packs.js';
 import { openMediaView, loadMedia, isTgNotReady, tgRetry } from './media-view.js';
 
@@ -1086,7 +1086,6 @@ function buildChat(el: any, opts: any = {}) {
       <div class="sup-reply"></div>
       <div class="sup-crow">
         <div class="sup-field">
-          ${emojiButtonHtml()}
           <textarea rows="1" maxlength="2000" placeholder="Xabar"></textarea>
           <div class="sup-attach">${icon('attach_file', { size: 23, color: 'rgba(255,255,255,0.55)' })}</div>
         </div>
@@ -1111,7 +1110,6 @@ function buildChat(el: any, opts: any = {}) {
     const slideEl = info.querySelector('.slide');
     const cancelBtn = info.querySelector('.cancel');
     const tmEl = info.querySelector('.tm');
-    const emoji = bindEmojiInput({ button: wrap.querySelector('.tge-btn'), panelHost: wrap.querySelector('.sup-panel'), input: ta, onPickMedia: (p) => sendPack(p) });
 
     const blank = () => !ta.value.trim();
     function autosize() {
@@ -1136,18 +1134,6 @@ function buildChat(el: any, opts: any = {}) {
       replyEl.querySelector('.x').addEventListener('click', () => { replyTo = null; paintReply(); });
     }
 
-    async function sendPack(p) {
-      if (sending) return;
-      sending = true; paintBtn();
-      const reply = replyTo;
-      const err = await chat.send(tgWithReply(reply?.id, ''), { mediaFile: `pk_${p.pack}_${p.item}`, mediaType: p.kind });
-      sending = false;
-      if (closed) return;
-      if (err) { paintBtn(); toast(err); return; }
-      replyTo = null; paintReply(); paintBtn();
-      emoji.close();
-      toBottom();
-    }
 
     async function send() {
       if (sending) return;
@@ -1165,7 +1151,7 @@ function buildChat(el: any, opts: any = {}) {
     }
 
     // ── 📎 BIRIKTIRISH ──
-    attach.addEventListener('click', () => { if (!uploading) { emoji.close(); fileIn.click(); } });
+    attach.addEventListener('click', () => { if (!uploading) fileIn.click(); });
     fileIn.addEventListener('change', async () => {
       const files = [...(fileIn.files || [])];
       fileIn.value = '';
@@ -1311,7 +1297,6 @@ function buildChat(el: any, opts: any = {}) {
       clearTimeout(holdT);
       holdT = setTimeout(async () => {
         holdT = 0;
-        emoji.close();
         ta.blur();
         starting = true;
         setHolding(true);
@@ -1375,7 +1360,7 @@ function buildChat(el: any, opts: any = {}) {
     paintBtn();
     return {
       show() { wrap.style.display = ''; },
-      hide() { wrap.style.display = 'none'; emoji.close(); },
+      hide() { wrap.style.display = 'none'; },
       paintReply,
       focus() { ta.focus(); },
       setUploading(v) { attach.classList.toggle('dis', v); },

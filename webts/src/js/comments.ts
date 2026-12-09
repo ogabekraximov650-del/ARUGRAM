@@ -31,7 +31,7 @@ import { api, currentUser, imageUrl } from './api.js';
 import { icon, spinner, toast, C, mdDialog } from './ui.js';
 import { esc } from './format.js';
 import { hooks } from './hooks.js';
-import { richText, emojiButtonHtml, bindEmojiInput } from './screens/tg-emoji.js';
+import { richText } from './screens/tg-emoji.js';
 import { renderPackMedia } from './screens/packs.js';
 
 const SORTS = [
@@ -440,7 +440,7 @@ export function createCommentsTab(container: any, o: any = {}) { const { animeId
     <div class="cm-comp">
       <div class="cm-replying"></div>
       <div class="cm-row">
-        <div class="cm-field">${emojiButtonHtml()}<textarea rows="1" maxlength="1000" placeholder="Izoh yozing..."></textarea></div>
+        <div class="cm-field"><textarea rows="1" maxlength="1000" placeholder="Izoh yozing..."></textarea></div>
         <div class="cm-send">${icon('send', { size: 24, color: 'rgba(255,255,255,0.5)' })}</div>
       </div>
       <div class="cm-panel"></div>
@@ -455,7 +455,6 @@ export function createCommentsTab(container: any, o: any = {}) { const { animeId
   const replyingEl = container.querySelector('.cm-replying');
   const ta = container.querySelector('textarea');
   const sendEl = container.querySelector('.cm-send');
-  const emoji = bindEmojiInput({ button: container.querySelector('.tge-btn'), panelHost: container.querySelector('.cm-panel'), input: ta, height: 280, onPickMedia: (p) => sendPackComment(p) });
 
   function paintExp() {
     expEl.querySelector('.ic').textContent = isExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up';
@@ -586,17 +585,6 @@ export function createCommentsTab(container: any, o: any = {}) { const { animeId
   }
   function startReply(c) { replyTo = c; paintReplying(); ta.focus(); }
 
-  async function sendPackComment(p) {
-    if (sending) return;
-    if (!currentUser()) { toast('Izoh yozish uchun hisobingizga kiring'); return; }
-    sending = true; paintSend();
-    const err = await ctl.add('', { parentId: replyTo?.id ?? '', mediaFile: `pk_${p.pack}_${p.item}`, mediaType: p.kind });
-    sending = false;
-    if (disposed) return;
-    if (err) { paintSend(); toast(err); return; }
-    paintSend(); replyTo = null; paintReplying(); emoji.close();
-  }
-
   sendEl.addEventListener('click', async () => {
     if (sending || blank()) return;
     if (!currentUser()) { toast('Izoh yozish uchun hisobingizga kiring'); return; }
@@ -607,7 +595,7 @@ export function createCommentsTab(container: any, o: any = {}) { const { animeId
     if (err) { paintSend(); toast(err); return; }
     ta.value = ''; autosize(); paintSend();
     replyTo = null; paintReplying();
-    ta.blur(); emoji.close();
+    ta.blur();
   });
 
   // ── O'chirish ──
@@ -684,7 +672,6 @@ export function createCommentsTab(container: any, o: any = {}) { const { animeId
       ctl.stopWatching();
       ctl.subs.clear();
       changeSubs.clear();
-      emoji.close();
     },
   };
 }
