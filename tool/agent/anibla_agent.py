@@ -494,6 +494,28 @@ def cmd_imgtest(name):
     print(f"vdbin -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
 
 
+def cmd_sinfo(jwt, slug):
+    # Serialning to'liq maydonlari: bir nechta detail endpointini sinab ko'ramiz.
+    for ep in ("series", "medias", "media", "movies"):
+        try:
+            d = anibla(f"{ep}/{enc(slug)}", jwt)
+        except SystemExit as x:
+            print(f"{ep}: {x}")
+            continue
+        det = d.get("data") or {}
+        if not det or det.get("slug") is None and not det.get("genres"):
+            print(f"{ep}: bo'sh")
+            continue
+        md = dict(det)
+        for k in list(md):
+            if k in ("uz", "ru", "en") and isinstance(md[k], dict):
+                md[k] = {kk: (vv[:60] + "..." if isinstance(vv, str) and len(vv) > 60 else vv) for kk, vv in md[k].items()}
+        print(f"{ep.upper()} MFIELDS:", json.dumps(md, ensure_ascii=False)[:2500])
+        uz = (det.get("uz") or {})
+        print("UZDESC:", json.dumps(uz.get("description", ""), ensure_ascii=False)[:2000])
+        return
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -776,6 +798,8 @@ if __name__ == "__main__":
         cmd_posterfix(a1, a2)
     elif mode == "imgtest":
         cmd_imgtest(a1)
+    elif mode == "sinfo":
+        cmd_sinfo(jwt, a1)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
