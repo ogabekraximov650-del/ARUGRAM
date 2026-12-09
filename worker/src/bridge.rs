@@ -1,0 +1,186 @@
+// ════════════════════════════════════════════════════════════════════
+//  BRIDGE — AGENT BOSHQARUV NUQTASI (2026-12, foydalanuvchi roziligi bilan)
+// ════════════════════════════════════════════════════════════════════
+//
+// UZ: Panel bot tugmalari faqat egasining Telegram akkauntidan keladigan xabarlar bilan
+//     ishlaydi. Kod yordamchisi (agent) esa Telegram xabar yubora olmaydi — shu sabab
+//     shu yerda panel bot qiladigan amallarning BITTA xavfsiz nuqtasi beriladi: agent
+//     worker'ga to'g'ridan-to'g'ri HTTPS so'rov yuboradi va worker XUDDI SHU funksiyalarni
+//     bajaradi (navbatga qo'yish, anime/bo'lim qo'shish, holat).
+//
+//     Himoya: faqat `X-Encode-Token` sarlavhasi (shu kalit Actions workflow'larida ham
+//     ishlatiladi, worker secret'ida). Kalitsiz har qanday so'rov 401 oladi.
+//
+// POST /api/bridge   { "act": "anime" | "season" | "queue" | "status" }
+//   "anime"  — yangi anime:  {name, photo_url, davlat, studiya, janri, tavsif}
+//   "season" — yangi bo'lim: {anime_id, bolim_id, nomi, photo_url, studio, tarjimon,
+//                             yili, janri | janrlar[], turi, holati, tavsif, yosh,
+//                             davlat, rejissyor}   (panel botdagi "Bo'lim qo'shish" bilan bir xil)
+//   "queue"  — qismni yuklash navbatiga tushirish (yuklovchi Actions):
+//                {target: "anime_id/season_id/epizod_raqami", anipeak: {uuid, group, h}}
+//                — AniPeak: worker o'zi YANGI to'g'ridan-to'g'ri manzilni oladi;
+//                yoki {target: "...", url: "https://..."} — tayyor manzil (Anibla va b.).
+//   "status" — navbat holati: yuklash navbati (`anibla_jobs`) va kodlash navbati (`encode_jobs`).
+//
+// EN: a single authenticated control endpoint so the coding agent can perform the same
+//     actions as the panel bot (add anime/season, queue an episode, read queue status).
+//     Protected by the shared `X-Encode-Token` secret; everything else is rejected.
+
+use super::*;
+
+pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
+    if !encode_token_ok(&req, env) {
+        return json_resp(&json!({"error": "unauthorized"}), 401);
+    }
+    let b: Value = req.json().await.unwrap_or(json!({}));
+    match b["act"].as_str().unwrap_or("") {
+        "anime" => add_anime(env, &b).await,
+        "season" => add_season(env, &b).await,
+        "queue" => queue(env, &b).await,
+        "status" => status(env).await,
+        _ => err404("act: anime|season|queue|status"),
+    }
+}
+
+/// Yangi anime (`anime_db`). Panel botdagi "Anime qo'shish" bilan bir xil ustunlar.
+async fn add_anime(env: &Env, b: &Value) -> Result<Response> {
+    let name = b["name"].as_str().unwrap_or("").trim().to_string();
+    if name.is_empty() {
+        return json_resp(&json!({"error": "name kerak"}), 400);
+    }
+    let id = next_anime_id(env).await?;
+    turso_exec(env,
+        "INSERT INTO anime_db (id,photo_url,name,davlat,studiya,janri,tavsif,created_at,translator_id)
+         VALUES (?,?,?,?,?,?,?,?,?)",
+        vec![
+            TursoArg::int(id),
+            TursoArg::text(b["photo_url"].as_str().unwrap_or("")),
+            TursoArg::text(&name),
+            TursoArg::text(b["davlat"].as_str().unwrap_or("")),
+            TursoArg::text(b["studiya"].as_str().unwrap_or("")),
+            TursoArg::text(b["janri"].as_str().unwrap_or("")),
+            TursoArg::text(b["tavsif"].as_str().unwrap_or("")),
+            TursoArg::int(now_ms()),
+            TursoArg::int(b["translator_id"].as_i64().unwrap_or(0)),
+        ]).await?;
+    ok(json!({"ok": true, "anime_id": id, "name": name}))
+}
+
+/// Yangi bo'lim (`season_db`) — POST /api/seasons bilan bir xil mantiq:
+/// `season_id` server tomonidan (MAX+1), band "N-bo'lim" raqami 409 bilan qaytadi.
+async fn add_season(env: &Env, b: &Value) -> Result<Response> {
+    let (bid, _, pu, nomi, studio, tarjimon, yili, janri, turi, holati, tavsif, animeidval) = season_fields(b);
+    let anime_id: i64 = animeidval.trim().parse().unwrap_or(0);
+    if anime_id <= 0 {
+        return json_resp(&json!({"error": "anime_id kerak"}), 400);
+    }
+    if bid <= 0 {
+        return json_resp(&json!({"error": "bolim_id kerak (N-bo'lim raqami)"}), 400);
+    }
+    let pre = turso_many(env, &[
+        ("SELECT COALESCE(MAX(season_id),0)+1 FROM season_db WHERE anime_id=?",
+         vec![TursoArg::int(anime_id)]),
+        ("SELECT COUNT(*) FROM season_db WHERE anime_id=? AND bolim_id=?",
+         vec![TursoArg::int(anime_id), TursoArg::int(bid)]),
+    ]).await?;
+    if scalar(&pre[1]) > 0 {
+        return json_resp(&json!({"error": format!("{bid}-bo'lim allaqachon mavjud")}), 409);
+    }
+    let sid = scalar(&pre[0]).max(1);
+    let janrs = janr_list(b, &janri);
+    let janri_text = janrs.join(", ");
+    let _res = turso_exec(env,
+        "INSERT INTO season_db (anime_id,season_id,bolim_id,photo_url,nomi,studio,tarjimon,yili,janri,turi,holati,tavsif,yosh,created_at,davlat,rejissyor)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING season_id",
+        vec![
+            TursoArg::int(anime_id), TursoArg::int(sid), TursoArg::int(bid),
+            TursoArg::text(&pu), TursoArg::text(&nomi), TursoArg::text(&studio),
+            TursoArg::text(&tarjimon), TursoArg::text(&yili), TursoArg::text(&janri_text),
+            TursoArg::text(&turi), TursoArg::text(&holati), TursoArg::text(&tavsif),
+            TursoArg::int(yosh_of(&b["yosh"])),
+            TursoArg::int(now_ms()),
+            TursoArg::text(b["davlat"].as_str().unwrap_or("").trim()),
+            TursoArg::text(b["rejissyor"].as_str().unwrap_or("").trim()),
+        ]).await?;
+    save_janrs(env, anime_id, sid, &janrs).await;
+    free_seasons_forget().await;
+    ok(json!({"ok": true, "anime_id": anime_id, "season_id": sid, "bolim_id": bid, "janrlar": janrs}))
+}
+
+/// Qismni yuklash navbatiga (`anibla_jobs`) tushiradi. Manba:
+///   * `anipeak: {uuid, group, h}` — worker o'zi API'dan YANGI to'g'ridan-to'g'ri manzilni oladi
+///     (manzillar vaqtinchalik — navbatga tushishdan oldin olingani muhim);
+///   * yoki `url` — tayyor manzil.
+/// `target`: "anime_id/season_id" yoki "anime_id/season_id/epizod_raqami".
+async fn queue(env: &Env, b: &Value) -> Result<Response> {
+    let target = b["target"].as_str().unwrap_or("").trim().to_string();
+    let t: Vec<i64> = target.split('/').filter_map(|p| p.parse().ok()).collect();
+    if t.len() < 2 {
+        return json_resp(&json!({"error": "target 'anime_id/season_id[/epizod]' ko'rinishida kerak"}), 400);
+    }
+    let (a, s) = (t[0], t[1]);
+    if encbot_titles(env, a, s).await.is_none() {
+        return json_resp(&json!({"error": "anime yoki bo'lim topilmadi"}), 404);
+    }
+    let n = match t.get(2) {
+        Some(n) => *n,
+        None => encbot_numbers(env, a, s).await.iter().max().copied().unwrap_or(0) + 1,
+    };
+    // Manzil: AniPeak (yangi olinadi) yoki tayyor `url`.
+    let (url, qlabel) = if let Some(ap) = b.get("anipeak") {
+        let uuid = ap["uuid"].as_str().unwrap_or("").trim();
+        if uuid.is_empty() {
+            return json_resp(&json!({"error": "anipeak.uuid kerak"}), 400);
+        }
+        anipeak::pick_video(env, uuid, ap["group"].as_str().unwrap_or(""), jint(ap, "h")).await?
+    } else {
+        let u = b["url"].as_str().unwrap_or("").trim().to_string();
+        if !u.starts_with("http") {
+            return json_resp(&json!({"error": "url yoki anipeak kerak"}), 400);
+        }
+        (u, String::new())
+    };
+    // Bir xil video ikki marta navbatga tushmasin (tugma ikki bosilsa / agent qayta yuborsa).
+    let dup = turso_exec(env, "SELECT id FROM anibla_jobs WHERE url=? AND state IN ('queued','running') LIMIT 1",
+        vec![TursoArg::text(&url)]).await.ok().and_then(|r| first_row(&r));
+    if let Some(d) = dup {
+        return ok(json!({"ok": true, "dup": true, "id": jint(&d, "id"), "episode": n}));
+    }
+    let (an, sn) = encbot_titles(env, a, s).await
+        .unwrap_or_else(|| (format!("anime #{a}"), format!("bo'lim #{s}")));
+    let mut caption = b["caption"].as_str().unwrap_or("").trim().to_string();
+    if caption.is_empty() {
+        caption = if qlabel.is_empty() {
+            format!("{an}\n{sn} · {n}-qism")
+        } else {
+            format!("{an}\n{sn} · {n}-qism · {qlabel}")
+        };
+    }
+    let ins = turso_exec(env,
+        "INSERT INTO anibla_jobs (url, caption, file_name, chat, status_msg, queued_at, target) VALUES (?,?,?,?,?,?,?) RETURNING id",
+        vec![TursoArg::text(&url), TursoArg::text(&caption), TursoArg::text(""),
+             TursoArg::int(ADMIN_TELEGRAM_ID), TursoArg::int(0), TursoArg::int(now_ms()),
+             TursoArg::text(&target)]).await;
+    let Some(id) = ins.ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "id")) else {
+        return err500("Navbatga qo'yib bo'lmadi (baza xatosi)");
+    };
+    // Yuklovchini kutmasdan uyg'otish (cron ham har 10 daqiqada chaqiradi).
+    let kick = anibla::kick(env).await;
+    ok(json!({"ok": true, "id": id, "episode": n, "quality": qlabel, "target": target, "kick": kick}))
+}
+
+/// Navbat holati: yuklash (`anibla_jobs`) va kodlash (`encode_jobs`) — agent kuzatuvi uchun.
+async fn status(env: &Env) -> Result<Response> {
+    let anib = turso_exec(env,
+        "SELECT id, caption, state, error, attempts, queued_at FROM anibla_jobs ORDER BY queued_at DESC LIMIT 25",
+        vec![]).await.unwrap_or_default();
+    let enc = turso_exec(env,
+        "SELECT anime_id, season_id, epizod_id, state, done, error, attempts, queued_at FROM encode_jobs ORDER BY queued_at DESC LIMIT 25",
+        vec![]).await.unwrap_or_default();
+    let obj = |res: &Value| {
+        let cols = res["cols"].as_array().cloned().unwrap_or_default();
+        res["rows"].as_array().cloned().unwrap_or_default().iter()
+            .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![]))).collect::<Vec<_>>()
+    };
+    ok(json!({"anibla": obj(&anib), "encode": obj(&enc)}))
+}

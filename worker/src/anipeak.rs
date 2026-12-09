@@ -947,6 +947,23 @@ async fn show_qualities(env: &Env, chat: i64, nav: &Nav, g: &str) {
 }
 
 /// Qism videolari: `GET /api/episode/show/{uuid}` -> guruh va sifatlar.
+/// Bridge uchun (`bridge.rs`): qism videosini guruh/sifat bo'yicha tanlaydi va YANGI
+/// to'g'ridan-to'g'ri manzilini oladi (manzillar vaqtinchalik bo'lishi mumkin — har chaqiruvda yangiligi muhim).
+/// Qaytadi: (manzil, sifat nomi). EN: resolve a fresh direct video URL for a bridge queue request.
+pub(crate) async fn pick_video(env: &Env, uuid: &str, group: &str, h: i64) -> std::result::Result<(String, String), String> {
+    let vids = episode_videos(env, uuid).await?;
+    let g = group.trim().to_uppercase();
+    let usable = |v: &&Vid| !v.u.is_empty() && v.u.starts_with("http");
+    let mut cands: Vec<&Vid> = vids.iter().filter(|v| usable(v) && (g.is_empty() || v.g == g)).collect();
+    if cands.is_empty() {
+        cands = vids.iter().filter(usable).collect();
+    }
+    let v = cands.iter().find(|v| h > 0 && v.h == h)
+        .or_else(|| cands.iter().max_by_key(|v| v.h))
+        .ok_or("bu qismda video yo'q (hali yuklanmagan)")?;
+    Ok((v.u.clone(), format!("{} · {}", group_label(&v.g), quality_name(v.h))))
+}
+
 async fn episode_videos(env: &Env, ep_uuid: &str) -> std::result::Result<Vec<Vid>, String> {
     let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
     let vids: Vec<Vid> = v["data"]["videos"].as_array().cloned().unwrap_or_default().iter().map(|x| {

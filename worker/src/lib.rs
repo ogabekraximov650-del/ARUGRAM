@@ -40,6 +40,7 @@ mod channels;
 mod postbot;
 mod frames;
 mod partdel;
+mod bridge;
 mod pubbot;
 mod purge;
 mod trbot;
@@ -16615,6 +16616,11 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
 
     if path.starts_with("/api/pdel/") {
         return partdel::route(req, &env, path, method.clone()).await;
+    }
+
+    // Agent boshqaruv nuqtasi (panel bot amallari, `X-Encode-Token` bilan): `bridge.rs`.
+    if path == "/api/bridge" {
+        return bridge::route(req, &env).await;
     }
 
     if path.starts_with("/api/post/") {
