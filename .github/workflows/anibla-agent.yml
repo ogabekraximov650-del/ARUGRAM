@@ -2,27 +2,22 @@ name: Anibla agent
 
 # VAQTINCHA: agent (kod yordamchisi) AniBla qismlarini tekshirish va
 # navbatga qo'yish uchun. Tarmoq faqat Actions runner'da ochiq.
-# Ishlatib bo'lgach o'chirib qo'yish mumkin.
+#
+# ISHGA TUSHIRISH: `ci/agent_cmd.json` faylini o'zgartirib push qilish:
+#   {"mode": "probe", "arg1": "avatar"}
+#   {"mode": "show",  "arg1": "<slug>", "arg2": "<fasl-slug>"}   (fasl ixtiyoriy)
+#   {"mode": "queue", "arg1": "[{\"target\": \"a/s/n\", \"url\": \"https://...\"}]"}
+# JWT `tool/agent/jwt.enc` ichida (kalit — ENCODE_TOKEN secret'i).
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: 'probe | show | queue'
-        required: true
-        default: 'probe'
-      arg1:
-        description: 'probe: qidiruv; show: slug; queue: JSON ro\u0027yxat'
-        required: false
-        default: ''
-      arg2:
-        description: 'show: fasl slugi (ixtiyoriy)'
-        required: false
-        default: ''
-      jwt:
-        description: 'AniBla JWT (eyJ...) — bridgega yoziladi'
-        required: false
-        default: ''
+      mode: { description: 'probe | show | queue', required: true, default: 'probe' }
+      arg1: { description: 'qidiruv / slug / JSON', required: false, default: '' }
+      arg2: { description: 'fasl slugi', required: false, default: '' }
+  push:
+    branches: [main]
+    paths: ['ci/agent_cmd.json']
 
 permissions:
   contents: read
@@ -30,11 +25,10 @@ permissions:
 jobs:
   agent:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       API_BASE: ${{ secrets.API_BASE || 'https://arumediatv.uzcom.workers.dev' }}
       ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
-      ANIBLA_JWT: ${{ github.event.inputs.jwt }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,4 +41,16 @@ jobs:
           MODE: ${{ github.event.inputs.mode }}
           ARG1: ${{ github.event.inputs.arg1 }}
           ARG2: ${{ github.event.inputs.arg2 }}
-        run: python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2"
+        run: |
+          # Buyruq: dispatch inputlari yoki push'dagi `ci/agent_cmd.json`.
+          if [ -z "$MODE" ] && [ -f ci/agent_cmd.json ]; then
+            readarray -t A < <(python3 -c "import json,sys; d=json.load(open('ci/agent_cmd.json')); print(d.get('mode','probe')); print(d.get('arg1','')); print(d.get('arg2',''))")
+            MODE="${A[0]}"; ARG1="${A[1]}"; ARG2="${A[2]}"
+          fi
+          # JWT: shifrlangan fayldan (kalit — ENCODE_TOKEN).
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          if [ -f tool/agent/jwt.enc ]; then
+            ANIBLA_JWT=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/jwt.enc 2>/dev/null || true)
+            export ANIBLA_JWT
+          fi
+          python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2"
