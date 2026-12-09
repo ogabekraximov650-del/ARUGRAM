@@ -318,6 +318,32 @@ def cmd_clean(ranges):
     print(f"Naruto 146-220 sifatsiz qoldi: {bad}")
 
 
+def cmd_meta(jwt, q):
+    # Qidiruv -> to'liq item (nom, thumbnail, yil, turi) + fasllar + qismlar.
+    d = anibla(f"media/mobile?search={enc(q)}&limit=10&page=1")
+    items = d.get("data", [])
+    if isinstance(items, dict):
+        items = items.get("rows", items.get("data", []))
+    if not items:
+        raise SystemExit(f"'{q}' topilmadi")
+    for it in items:
+        print("ITEM:", json.dumps(it, ensure_ascii=False)[:800])
+    it = items[0]
+    slug = it.get("slug")
+    ss = anibla(f"seasons/{enc(slug)}")
+    seasons = ss.get("data", [])
+    if isinstance(seasons, dict):
+        seasons = seasons.get("rows", [])
+    print("== Fasllar:", json.dumps([{k: s.get(k) for k in ('slug', 'name', 'title')} for s in seasons], ensure_ascii=False))
+    for s in seasons:
+        eps = anibla(f"episodes/{enc(slug)}/{enc(s.get('slug'))}?view=compact")
+        epr = eps.get("data", [])
+        if isinstance(epr, dict):
+            epr = epr.get("rows", [])
+        print(f"== Fasl '{s.get('slug')}': {len(epr)} qism:", json.dumps(
+            [{k: e.get(k) for k in ('number', 'episode_number', 'slug', 'name')} for e in epr[:60]], ensure_ascii=False)[:3000])
+
+
 def cmd_purge(rng, aid):
     # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
     lo, hi = (int(x) for x in rng.split("-"))
@@ -584,6 +610,8 @@ if __name__ == "__main__":
         cmd_clean(a1)
     elif mode == "purge":
         cmd_purge(a1, a2)
+    elif mode == "meta":
+        cmd_meta(jwt, a1)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
