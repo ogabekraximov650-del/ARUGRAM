@@ -318,6 +318,32 @@ def cmd_clean(ranges):
     print(f"Naruto 146-220 sifatsiz qoldi: {bad}")
 
 
+def cmd_purge(rng, aid):
+    # "197-215" 9: qismlarni epstat'dan TOPADI (qaysi bo'limda bo'lsa) va purge_run bilan tozalaydi.
+    lo, hi = (int(x) for x in rng.split("-"))
+    aid = int(aid or 9)
+    d = bridge("epstat", {"anime_id": aid})
+    rows = d.get("qismlar", [])
+    groups = {}
+    for r in rows:
+        if lo <= r["n"] <= hi:
+            groups.setdefault(r.get("s", 0), []).append(r["n"])
+    print("topildi:", {k: (len(v), min(v), max(v)) for k, v in groups.items()})
+    for s, ns in groups.items():
+        total = 0
+        for _ in range(60):
+            d2 = bridge("purge_run", {"anime": aid, "season": s, "from": min(ns), "to": max(ns), "limit": 8})
+            n = d2.get("deleted", 0)
+            total += n
+            if n == 0:
+                break
+            time.sleep(2)
+        print(f"purge anime {aid} season {s}: {total} o'chirildi")
+    d = bridge("epstat", {"anime_id": aid})
+    left = [r["n"] for r in d.get("qismlar", []) if lo <= r["n"] <= hi]
+    print(f"qoldi: {left}")
+
+
 def cmd_tgclean():
     # tool/agent/tgclean_ids.json dagi xabarlarni foydalanuvchi sessiyasi bilan kanaldan o'chiradi.
     import asyncio
@@ -556,6 +582,8 @@ if __name__ == "__main__":
         cmd_unqueue(a1)
     elif mode == "clean":
         cmd_clean(a1)
+    elif mode == "purge":
+        cmd_purge(a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":

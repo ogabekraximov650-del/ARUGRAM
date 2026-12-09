@@ -446,7 +446,7 @@ async fn epstat(env: &Env, b: &Value) -> Result<Response> {
     let aid = jint(b, "anime_id");
     if aid <= 0 { return json_resp(&json!({"error": "anime_id kerak"}), 400); }
     let eps = turso_exec(env,
-        "SELECT epizod_id, epizod_number,
+        "SELECT epizod_id, epizod_number, season_id,
                 (COALESCE(url_360p,'')<>'') AS q360,
                 (COALESCE(url_480p,'')<>'') AS q480,
                 (COALESCE(url_720p,'')<>'') AS q720,
@@ -457,6 +457,7 @@ async fn epstat(env: &Env, b: &Value) -> Result<Response> {
     let rows: Vec<Value> = rows_of(&eps).iter().map(|r| json!({
         "n": jint(r, "epizod_number"),
         "id": jint(r, "epizod_id"),
+        "s": jint(r, "season_id"),
         "q": [jint(r, "q360"), jint(r, "q480"), jint(r, "q720"), jint(r, "q1080")],
         "kadr": jint(r, "kadr"),
     })).collect();
