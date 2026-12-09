@@ -1,1 +1,1 @@
-{"mode": "imgtest", "arg1": "anime_1796817554056.jpg", "ts": 54}
+{"mode": "sql", "arg1": "SELECT name,state,layout,size,chunks,msg_ids FROM vd_queue WHERE name LIKE 'anime_%' OR name LIKE 'season_%' LIMIT 30", "ts": 55}
