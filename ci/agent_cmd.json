@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,name,photo_url FROM anime_db WHERE photo_url LIKE '%1794496813037%' OR photo_url NOT LIKE 'anime_1794472%' LIMIT 15", "ts": 56}
+{"mode": "meta", "arg1": "soniyasiga-5-santimetr", "ts": 57}
