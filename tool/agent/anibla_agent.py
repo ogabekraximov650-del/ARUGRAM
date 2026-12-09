@@ -88,6 +88,84 @@ def cmd_probe(jwt, arg):
     print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
 
 
+def _master(video):
+    """video -> HLS master m3u8."""
+    if not video:
+        return ""
+    sep = "&" if "?" in video else "?"
+    c, t = http(video + sep + "format=api")
+    f = (json.loads(t).get("file") or "")
+    return urllib.parse.urljoin(video, f) if f else ""
+
+
+def cmd_batch(jwt, slug, rng, target):
+    # Diapazon: "146-195"; target: "9/5" (anime/bo'lim). Qismlarni AniBla'dan olib navbatga qo'yadi.
+    start, end = (int(x) for x in rng.split("-"))
+    a, s = target.split("/")
+    ss = anibla(f"seasons/{enc(slug)}")
+    seasons = ss.get("data", [])
+    if isinstance(seasons, dict):
+        seasons = seasons.get("rows", [])
+    # Faslni topamiz: 146 va 195 ikkalasi bir faslda bo'lishi kerak.
+    by_num = {}
+    used = ""
+    for so in seasons:
+        sl = so.get("slug")
+        eps = anibla(f"episodes/{enc(slug)}/{enc(sl)}?view=compact")
+        epr = eps.get("data", [])
+        if isinstance(epr, dict):
+            epr = epr.get("rows", [])
+        m = {}
+        for e in epr:
+            n = e.get("number") or e.get("episode_number")
+            if n is None:
+                try:
+                    n = int(str(e.get("slug", "")).strip("-epq"))
+                except ValueError:
+                    continue
+            m[int(n)] = e.get("slug")
+        if start in m and end in m:
+            by_num = m
+            used = sl
+            break
+    if not by_num:
+        raise SystemExit(f"{start}-{end} bitta faslda topilmadi (fasllar: {[x.get('slug') for x in seasons]})")
+    print(f"fasl '{used}': {len(by_num)} qism, {start}-{end} qo'shiladi")
+    ok_n = 0
+    for n in range(start, end + 1):
+        es = by_num.get(n)
+        if not es:
+            print(f"#{n}: AniBla'da YO'Q — o'tkazib yuborildi")
+            continue
+        try:
+            det = anibla(f"episodes/{enc(slug)}/{enc(used)}/{enc(es)}", jwt)
+            master = _master((det.get("data") or {}).get("video", ""))
+        except Exception as x:  # noqa: BLE001
+            print(f"#{n}: xato {x!r}")
+            continue
+        if not master:
+            print(f"#{n}: video yo'q")
+            continue
+        d = bridge("queue", {"target": f"{a}/{s}/{n}", "url": master})
+        if d.get("ok"):
+            ok_n += 1
+            print(f"#{n}: navbatga qo'yildi (dup={d.get('dup', False)})")
+        else:
+            print(f"#{n}: XATO {json.dumps(d, ensure_ascii=False)[:200]}")
+    print(f"TAYYOR: {ok_n}/{end - start + 1}")
+
+
+def cmd_movie(jwt, slug, target):
+    # Film: movies/<slug> -> video -> master -> navbat (target: "9/6/1").
+    det = anibla(f"movies/{enc(slug)}", jwt)
+    video = (det.get("data") or {}).get("video", "")
+    master = _master(video)
+    if not master:
+        raise SystemExit("film video manzili topilmadi")
+    d = bridge("queue", {"target": target, "url": master})
+    print(json.dumps(d, ensure_ascii=False)[:500])
+
+
 def cmd_peakq(q, ep_num):
     # AniPeak: qidiruv -> 1-fasl -> N-qism -> XOM video ro'yxati (fast belgisi bor-yo'qligi).
     d = bridge("peak_search", {"q": q, "page": 1})
@@ -265,6 +343,10 @@ if __name__ == "__main__":
         cmd_peakq(a1, a2)
     elif mode == "peakspeed":
         cmd_peakspeed(a1, a2)
+    elif mode == "batch":
+        cmd_batch(jwt, a1, a2, a3)
+    elif mode == "movie":
+        cmd_movie(jwt, a1, a2)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
