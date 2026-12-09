@@ -151,6 +151,8 @@ export function putHistory(row) {
     watched_ms: toI(row.watched_ms),
     new_view: row.new_view === true || prevNew,
     updated_at: Date.now(),
+    // To'xtagan kadr (pleyer chiqishida yasalgan): `thumbs` massiviga alohida jo'natiladi.
+    ...(row.thumb_file ? { thumb_file: `${row.thumb_file}`, thumb_ms: toI(row.thumb_ms), thumb_src: `${row.thumb_src ?? ''}` } : {}),
   });
 }
 
@@ -351,9 +353,14 @@ async function sendOnce(keepalive) {
       default: break;
     }
   }
+  // Tarix kadrlari: worker ularni alohida `thumbs` massivida kutadi.
+  const thumbs = history
+    .filter((d: any) => d?.thumb_file)
+    .map((d: any) => ({ anime_id: d.anime_id, season_id: d.season_id, epizod_id: d.epizod_id, thumb_file: d.thumb_file, thumb_ms: d.thumb_ms || 0, thumb_src: d.thumb_src || '' }));
   const body = {
     batch_id: newBatchId(),
     history,
+    thumbs,
     ratings,
     favorites,
     packs,

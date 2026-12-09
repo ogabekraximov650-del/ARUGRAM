@@ -10,7 +10,9 @@ import { push, back as routerBack } from '../router.js';
 import { icon, spinner, bindTap, toast, appBar, bindAppBar, confirmDialog, promptDialog, dialog, emptyGlass, haptic } from '../ui.js';
 import { esc } from '../format.js';
 import { putPack, flushNow } from '../sync.js';
-import { ensureTelegram, openFile, uploadFile, isTelegramAuthorized } from '../tg/media.js';
+import { vdInfo, openVdFile } from '../vd/store.js';
+import { uploadFile as vdUpload } from '../vd/upload.js';
+import { imageUrl } from '../api.js';
 import { sheet } from '../ui.js';
 
 const KINDS = [['sticker', 'Stikerlar'], ['emoji', 'Emojilar'], ['gif', 'GIFlar']];
@@ -20,12 +22,28 @@ const MAX_ITEM = 5 * 1024 * 1024;
 
 // ── To'plam fayli ────────────────────────────────────────────────
 const headers = new Map<any, any>();
+/**
+ * To'plam fayli o'quvchi: avval yangi `vd` tizimidan (shifrlangan, worker),
+ * topilmasa — eski `/api/media/<nom>` orqali (zaxira, eski fayllar uchun).
+ * Reader: `{ size, read(pos, len), close }`.
+ */
+async function openPackFile(name: any) {
+  const info = await vdInfo(name);
+  if (info) return openVdFile(info);
+  const r = await fetch(imageUrl(`/api/media/${encodeURIComponent(name)}`));
+  if (!r.ok) throw new Error(`fayl topilmadi (${r.status}): ${name}`);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  return {
+    size: buf.length,
+    read: (pos: any, len: any) => buf.subarray(Math.min(pos, buf.length), Math.min(pos + len, buf.length)),
+    close() { /* */ },
+  };
+}
 async function header(p) {
   if (!p.file) return null;
   if (headers.has(p.file)) return headers.get(p.file);
   const task = (async () => {
-    if (!(await ensureTelegram())) throw new Error('tg_login_cancelled');
-    const f = await openFile(p.file);
+    const f = await openPackFile(p.file);
     const pre = await f.read(0, 16);
     const dv = new DataView(pre.buffer, pre.byteOffset, 16);
     if (String.fromCharCode(...pre.slice(0, 4)) !== 'ARUP') throw new Error('bad_pack');
@@ -146,7 +164,7 @@ export function renderPackMedia(el, file, type) {
   const key = `${file}|${type}`;
   let c = mediaCache.get(key);
   paintMedia(el, key, type, size);
-  if (!m || (c && c.full) || !isTelegramAuthorized()) return;
+  if (!m || (c && c.full)) return;
   if (!c) {
     c = { th: null, full: null, waiters: new Set() };
     mediaCache.set(key, c);
@@ -249,7 +267,7 @@ const fmtSize = (b) => (b <= 0 ? '0 KB' : b < 1048576 ? `${Math.ceil(b / 1024)} 
 function coverHtml(size) { return `<div class="pkh-cover" style="width:${size}px;height:${size}px"></div>`; }
 async function fillCover(box, p, size) {
   box.innerHTML = icon(p.kind === 'gif' ? 'gif_box' : 'emoji_emotions', { fill: false, size: 24, color: 'rgba(255,255,255,0.38)' });
-  if (!p.file || !isTelegramAuthorized()) return;
+  if (!p.file) return;
   try {
     const hd = await header(p);
     const it = (hd.h.items || [])[0];
@@ -398,7 +416,7 @@ export function openPackDetail(p, { mine = false } = {}, onChange = () => {}) {
       body.innerHTML = `${head}<div class="center-box" style="height:140px">${spinner(34, 3)}</div></div>`; bindTop();
       let hd;
       try { hd = await header(p); } catch (e) {
-        if (!disposed) body.innerHTML = `${head}${emptyGlass('error', "To'plamni ochib bo'lmadi", `${e?.message === 'tg_login_cancelled' ? 'Avval Telegram hisobini ulang' : `${e?.message || ''}`}`)}</div>`;
+        if (!disposed) body.innerHTML = `${head}${emptyGlass('error', "To'plamni ochib bo'lmadi", `${e?.message || ''}`)}</div>`;
         return;
       }
       if (disposed) return;
@@ -719,7 +737,7 @@ export function openPackAdd(p, firstFile, onDone = () => {}) {
       const name = `pki_${uid}_${Date.now()}_${Math.floor(Math.random() * 0xffff).toString(16)}${trimTag}${mute}.bin`;
       busy = true; d.stage = 'uploading'; d.status = 'Yuklanmoqda 0%'; paint();
       try {
-        await uploadFile(d.f, name, {
+        await vdUpload(d.f, name, {
           waitForClaim: false,
           onProgress: (a, b) => {
             if (disposed || !b) return;
@@ -729,7 +747,7 @@ export function openPackAdd(p, firstFile, onDone = () => {}) {
         });
       } catch (e) {
         busy = false; d.stage = 'failed';
-        d.status = e?.message === 'tg_not_ready' ? 'Fayl Telegram orqali yuklanadi — avval Telegram hisobini ulang' : "Yuklab bo'lmadi — internetni tekshirib, qayta urinib ko'ring";
+        d.status = "Yuklab bo'lmadi — internetni tekshirib, qayta urinib ko'ring";
         if (!disposed) paint();
         return;
       }

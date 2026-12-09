@@ -73,9 +73,23 @@ function openEpisode(item) {
   });
 }
 
-function posterHtml(url) {
+function posterHtml(url, thumbFile = '') {
   const u = imageUrl(url);
-  return `<div class="lib-poster">${u ? `<img alt="" decoding="async" loading="lazy" src="${esc(u)}">` : ''}</div>`;
+  // `thumbFile` bor bo'lsa — poster o'rniga to'xtagan kadr ko'rsatiladi (`hydrateThumbs`).
+  const attr = thumbFile ? ` data-thumb="${esc(thumbFile)}"` : '';
+  return `<div class="lib-poster"${attr}>${u ? `<img alt="" decoding="async" loading="lazy" src="${esc(u)}">` : ''}</div>`;
+}
+
+function hydrateThumbs(root) {
+  root.querySelectorAll('.lib-poster[data-thumb]').forEach((d) => {
+    const name = d.getAttribute('data-thumb') || '';
+    watchHistory.loadThumbByFile(name).then((url) => {
+      if (!url || !d.isConnected) return;
+      const img = d.querySelector('img');
+      if (img) { img.src = url; img.classList.add('ok'); }
+      else d.innerHTML = `<img alt="" decoding="async" loading="lazy" src="${esc(url)}">`;
+    }).catch(() => {});
+  });
 }
 
 function bindPosters(root) {
@@ -146,7 +160,7 @@ function animeRowHtml(item) {
 function episodeRowHtml(item) {
   const p = (item.progress * 100).toFixed(3);
   return `<div class="lib-erow">
-    ${posterHtml(item.poster)}
+    ${posterHtml(item.poster, item.thumbFile)}
     ${paidMark(item)}
     <div class="lib-etexts">
       <div class="lib-eleft">
@@ -165,6 +179,7 @@ function bindEpisodeRows(root, rows) {
     bindPress(el, () => openEpisode(rows[i]), () => confirmRemove(rows[i]));
   });
   bindPosters(root);
+  hydrateThumbs(root);
 }
 
 // ── BITTA ANIMENING QISMLARI (`AnimeHistoryScreen`) ─────────────

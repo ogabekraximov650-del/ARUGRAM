@@ -2,17 +2,17 @@
 //
 // Bu ASOSIY PLEYER EMAS: videoda faqat play/pause va pastda progress
 // chizig'i, rasmda esa barmoq bilan kattalashtirish (1..4x,
-// `InteractiveViewer`). Fayl worker'dan EMAS, Telegram orqali keladi
-// (`tg/media.js` -> `mediaUrl`).
+// `InteractiveViewer`). Fayl yangi `vd` tizimidan (worker, shifrlangan)
+// olinadi.
 //
 //   openMediaView({ url, type })  — `url`: xabardagi `media_url` (yoki
 //                                   fayl nomi), `type`: 'image' | 'video'.
 //
 // Shu yerda umumiy yordamchi ham bor (support chat ishlatadi):
 //   loadMedia(name) -> Promise<objectURL>  (bir fayl bir marta yuklanadi)
-//   isTgNotReady(e), tgRetry() — Telegram'ga hali kirilmagan holat.
+//   isTgNotReady(e), tgRetry() — eski Telegram fayllari topilmasa
+//                                (compat, doim `true`).
 
-import * as tgMedia from '../tg/media.js';
 import { vdInfo, openVdFile } from '../vd/store.js';
 import { guessType } from '../tg/ctr.js';
 import { push } from '../router.js';
@@ -45,7 +45,10 @@ export function loadMedia(name, opts = {}) {
   const key = `${name}`;
   let p = cache.get(key);
   if (!p) {
-    p = vdBlobUrl(key, opts).then((u) => u || tgMedia.mediaUrl(key, opts));
+    p = vdBlobUrl(key, opts).then((u) => {
+      if (u) return u;
+      throw new Error('fayl topilmadi: ' + key);
+    });
     cache.set(key, p);
     // Xato — keyingi urinishda qaytadan.
     p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
@@ -53,9 +56,9 @@ export function loadMedia(name, opts = {}) {
   return p;
 }
 
-/** Telegram'ga kirishni so'raydi (bosilganda). `true` — tayyor. */
+/** Eski Telegram akkaunt tizimi olib tashlandi — doim `true` (compat). */
 export async function tgRetry() {
-  try { return (await tgMedia.ensureTelegram?.()) !== false; } catch (_) { return false; }
+  return true;
 }
 
 function nameOf(url) {

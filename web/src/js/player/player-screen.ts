@@ -13,6 +13,7 @@ import { push, back as routerBack } from '../router.js';
 import { hooks } from '../hooks.js';
 import { icon, spinner, toast, promptDialog, bindTap, mdDialog } from '../ui.js';
 import { dlStat, dlStart, dlPause, dlRemove, dlRefresh } from '../vd/downloads.js';
+import { uploadFile as vdUpload } from '../vd/upload.js';
 import { thumbOfEpisode } from '../vd/thumb.js';
 import { formatBytes } from '../screens/stats.js';
 import { esc, formatCount } from '../format.js';
@@ -1315,6 +1316,39 @@ function buildPlayer(el, route, season, opts) {
   watchHistory.loadFromDisk?.();
   watchHistory.load?.().catch?.(() => {});
 
+  // ── To'xtagan kadr ── chiqishda ekrandagi kadr (nol qo'shimcha trafik) JPEG
+  // qilib vd tizimiga yuklanadi: tarix ro'yxatida (boshqa qurilmalarda ham)
+  // bo'lim posteri o'rniga shu kadr ko'rinadi. `dispose()` bu funksiyani
+  // sinxron chaqiradi — `drawImage` engine yo'qotilishidan OLDIN ishlaydi.
+  let thumbKey = '';
+  function saveThumbNow() {
+    try {
+      if (!cur || !video.videoWidth || video.readyState < 2) return;
+      const ms = Math.round(video.currentTime * 1000);
+      if (ms < 15000) return; // kirish joyidagi kadr foydasiz
+      const eid = toI(epId(cur));
+      if (eid <= 0) return;
+      const key = `${A}_${S}_${eid}`;
+      if (thumbKey === key) return;
+      thumbKey = key;
+      const cv = document.createElement('canvas');
+      const k = Math.min(1, 480 / (video.videoWidth || 480));
+      cv.width = Math.max(1, Math.round(video.videoWidth * k));
+      cv.height = Math.max(1, Math.round(video.videoHeight * k));
+      cv.getContext('2d')?.drawImage(video, 0, 0, cv.width, cv.height);
+      const job = (async () => {
+        const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.82));
+        if (!blob || disposed) return;
+        const uid = currentUser()?.id || 0;
+        const name = `frame_${uid}_${eid}_${ms}.jpg`;
+        const up = await vdUpload(blob, name).catch(() => null);
+        if (!up || disposed) return;
+        watchHistory.setThumb({ file: name, ms, src: curName });
+      })();
+      job.catch(() => {});
+    } catch (_) { /* kadr — muhim emas */ }
+  }
+
   return {
     onBack() {
       if (sleepEl.classList.contains('on')) { sleepEl.classList.remove('on'); return false; }
@@ -1324,6 +1358,7 @@ function buildPlayer(el, route, season, opts) {
       return true;
     },
     dispose() {
+      saveThumbNow();
       disposed = true;
       offBill(); offSet();
       token += 1;

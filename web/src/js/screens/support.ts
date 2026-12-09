@@ -8,15 +8,13 @@
 //
 //   openSupport()  — o'z suhbatim (profildagi "Admin bilan bog'lanish").
 //
-// Fayllar (rasm, video, ovoz, hujjat) Telegram orqali yuklanadi va
-// ko'rsatiladi (`tg/media.js`: `uploadFile`, `mediaUrl`). Telegram'ga hali
-// kirilmagan bo'lsa — bosib yuklanadigan joy, bosilganda `ensureTelegram()`.
+// Fayllar (rasm, video, ovoz, hujjat) `vd` tizimi orqali yuklanadi va
+// ko'rsatiladi (`vd/upload.js`: `uploadFile`, `media-view.js`: `loadMedia`).
 //
 // Mini App'da YO'Q (sababi hisobotda): dumaloq video yozish, stiker/GIF
 // (ilova to'plamlari), video kadr (thumbnail), admin tanlash/o'chirish
 // (admin paneli ko'chirilmaydi).
 
-import * as tgMedia from '../tg/media.js';
 import { uploadFile as vdUpload } from '../vd/upload.js';
 import { push, back } from '../router.js';
 import { icon, spinner, toast, haptic, avatarHtml, C } from '../ui.js';

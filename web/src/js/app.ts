@@ -21,9 +21,7 @@ import { openSeason, openSeasonIds } from './player/player-screen.js';
 import { openPublicProfile } from './screens/public-profile.js';
 import { startSync } from './sync.js';
 import { channelGate } from './services/channel-gate.js';
-import { checkTelegram, clearOldBotChat, telegramMe, telegramLogout } from './tg/media.js';
-import { setStartup, withTimeout } from './tg/startup.js';
-import { watchImages, rescanImages } from './tg/images.js';
+
 import { unreadBadge, ChatController } from './services/support.js';
 
 const tg = window.Telegram?.WebApp;
@@ -129,24 +127,8 @@ async function main() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) unreadBadge.refresh(); });
 
   startSync();
-  // Telegram (videolar) holati fonda tekshiriladi; kanallarga obuna —
-  // ruxsat berilgan bo'lsa orqa fonda (`channel-gate.js`).
-  // Ochilganda: Telegram hisobi (oldin ulangan bo'lsa) tekshiriladi, bot chatidagi eski nusxalar tozalanadi. Video va rasmlar
-  // yangi tizimdan (`vd`) Telegram hisobisiz olinadi — kirish oynasi ochilmaydi; hisob faqat kerak bo'lganda (yuklash va h.k.) so'raladi.
-  const boot = (async () => {
-    let ok = await withTimeout(checkTelegram(), 30000).catch(() => false);
-    if (ok) {
-      // Boshqa Telegram hisobi bilan ochilgan bo'lsa (qurilmada avvalgi hisob
-      // sessiyasi qolgan) — eski sessiya tugatiladi va kirish oynasi ochiladi.
-      const me = await telegramMe().catch(() => null);
-      const opener = tgUser()?.id;
-      if (me && opener && `${me.id}` !== `${opener}`) { await telegramLogout().catch(() => {}); ok = false; }
-    }
-    if (ok) await withTimeout(clearOldBotChat(), 20000).catch(() => {});
-    return ok;
-  })();
-  setStartup(boot);
-  watchImages(app);
+  // Video va rasmlar yangi tizimdan (`vd`) Telegram hisobisiz olinadi —
+  // Telegram akkaunt ulash tizimi BUTUNLAY OLIB TASHLANDI (foydalanuvchi talabi).
   // Kanal e'lonidagi "Tomosha qilish" (`worker/src/announce.rs`): `?w=<anime>_<bo'lim>_<qism>` —
   // aynan o'sha anime va qism ochiladi (pleyer). Bir marta: manzildan olib tashlanadi.
   try {
@@ -158,8 +140,7 @@ async function main() {
       setTimeout(() => openSeasonIds(m[1], m[2], m[3] || null), 0);
     }
   } catch (_) { /* */ }
-  boot.then((ok) => { if (ok) rescanImages(); })
-    .finally(() => channelGate.start());
+  channelGate.start();
 }
 
 main();

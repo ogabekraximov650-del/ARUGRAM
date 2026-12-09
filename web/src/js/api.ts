@@ -176,21 +176,16 @@ export async function api(path: string, opts: any = {}) {
 export const apiGet = (p: string) => api(p);
 export const apiPost = (p: string, body: any) => api(p, { method: 'POST', body });
 
-const PIX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-
 /**
- * Worker rasmi (`/api/image/...`). Rasm yangi tizimdan (`vd`, shifrlangan — brauzer ochadi) yoki Telegram'dan olinadi:
- * shu sabab bu yerda 1x1 rasm + fayl nomi qaytadi, `tg/images.js` uni almashtiradi.
- * Hech qaysisida topilmasa — oddiy manzil (zaxira).
+ * Worker rasmi/fayli (`/api/image/...`, `/api/media/...`).
+ * Telegram akkaunt tizimi olib tashlandi — to'g'ridan-to'g'ri worker manzili
+ * (`tma` token bilan, shifrlangan `vd` rasm/fayl) qaytadi.
  */
 export function imageUrl(url) {
   const u = `${url ?? ''}`.trim();
   if (!u) return '';
   if (!u.includes('/api/') || !token) return u;
-  const full = u + (u.includes('?') ? '&' : '?') + 'tma=' + encodeURIComponent(token);
-  const m = /\/api\/(?:image|media)\/([^?#]+)/.exec(u);
-  if (m) return `${PIX}#aru=${encodeURIComponent(decodeURIComponent(m[1]))}&o=${encodeURIComponent(full)}`;
-  return full;
+  return u + (u.includes('?') ? '&' : '?') + 'tma=' + encodeURIComponent(token);
 }
 
 /** Saytdan chiqish: sessiya serverda o'chiriladi. */

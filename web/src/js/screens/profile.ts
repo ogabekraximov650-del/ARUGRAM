@@ -13,8 +13,8 @@
 //   * Trafik toifalari (Videolar/Rasmlar/Ma'lumotlar) — ular faqat
 //     telefonda sanaladi; saytda serverdagi jami raqam ko'rsatiladi
 //     (ilova ham toifa bo'lmasa shunday ko'rsatadi: "Oldingi hisob").
-// Profil rasmi ilovadagidek: fayl Telegram orqali yuklanadi
-// (`tg/media.js` -> `uploadFile`), workerga faqat FAYL NOMI aytiladi
+// Profil rasmi ilovadagidek: fayl `vd` tizimi orqali yuklanadi
+// (`vd/upload.js` -> `uploadFile`), workerga faqat FAYL NOMI aytiladi
 // (`POST /api/auth/avatar`).
 
 import { api, ApiError, currentUser, onUser, imageUrl, logout } from '../api.js';
@@ -31,7 +31,7 @@ const openStorage = lazy(() => import('./storage.js'), 'openStorage');
 import { cacheStats } from '../tg/chunk-cache.js';
 import { billing, formatLeft } from '../services/billing.js';
 import {
-  openBilling, openSupport, openMyPacks, openTelegramAccount, isTelegramAuthorized, checkTelegram, uploadFile,
+  openBilling, openSupport, openMyPacks, uploadFile,
 } from './profile-links.js';
 
 const two = (n) => String(n).padStart(2, '0');
@@ -380,7 +380,6 @@ export function createProfile(page) {
     const items = [
       tile('notif', 'notifications', 'Bildirishnoma'),
       tile('settings', 'settings', 'Sozlamalar'),
-      isTelegramAuthorized() ? '' : tile('telegram', 'send', 'Telegram accountni ulash'),
       tile('sessions', 'devices', 'Qurilmalar'),
       tile('support', 'support_agent', "Admin bilan bog'lanish",
         { trailing: unread.count > 0 && !unread.admin ? '<span class="pf-dot"></span>' : '' }),
@@ -468,7 +467,6 @@ export function createProfile(page) {
       myStats.load();
       billing.load();
       refreshUnread().then(redrawMenu);
-      Promise.resolve(checkTelegram()).catch(() => {}).then(redrawMenu);
       clearInterval(timer);
       timer = setInterval(tick, 1000);
     },
@@ -487,7 +485,6 @@ export function createProfile(page) {
         switch (el.dataset.t) {
           case 'admin': openAdmin(); break;
           case 'settings': openSettings(); break;
-          case 'telegram': Promise.resolve(openTelegramAccount()).catch(() => {}).then(redrawMenu); break;
           case 'sessions': openSessions(); break;
           case 'storage': openStorage(); break;
           case 'packs': openMyPacks(); break;

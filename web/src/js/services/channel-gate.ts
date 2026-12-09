@@ -1,15 +1,13 @@
 // Majburiy obuna kanallari — `lib/services/channel_gate.dart` (Mini App).
 //
 // Bepul bo'limni ko'rishdan oldin foydalanuvchidan ruxsat so'raladi
-// (`needsConsent`); ruxsat berilsa pleyer darhol ochiladi, sayt esa orqa
-// fonda (har 5 daqiqada, kanallar orasida 5-10 soniya) foydalanuvchining
-// O'Z Telegram hisobi bilan kanallarga qo'shiladi yoki so'rov yuboradi.
-// Video ko'rilayotganda (`setVideoBusy(true)`) qo'shilmaydi.
+// (`needsConsent`); ruxsat berilsa pleyer darhol ochiladi.
+// Eski Telegram hisobi orqali avtomatik qo'shilish tizimi OLIB TASHLANDI
+// (Telegram akkaunt ulash tizimi o'chirildi) — tick() endi no-op.
 // Ruxsat bazada (`users_db.chan_consent`, `sync.js` -> putSettings).
 
 import { api, currentUser } from '../api.js';
 import { chanConsent, updateSettings } from './user-settings.js';
-import { joinChannel, isTelegramAuthorized } from '../tg/media.js';
 
 const EVERY = 5 * 60 * 1000;
 const LIMIT_PAUSE = 30 * 60 * 1000;
@@ -65,38 +63,5 @@ function arm(ms) {
 }
 
 async function tick() {
-  if (running || !channelGate.consented) return;
-  if (busy) { arm(BUSY_POLL); return; }
-  const pause = ls.get('chan_pause') || 0;
-  if (Date.now() < pause) { arm(pause - Date.now()); return; }
-  if (!isTelegramAuthorized()) { arm(EVERY); return; }
-  running = true;
-  let next = EVERY;
-  try {
-    await channelGate.refresh();
-    if (busy) { next = BUSY_POLL; return; }
-    const d = done();
-    const todo = (list || []).filter((c) => c.url && !d.has(`${c.kind}|${c.url}`) && !skip.has(`${c.kind}|${c.url}`));
-    if (!todo.length) { skip.clear(); return; }
-    const c = todo[0];
-    const key = `${c.kind}|${c.url}`;
-    const r = await joinChannel(c.kind, c.url);
-    const err = `${r.error || ''}`;
-    if (r.ok) {
-      d.add(key); ls.set('chan_done', [...d]);
-    } else if (/FLOOD|CHANNELS_TOO_MUCH/.test(err) || r.wait) {
-      const wait = Math.max(LIMIT_PAUSE, (r.wait || 0) * 1000);
-      ls.set('chan_pause', Date.now() + wait);
-      next = wait;
-      return;
-    } else if (/INVITE_HASH_EXPIRED|INVITE_HASH_INVALID|USERNAME_NOT_OCCUPIED|USERNAME_INVALID/.test(err)) {
-      d.add(key); ls.set('chan_done', [...d]);
-    } else {
-      skip.add(key);
-    }
-    next = 5000 + Math.floor(Math.random() * 5001);
-  } finally {
-    running = false;
-    if (channelGate.consented) arm(next);
-  }
+  // Telegram akkaunt tizimi olib tashlandi — avtomatik qo'shilish yo'q.
 }

@@ -41,6 +41,7 @@
 // bo'lim posterini ko'rsatadi.
 
 import { api, currentUser, onUser, sessionToken } from '../api.js';
+import { vdImageInfo, vdImageBytes } from '../vd/store.js';
 import { putHistory, hideHistory, pendingHistory, maybeFlush, beforeBackground } from '../sync.js';
 
 const toI = (v) => { const n = parseInt(`${v ?? 0}`, 10); return Number.isFinite(n) ? n : 0; };
@@ -67,6 +68,8 @@ export class HistoryItem {
   seasonId: any;
   seasonName: any;
   seasonPhoto: any;
+  thumbFile: any;
+  thumbMs: any;
   thumbUrl: any;
   updatedAt: any;
   videoUrl: any;
@@ -84,6 +87,8 @@ export class HistoryItem {
     this.seasonPhoto = o.seasonPhoto || '';
     this.videoUrl = o.videoUrl || '';
     this.thumbUrl = o.thumbUrl || '';
+    this.thumbFile = o.thumbFile || '';
+    this.thumbMs = o.thumbMs || 0;
     this.lastQuality = o.lastQuality || '';
     this.positionMs = o.positionMs || 0;
     this.durationMs = o.durationMs || 0;
@@ -148,6 +153,8 @@ export class HistoryItem {
       seasonPhoto: str(j.season_photo),
       videoUrl: str(j.video_url),
       thumbUrl: str(j.thumb_url),
+      thumbFile: str(j.thumb_file),
+      thumbMs: toI(j.thumb_ms),
       lastQuality: str(j.last_quality),
       positionMs: toI(j.position_ms),
       durationMs: toI(j.duration_ms),
@@ -250,8 +257,39 @@ class WatchHistory {
     p.duration_ms = Math.round(durationMs);
   }
 
-  /** Saytda kadr yasalmaydi (faqat ilovada). */
+  /** Saytda kadr pleyer chiqishida yasaladi (`setThumb`); bu — eski nom. */
   prewarmThumb() {}
+
+  /** Pleyerdan olingan kadrni joriy qismga bog'laydi (bazaga sync `thumbs` bilan ketadi). */
+  setThumb({ file, ms, src }: any = {}) {
+    const p = this._pending;
+    if (!p || !file) return;
+    p.thumb_file = str(file);
+    p.thumb_ms = Math.round(ms) || 0;
+    p.thumb_src = str(src);
+    const row = { ...p, updated_at: Date.now() };
+    this._applyLocal(row);
+    putHistory(row);
+  }
+
+  _thumbCache: any = null;
+  /** Saqlangan kadr fayli (`frame_<id>_...jpg`, vd tizimida) → blob URL (kesh bilan). */
+  async loadThumbByFile(name) {
+    if (!name) return null;
+    if (!this._thumbCache) this._thumbCache = new Map();
+    let t = this._thumbCache.get(name);
+    if (t) return t;
+    t = (async () => {
+      try {
+        const info = (await vdImageInfo([name]))[0];
+        if (!info) return null;
+        const bytes = await vdImageBytes(info);
+        return URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+      } catch (_) { return null; }
+    })();
+    this._thumbCache.set(name, t);
+    return t;
+  }
 
   /** 1x tezlikda haqiqatan ko'rilgan vaqt (ms); qism uzunligidan oshmaydi. */
   addWatched(deltaMs) {
@@ -301,6 +339,8 @@ class WatchHistory {
       seasonPhoto: pick(row.season_photo, old?.seasonPhoto),
       videoUrl: pick(row.video_url, old?.videoUrl),
       thumbUrl: pick(row.thumb_url, old?.thumbUrl),
+      thumbFile: pick(row.thumb_file, old?.thumbFile),
+      thumbMs: toI(row.thumb_ms) > 0 ? toI(row.thumb_ms) : (old?.thumbMs || 0),
       lastQuality: pick(row.last_quality, old?.lastQuality),
       positionMs: toI(row.position_ms),
       durationMs: toI(row.duration_ms),
