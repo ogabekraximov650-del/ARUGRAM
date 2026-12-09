@@ -242,6 +242,23 @@ def cmd_checkdur(jwt, slug, rng):
             print(f"  {len(ns)} qism bir xil: {ns[:15]}... -> {u[:80]}")
 
 
+def cmd_unqueue(ranges):
+    # "9/5/146-195,9/7/196-215" -> targets ro'yxati -> bridge unqueue (navbatdan o'chirish).
+    targets = []
+    for part in ranges.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part.split("/")[-1]:
+            pre, rng = part.rsplit("/", 1)
+            a, b2 = (int(x) for x in rng.split("-"))
+            targets.extend(f"{pre}/{n}" for n in range(a, b2 + 1))
+        else:
+            targets.append(part)
+    d = bridge("unqueue", {"targets": targets})
+    print(json.dumps(d, ensure_ascii=False)[:2000])
+
+
 def cmd_movie(jwt, slug, target):
     # Film: movies/<slug> -> video -> master -> navbat (target: "9/6/1").
     det = anibla(f"movies/{enc(slug)}", jwt)
@@ -434,6 +451,8 @@ if __name__ == "__main__":
         cmd_batch(jwt, a1, a2, a3)
     elif mode == "checkdur":
         cmd_checkdur(jwt, a1, a2)
+    elif mode == "unqueue":
+        cmd_unqueue(a1)
     elif mode == "movie":
         cmd_movie(jwt, a1, a2)
     elif mode == "info":

@@ -52,7 +52,8 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime_list" => anime_list(env, &b).await,
         "empty" => empty(env, &b).await,
         "epstat" => epstat(env, &b).await,
-        _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty"),
+        "unqueue" => unqueue(env, &b).await,
+        _ => err404("act: anime|season|queue|status|token|peak_search|peak_seasons|peak_episodes|anime_list|empty|unqueue"),
     }
 }
 
@@ -285,9 +286,13 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
         }
         (u, String::new())
     };
-    // Bir xil video ikki marta navbatga tushmasin (tugma ikki bosilsa / agent qayta yuborsa).
-    let dup = turso_exec(env, "SELECT id FROM anibla_jobs WHERE url=? AND state IN ('queued','running') LIMIT 1",
-        vec![TursoArg::text(&url)]).await.ok().and_then(|r| first_row(&r));
+    // Bir xil TARGET ikki marta navbatga tushmasin (tugma ikki bosilsa / agent qayta yuborsa).
+    // URL bo'yicha emas — target bo'yicha: bir xil manzil turli qism raqamlariga
+    // to'g'ri kelishi mumkin (AniBla fillerlarida bitta klip ko'p qismga bog'langan),
+    // URL-dup tekshiruv bunday qismlarni jim o'tkazib yuborardi.
+    let tstr = target.clone();
+    let dup = turso_exec(env, "SELECT id FROM anibla_jobs WHERE target=? AND state IN ('queued','running') LIMIT 1",
+        vec![TursoArg::text(&tstr)]).await.ok().and_then(|r| first_row(&r));
     if let Some(d) = dup {
         return ok(json!({"ok": true, "dup": true, "id": jint(&d, "id"), "episode": n}));
     }
@@ -312,6 +317,34 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
     // Yuklovchini kutmasdan uyg'otish (cron ham har 10 daqiqada chaqiradi).
     let kick = anibla::kick(env).await;
     ok(json!({"ok": true, "id": id, "episode": n, "quality": qlabel, "target": target, "kick": kick}))
+}
+
+/// Navbatdan olib tashlash (agent): {targets: ["anime_id/season_id/epizod", ...]}.
+/// Faqat 'queued' yozuvlar o'chiriladi; 'running'lar tegmaydi (hisobotda ko'rsatiladi).
+async fn unqueue(env: &Env, b: &Value) -> Result<Response> {
+    let targets: Vec<String> = b["targets"].as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+             .filter(|s| !s.is_empty()).collect())
+        .unwrap_or_default();
+    if targets.is_empty() {
+        return json_resp(&json!({"error": "targets ro'yxati kerak"}), 400);
+    }
+    let mut deleted: Vec<String> = vec![];
+    let mut running: Vec<String> = vec![];
+    for t in &targets {
+        if let Ok(r) = turso_exec(env,
+            "DELETE FROM anibla_jobs WHERE target=? AND state='queued' RETURNING id",
+            vec![TursoArg::text(t)]).await {
+            let n = r["rows"].as_array().map(|x| x.len()).unwrap_or(0);
+            if n > 0 { deleted.push(t.clone()); }
+        }
+        if let Ok(r) = turso_exec(env,
+            "SELECT id FROM anibla_jobs WHERE target=? AND state='running' LIMIT 1",
+            vec![TursoArg::text(t)]).await {
+            if first_row(&r).is_some() { running.push(t.clone()); }
+        }
+    }
+    ok(json!({"ok": true, "deleted_targets": deleted, "running_left": running}))
 }
 
 /// Navbat holati: yuklash (`anibla_jobs`) va kodlash (`encode_jobs`) — agent kuzatuvi uchun.
