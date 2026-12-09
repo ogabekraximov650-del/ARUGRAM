@@ -152,7 +152,9 @@ if __name__ == "__main__":
     elif mode == "kick":
         c, t = http(API_BASE.rstrip("/") + "/api/anibla/kick", "POST", {},
                     {"X-Encode-Token": ET})
-        print(f"== kick HTTP {c}\n{t[:5000]}")
+        # `::` va `##[` Actions log buyruqlari sifatida yashirilmasin.
+        safe = str(t).replace("##[", "# [").replace("::", ": :")
+        print(f"== kick HTTP {c}\n{safe[:6000]}")
     elif mode == "queue":
         cmd_queue(jwt, a1)
     else:
