@@ -505,6 +505,50 @@ def cmd_animeupd(aid, fields):
     print(json.dumps(d, ensure_ascii=False)[:300])
 
 
+def cmd_wfoff(repo, wf):
+    # Ikkinchi akkaunt (GH2) tokenni ishlatib Actions workflow'ini o'chiradi.
+    tok = os.environ.get("GH2", "")
+    if not tok:
+        raise SystemExit("GH2 token yo'q")
+    h = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+    c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/{wf}/disable", "PUT", None, h)
+    print("disable -> HTTP", c, t[:200])
+    c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/{wf}", headers=h)
+    print("holat:", json.loads(t).get("state"))
+
+
+def cmd_reposter(aid):
+    # Eski kanal o'chirilgach poster qayta yuklanadi: AniBla qidiruvi (anime nomi)
+    # -> vdsmall (yangi kanal) -> anime_db va season_db photo_url yangilanadi.
+    aid = int(aid)
+    d = bridge("sqlq", {"q": f"SELECT name,photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    rows = d.get("rows", [])
+    if not rows:
+        raise SystemExit("anime topilmadi")
+    name = (rows[0].get("name") or "").strip()
+    print("anime:", name)
+    d = anibla(f"media/mobile?search={enc(name)}&limit=10&page=1")
+    items = d.get("data", [])
+    if isinstance(items, dict):
+        items = items.get("rows", items.get("data", []))
+    thumb = ""
+    for it in items:
+        t = (it.get("thumbnail") or "").strip()
+        if t:
+            thumb = t
+            break
+    if not thumb:
+        raise SystemExit("AniBla'da poster topilmadi")
+    pname = _vd_poster(thumb, "anime")
+    for q in [f"UPDATE anime_db SET photo_url='{pname}' WHERE id={aid}",
+              f"UPDATE season_db SET photo_url='{pname}' WHERE anime_id={aid}"]:
+        print("UPD:", json.dumps(bridge("sqlq", {"q": q}), ensure_ascii=False)[:200])
+    d = bridge("sqlq", {"q": f"SELECT id,name,photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    print("anime_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:300])
+    d = bridge("sqlq", {"q": f"SELECT anime_id,season_id,nomi,photo_url FROM season_db WHERE anime_id={aid} LIMIT 3"})
+    print("season_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:500])
+
+
 def cmd_sql(q):
     d = bridge("sqlq", {"q": q})
     print(json.dumps(d, ensure_ascii=False)[:4000])
@@ -1024,6 +1068,10 @@ if __name__ == "__main__":
     elif mode == "delanime":
         d = bridge("delanime", {"anime_id": int(a1)})
         print(json.dumps(d, ensure_ascii=False)[:300])
+    elif mode == "wfoff":
+        cmd_wfoff(a1, a2)
+    elif mode == "reposter":
+        cmd_reposter(a1)
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":
