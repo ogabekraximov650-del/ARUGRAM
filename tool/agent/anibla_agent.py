@@ -1561,6 +1561,33 @@ if __name__ == "__main__":
         body = json.loads(a1)
         d = bridge(body.get("act") or "", body)
         print("== act", json.dumps(d, ensure_ascii=False)[:1500])
+    elif mode == "gh2fail":
+        # Ikkinchi akkaunt repo'sidagi run'lar: `arg1` bo'sh -> oxirgi 3 run va qadamlar;
+        # `arg1` = run id -> shu running yiqilgan job logi (oxiri).
+        tok = os.environ.get("GH2", "")
+        if not tok:
+            raise SystemExit("GH2 bo'sh — gh2.enc ochilmadi")
+        repo = os.environ.get("GH2_REPO", "aniraxuzuser/avtoencode")
+        g = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+        want = (a1 or "").strip()
+        if not want:
+            c, t = http(f"https://api.github.com/repos/{repo}/actions/runs?per_page=3", headers=g)
+            for r0 in json.loads(t).get("workflow_runs") or []:
+                print(f"run {r0['id']} [{r0.get('name')}] {r0['status']}/{r0.get('conclusion')} {r0.get('created_at')}")
+                c2, t2 = http(f"https://api.github.com/repos/{repo}/actions/runs/{r0['id']}/jobs", headers=g)
+                for j in json.loads(t2).get("jobs") or []:
+                    print(f"  job {j['id']} {j.get('name')}: {j.get('conclusion')}")
+                    for st in j.get("steps") or []:
+                        print(f"    {st.get('number')}. {st.get('name')}: {st.get('status')}/{st.get('conclusion')}")
+        else:
+            c, t = http(f"https://api.github.com/repos/{repo}/actions/runs/{want}/jobs", headers=g)
+            for j in json.loads(t).get("jobs") or []:
+                if (j.get("conclusion") or "") != "failure":
+                    continue
+                c2, t2 = http(f"https://api.github.com/repos/{repo}/actions/jobs/{j['id']}/logs", headers=g)
+                lines = t2.splitlines()
+                print(f"== job {j['name']} log oxiri ({len(lines)} qator):")
+                print("\n".join(lines[-60:]))
     elif mode == "vdimport":
         # Ikkinchi akkauntdagi (`aniraxuzuser/avtoencode`) `vdimport.yml` ni ishga tushirib kuzatadi.
         tok = os.environ.get("GH2", "")
