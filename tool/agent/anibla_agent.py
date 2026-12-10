@@ -1562,6 +1562,24 @@ if __name__ == "__main__":
         d = bridge(body.get("act") or "", body)
         print("== act", json.dumps(d, ensure_ascii=False)[:1500])
     elif mode == "gh2fail":
+        # Log yuklash: GitHub imzolangan URL'ga 302 qiladi; `Authorization` u yerga uzatilmaydi.
+        def job_logs(api_url, hdr):
+            class _NoRedir(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, *a, **k):
+                    return None
+            loc = ""
+            try:
+                with urllib.request.build_opener(_NoRedir).open(
+                        urllib.request.Request(api_url, headers=hdr), timeout=60) as r:
+                    loc = r.headers.get("Location") or ""
+            except urllib.error.HTTPError as e:
+                loc = e.headers.get("Location") or ""
+            if not loc:
+                return ""
+            with urllib.request.urlopen(
+                    urllib.request.Request(loc, headers={"User-Agent": "arumediatv-agent"}),
+                    timeout=120) as r:
+                return r.read().decode(errors="replace")
         # Ikkinchi akkaunt repo'sidagi run'lar: `arg1` bo'sh -> oxirgi 3 run va qadamlar;
         # `arg1` = run id -> shu running yiqilgan job logi (oxiri).
         tok = os.environ.get("GH2", "")
@@ -1584,7 +1602,7 @@ if __name__ == "__main__":
             for j in json.loads(t).get("jobs") or []:
                 if (j.get("conclusion") or "") != "failure":
                     continue
-                c2, t2 = http(f"https://api.github.com/repos/{repo}/actions/jobs/{j['id']}/logs", headers=g)
+                t2 = job_logs(f"https://api.github.com/repos/{repo}/actions/jobs/{j['id']}/logs", g)
                 lines = t2.splitlines()
                 print(f"== job {j['name']} log oxiri ({len(lines)} qator):")
                 print("\n".join(lines[-60:]))
