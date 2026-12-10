@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT id,name,photo_url,translator_id FROM anime_db ORDER BY id LIMIT 30\", \"SELECT anime_id,season_id,bolim_id,nomi FROM season_db WHERE nomi LIKE '%Laputa%' LIMIT 5\", \"SELECT id,target,state FROM anibla_jobs WHERE id>=230 LIMIT 10\"]", "ts": 89}
+{"mode": "unqueue", "arg1": "14/1/1", "ts": 90}
