@@ -450,12 +450,21 @@ def cmd_addanime(jwt, q, year, yosh=""):
         f["yosh"] = yosh
     # 2) poster -> vd ombori (bare nom)
     pname = _vd_poster(f["thumb"], "anime")
-    # 3) anime: faqat nom + poster
-    d = bridge("anime", {"name": name, "photo_url": pname})
+    # 3) anime: faqat nom + poster + Anibla tarjimoni (translator_db'dan mos)
+    tr_id = 0
+    d = bridge("sqlq", {"q": "SELECT id,name FROM translator_db LIMIT 50"})
+    for r in d.get("rows", []):
+        if "anibla" in (r.get("name") or "").lower():
+            tr_id = int(r["id"])
+            break
+    d = bridge("anime", {"name": name, "photo_url": pname, "translator_id": tr_id})
     print("anime:", json.dumps(d, ensure_ascii=False)[:300])
     if not d.get("ok"):
         return
     aid = d["anime_id"]
+    if tr_id:
+        bridge("sqlq", {"q": f"UPDATE anime_db SET translator_id={tr_id} WHERE id={aid}"})
+        print("translator_id:", tr_id)
     # 4) tarjimon (anibla bilan mos)
     tr = "Anibla.uz"
     d = bridge("sqlq", {"q": "SELECT id,name FROM translator_db LIMIT 50"})
