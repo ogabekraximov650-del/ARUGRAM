@@ -606,6 +606,49 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
         config_put(env, "wipe_plan", "").await;
         return ok(json!({"ok": true, "cleared": true}));
     }
+    // FILES rejimi: kanalda fayli bor HAMMA narsa bazadan tozalanadi — support chat
+    // (xabarlar), profil rasmlari (avatarlar), anime va tarjimon rasmlari, to'plamlar
+    // (emoji/stiker), emoji shrifti. Kanal fayllari egasi tomonidan QO'LDA tozalanadi —
+    // shuning uchun kanal rejasi yig'ilmaydi, faqat baza tozalanadi.
+    if b["files"].as_bool() == Some(true) {
+        let mut failed = 0usize;
+        let mut failed_sqls: Vec<String> = Vec::new();
+        let stmts: Vec<(&str, Vec<TursoArg>)> = vec![
+            ("DELETE FROM tg_files", vec![]),
+            ("DELETE FROM vd_queue", vec![]),
+            ("DELETE FROM vd_mig", vec![]),
+            ("DELETE FROM r2_files", vec![]),
+            ("DELETE FROM bot_parts", vec![]),
+            ("DELETE FROM frames_q", vec![]),
+            ("DELETE FROM chat_messages", vec![]),
+            ("DELETE FROM chat_threads", vec![]),
+            ("DELETE FROM pack_db", vec![]),
+            ("DELETE FROM pack_ops", vec![]),
+            ("DELETE FROM pack_subs", vec![]),
+            ("UPDATE users_db SET avatar_file=''", vec![]),
+            ("UPDATE anime_db SET photo_url=''", vec![]),
+            ("UPDATE anime_db SET photo_vd_msgs=''", vec![]),
+            ("UPDATE translator_db SET photo_url=''", vec![]),
+            ("DELETE FROM app_config WHERE cfg_key LIKE 'emoji_font%'", vec![]),
+            ("DELETE FROM app_config WHERE cfg_key='wipe_plan'", vec![]),
+        ];
+        for (sql, args) in &stmts {
+            if let Err(e) = turso_exec(env, sql, args.clone()).await {
+                failed += 1;
+                if failed_sqls.len() < 30 {
+                    failed_sqls.push(format!("{} -> {}", sql.chars().take(80).collect::<String>(), e));
+                }
+            }
+        }
+        let remaining = turso_exec(env,
+            "SELECT (SELECT COUNT(*) FROM tg_files) AS tg_files, (SELECT COUNT(*) FROM vd_queue) AS vd_files, \
+                    (SELECT COUNT(*) FROM chat_messages) AS chat_msgs, (SELECT COUNT(*) FROM pack_db) AS packs, \
+                    (SELECT COUNT(*) FROM anime_db WHERE photo_url<>'') AS anime_photos, \
+                    (SELECT COUNT(*) FROM users_db WHERE avatar_file<>'') AS avatars", vec![]).await
+            .ok().and_then(|r| first_row(&r)).unwrap_or(json!({}));
+        return ok(json!({"ok": true, "phase": "files", "failed": failed,
+                         "failed_sqls": failed_sqls, "remaining": remaining}));
+    }
     let _ = vd::ensure(env).await;
     // Saqlangan reja: baza o'chach bo'lsa ham workflow xuddi shu ro'yxat bilan ishlayveradi.
     let stored = if dbonly { None } else {

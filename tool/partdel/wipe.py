@@ -118,6 +118,17 @@ async def main() -> int:
             log("dbonly: baza o'chirishlari to'liq tugadi")
     except Exception as ex:  # noqa: BLE001
         log("dbonly/dbplan amali bajarilmadi:", ex)
+    # Faylli HAMMA narsa: support chat, profil rasmlari, anime/tarjimon rasmlari,
+    # to'plamlar, emoji shrifti — kanal fayllari qo'lda tozalanadi, bu faqat baza.
+    try:
+        res = call({"act": "wipe", "confirm": "WIPE", "files": True})
+        log("files qoldiq:", json.dumps(res.get("remaining", {}), ensure_ascii=False))
+        if res.get("failed"):
+            log(f"DIQQAT: files rejimda {res['failed']} ta SQL xato:")
+            for e in res.get("failed_sqls", []):
+                log(f"  - {e}")
+    except Exception as ex:  # noqa: BLE001
+        log("files rejim bajarilmadi:", ex)
     log("tayyor")
     return 0
 
