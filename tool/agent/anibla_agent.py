@@ -499,6 +499,75 @@ def cmd_addanime(jwt, q, year, yosh=""):
     print("queue:", json.dumps(d, ensure_ascii=False)[:400])
 
 
+def cmd_filmadd(jwt, q, target):
+    # MAVJUD animega (target: "aid" yoki "aid/yil") AniBla FILMIni qo'shadi:
+    # poster (anime_ + season_ vd omborga), bo'lim (turi Film), film navbatga.
+    # Yangi anime YARATMAYDI — photo_url va bo'lim shu aidga yoziladi.
+    parts = (target or "").split("/")
+    aid = int(parts[0])
+    yil = parts[1].strip() if len(parts) > 1 else ""
+    d = anibla(f"media/mobile?search={enc(q)}&limit=10&page=1")
+    items = d.get("data", [])
+    if isinstance(items, dict):
+        items = items.get("rows", items.get("data", []))
+    if not items:
+        raise SystemExit(f"'{q}' topilmadi")
+    it = items[0]
+    slug = it.get("slug")
+    det = (anibla(f"movies/{enc(slug)}", jwt).get("data") or {})
+    if not det:
+        raise SystemExit("movies detail bo'sh")
+    f = _detail_fields(det)
+    if yil:
+        f["yili"] = yil
+    nomi = (f["nomi"] or "").replace("'", "''")
+    print("F:", json.dumps({k: (v[:70] if isinstance(v, str) else v) for k, v in f.items()}, ensure_ascii=False)[:800])
+    # mavjud bo'lim bormi?
+    d = bridge("sqlq", {"q": f"SELECT season_id,bolim_id FROM season_db WHERE anime_id={aid} ORDER BY season_id DESC LIMIT 1"})
+    rows = d.get("rows", [])
+    # 1) posterlar: anime uchun anime_<ms>.jpg, bo'lim uchun season_<ms>.jpg (har biri o'z prefiksig tegishli)
+    pname = _vd_poster(f["thumb"], "anime")
+    sname = _vd_poster(f["thumb"], "season")
+    # 2) anime photo_url
+    d = bridge("sqlq", {"q": f"UPDATE anime_db SET photo_url='{pname}' WHERE id={aid}"})
+    print("anime_upd:", json.dumps(d, ensure_ascii=False)[:200])
+    # 3) bo'lim
+    tr = "Anibla.uz"
+    d = bridge("sqlq", {"q": "SELECT id,name FROM translator_db LIMIT 50"})
+    for r in d.get("rows", []):
+        if "anibla" in (r.get("name") or "").lower():
+            tr = r["name"]
+            break
+    if rows:
+        sid = int(rows[0].get("season_id") or 0)
+        d = bridge("sqlq", {"q": f"UPDATE season_db SET photo_url='{sname}', nomi='{nomi}', turi='Film', holati='{f['holati'].replace(chr(39), chr(39)+chr(39))}', janri='{f['janrlar'].replace(chr(39), chr(39)+chr(39))}', tavsif='{f['tavsif'].replace(chr(39), chr(39)+chr(39))}', yosh='{f['yosh']}', davlat='{f['davlat'].replace(chr(39), chr(39)+chr(39))}', studiya='{f['studiya'].replace(chr(39), chr(39)+chr(39))}', yili='{f['yili']}', tarjimon='{tr.replace(chr(39), chr(39)+chr(39))}' WHERE anime_id={aid} AND season_id={sid}"})
+        print("season_upd:", json.dumps(d, ensure_ascii=False)[:200])
+    else:
+        d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": nomi.replace("''", "'"), "photo_url": sname,
+                              "yili": f["yili"], "turi": "Film", "holati": f["holati"],
+                              "janri": f["janrlar"], "tavsif": f["tavsif"], "yosh": f["yosh"],
+                              "davlat": f["davlat"], "studiya": f["studiya"],
+                              "rejissyor": f["rejissyor"], "tarjimon": tr})
+        print("season:", json.dumps(d, ensure_ascii=False)[:400])
+        if not d.get("ok"):
+            return
+        sid = int(d["season_id"])
+    # 4) film -> navbat
+    video = (det.get("video") or "")
+    master = _master(video)
+    if not master:
+        raise SystemExit("film video manzili topilmadi")
+    d = bridge("queue", {"target": f"{aid}/{sid}/1", "url": master})
+    print("queue:", json.dumps(d, ensure_ascii=False)[:400])
+    # 5) tasdiqlash
+    d = bridge("sqlq", {"q": f"SELECT id,name,photo_url,translator_id FROM anime_db WHERE id={aid} LIMIT 1"})
+    print("anime_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:300])
+    d = bridge("sqlq", {"q": f"SELECT season_id,bolim_id,nomi,turi,yili,substr(photo_url,1,36) AS photo,LENGTH(tavsif) AS tavsif_len,studio,davlat,janri FROM season_db WHERE anime_id={aid} AND season_id={sid} LIMIT 1"})
+    print("TASDIQ:", json.dumps(d.get("rows"), ensure_ascii=False)[:1000])
+    d = bridge("sqlq", {"q": f"SELECT id,target,state FROM anibla_jobs ORDER BY id DESC LIMIT 3"})
+    print("jobs:", json.dumps(d.get("rows"), ensure_ascii=False)[:400])
+
+
 def cmd_animeupd(aid, fields):
     # Anime yozuvini tahrirlash: fields — JSON (masalan '{"janri":"","tavsif":""}').
     d = bridge("anime_upd", {"anime_id": int(aid), **json.loads(fields)})
@@ -1321,6 +1390,8 @@ if __name__ == "__main__":
         cmd_addanime(jwt, a1, a2, a3)
     elif mode == "animeupd":
         cmd_animeupd(a1, a2)
+    elif mode == "filmadd":
+        cmd_filmadd(jwt, a1, a2)
     elif mode == "delanime":
         d = bridge("delanime", {"anime_id": int(a1)})
         print(json.dumps(d, ensure_ascii=False)[:300])

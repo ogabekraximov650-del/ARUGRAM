@@ -13,7 +13,7 @@ name: Anibla agent
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: 'probe | show | queue | tmaprobe | requeue', required: true, default: 'probe' }
+      mode: { description: 'probe | show | queue | tmaprobe | requeue | filmadd', required: true, default: 'probe' }
       arg1: { description: 'qidiruv / slug / JSON', required: false, default: '' }
       arg2: { description: 'fasl slugi', required: false, default: '' }
   push:
