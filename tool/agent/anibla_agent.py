@@ -1392,6 +1392,12 @@ if __name__ == "__main__":
         cmd_animeupd(a1, a2)
     elif mode == "filmadd":
         cmd_filmadd(jwt, a1, a2)
+    elif mode == "delseason":
+        # Bo'lim(lar)ni FAQAT BAZADAN o'chirish: a1="anime/season anime/season ..." (fayllar tegmaydi).
+        for part in (a1 or "").replace(",", " ").split():
+            q = part.split("/")
+            d = bridge("delseason", {"anime_id": int(q[0]), "season_id": int(q[1])})
+            print(f"== delseason {part}", json.dumps(d, ensure_ascii=False)[:300])
     elif mode == "delanime":
         d = bridge("delanime", {"anime_id": int(a1)})
         print(json.dumps(d, ensure_ascii=False)[:300])

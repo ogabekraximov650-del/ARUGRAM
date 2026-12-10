@@ -59,6 +59,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "tgfiles" => tgfiles(env, &b).await,
         "anime_upd" => anime_upd(env, &b).await,
         "delanime" => delanime(env, &b).await,
+        "delseason" => delseason(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
         "link" => link(env, &b).await,
         "unlink" => unlink(env, &b).await,
@@ -412,6 +413,32 @@ async fn delanime(env: &Env, b: &Value) -> Result<Response> {
 }
 
 /// Agent SQL (diagnoz/tahrir): {q}. Faqat SELECT va UPDATE; boshqa hamma narsa rad.
+/// Bo'limni FAQAT BAZADAN o'chirish: `{act:"delseason", anime_id, season_id}`.
+///
+/// Qismlar, bo'lim, janrlar va ovoz guruhi a'zoligi o'chadi. Anime yozuvi QOLADI.
+/// Video fayllar Telegram'da qoladi va tozalash navbatiga QO'YILMAYDI (egasi o'zi
+/// tozalaydi) — shu bilan `purge_run` dan farq qiladi.
+async fn delseason(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
+    if a <= 0 || s <= 0 {
+        return json_resp(&json!({"error": "anime_id, season_id kerak"}), 400);
+    }
+    let eps = turso_exec(env, "SELECT COUNT(*) AS n FROM epizod_db WHERE anime_id=? AND season_id=? LIMIT 1",
+        vec![TursoArg::int(a), TursoArg::int(s)]).await.ok()
+        .and_then(|r| first_row(&r)).map(|o| jint(&o, "n")).unwrap_or(-1);
+    let args = || vec![TursoArg::int(a), TursoArg::int(s)];
+    let _ = turso_batch(env, &[
+        ("DELETE FROM epizod_db WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM season_janr WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM season_voice WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM watch_history_db WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM favorites_db WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM ratings_db WHERE anime_id=? AND season_id=?", args()),
+        ("DELETE FROM season_db WHERE anime_id=? AND season_id=?", args()),
+    ]).await;
+    ok(json!({"ok": true, "anime_id": a, "season_id": s, "episodes": eps}))
+}
+
 async fn sqlq(env: &Env, b: &Value) -> Result<Response> {
     let q = b["q"].as_str().unwrap_or("").trim().to_string();
     let ql = q.to_ascii_lowercase();
