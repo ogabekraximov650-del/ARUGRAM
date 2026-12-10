@@ -2297,17 +2297,25 @@ fn b2_range_request(acc: &B2Access, file_name: &str, start: u64, end: u64) -> Re
 
 /// B2'dan berilgan ABSOLYUT byte oralig'ini o'qiydi.
 /// Qaytaradi: (B2 javobi, faylning umumiy hajmi).
-async fn b2_fetch_range(env: &Env, file_name: &str, start: u64, end: u64) -> Result<(Response, u64)> {
+async fn b2_fetch_range(env: &Env, file_name: &str, start: u64, end: u64) -> Result<Option<(Response, u64)>> {
     let acc = b2_access(env).await?;
     let req = b2_range_request(&acc, file_name, start, end)?;
     let b2_resp = Fetch::Request(req).send().await?;
     let status = b2_resp.status_code();
+    // TOPILGAN XATO (500 INTERNAL SERVER ERROR): fayl B2'da YO'Q bo'lsa
+    // (masalan posterlar endi `vd` omborida, B2'da eskirgan nusxasi
+    // o'chirilgan) B2 404 qaytarardi va bu xato sifatida yuqoriga
+    // chiqib, ilovaga 500 borardi. Ilova esa "vd"dan chiqmay qolganda
+    // ana shu buzilgan fallback'ga tushardi. Endi 404 — TOZA 404.
+    if status == 404 {
+        return Ok(None);
+    }
     if status != 200 && status != 206 {
         return Err(Error::RustError(format!("B2 range xato: {status}")));
     }
     let cr = b2_resp.headers().get("Content-Range")?.unwrap_or_default();
     let total = parse_content_range(&cr).map(|(_, _, t)| t).unwrap_or(0);
-    Ok((b2_resp, total))
+    Ok(Some((b2_resp, total)))
 }
 
 /// ── YOZISHMADAGI RASM/VIDEO/OVOZ ─────────────────────────────
@@ -3588,7 +3596,10 @@ async fn b2_proxy_range(
     // Bu yo'lda javob xotiraga yig'ilgani uchun oraliq qo'shimcha
     // qisqartiriladi (yuqoridagi `B2_RANGE_MAX` izohiga qarang).
     let req_end = miss_end;
-    let (mut b2, total) = b2_fetch_range(env, file_name, req_start, req_end).await?;
+    let Some((mut b2, total)) = b2_fetch_range(env, file_name, req_start, req_end).await? else {
+        // B2'da yo'q — 500 emas, toza 404.
+        return json_resp(&json!({"error": "not_found"}), 404);
+    };
     let ct = b2
         .headers()
         .get("Content-Type")?
@@ -3680,7 +3691,10 @@ async fn b2_proxy_full(env: &Env, file_name: &str) -> Result<Response> {
 
     // Birinchi so'rov: eng ko'pi FULL_CACHE_MAX so'raymiz. Javobning
     // Content-Range'i faylning HAQIQIY hajmini aytadi.
-    let (mut probe, total) = b2_fetch_range(env, file_name, 0, FULL_CACHE_MAX - 1).await?;
+    let Some((mut probe, total)) = b2_fetch_range(env, file_name, 0, FULL_CACHE_MAX - 1).await? else {
+        // B2'da yo'q — 500 emas, toza 404 (ilova fallback'ni tushunadi).
+        return json_resp(&json!({"error": "not_found"}), 404);
+    };
     let ct = probe
         .headers()
         .get("Content-Type")?
@@ -3730,7 +3744,9 @@ async fn b2_proxy_full(env: &Env, file_name: &str) -> Result<Response> {
     }
 
     let last = total.saturating_sub(1);
-    let (mut b2, _) = b2_fetch_range(env, file_name, 0, last).await?;
+    let Some((mut b2, _)) = b2_fetch_range(env, file_name, 0, last).await? else {
+        return json_resp(&json!({"error": "not_found"}), 404);
+    };
     let mut resp = match (total, b2.body()) {
         (t, ResponseBody::Stream(rs)) if t > 0 => {
             let readable = fixed_length_stream(&rs.clone(), t)?;
