@@ -24,7 +24,7 @@ API = os.environ["API_BASE"].rstrip("/")
 TOKEN = "".join(os.environ["ENCODE_TOKEN"].split())
 SESSION = str(Path(__file__).resolve().parent / "pyro_session")
 MIN_AGE_S = int(float(os.environ.get("MIN_AGE_H", "12")) * 3600)
-DRY = os.environ.get("DRY_RUN", "") not in ("", "0")
+DRY = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes", "y")
 MAX_DELETE = 20000
 PART_RE = re.compile(r"Bo['’ʼ]?lak\s+\d+\s*/\s*\d+")
 
