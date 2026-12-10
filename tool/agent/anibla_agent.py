@@ -781,6 +781,30 @@ def cmd_tmaprobe(name):
     print("XULOSA:", "vd zanjiri ISHLAYDI" if ok else "vd zanjiri UZILDI — yuqoridagi qadamlardan birida")
 
 
+def cmd_requeue(jid):
+    # Navbatdan QAYTA ishga qo'yish (panel botdagi `zr:<id>` bilan bir xil):
+    # holatini ko'radi -> state='error' bo'lsa queued qiladi -> runner kick.
+    jid = str(jid).strip()
+    if not jid.isdigit():
+        raise SystemExit("ish raqami kerak (masalan: requeue 238)")
+    d = bridge("sqlq", {"q": f"SELECT id,state,attempts,substr(error,1,120) AS err FROM anibla_jobs WHERE id={jid} LIMIT 1"})
+    rows = d.get("rows") or d.get("result", {}).get("rows") or []
+    print("holat:", json.dumps(rows, ensure_ascii=False)[:300])
+    st = rows[0]["state"] if rows else ""
+    if st == "running":
+        raise SystemExit("ish hozir yuklanmoqda — tegilmadi")
+    if not rows:
+        raise SystemExit(f"#{jid} topilmadi")
+    d2 = bridge("sqlq", {"q": f"UPDATE anibla_jobs SET state='queued', attempts=0, error='', runner='', lease_until=0 WHERE id={jid} AND state<>'running' RETURNING id,state"})
+    print("yangilash:", json.dumps(d2, ensure_ascii=False)[:200])
+    # Runner'ni uyg'otish (deploy-worker'dagi kick bilan bir xil)
+    try:
+        c, t = http(f"{API_BASE.rstrip('/')}/api/anibla/kick", "POST", {}, {"X-Encode-Token": ET})
+        print(f"kick: HTTP {c} {t[:150] if isinstance(t, str) else t[:150].decode(errors='replace')}")
+    except Exception as e:
+        print("kick XATO:", repr(e)[:200])
+
+
 def cmd_sql(q):
     d = bridge("sqlq", {"q": q})
     print(json.dumps(d, ensure_ascii=False)[:4000])
@@ -1310,6 +1334,8 @@ if __name__ == "__main__":
         cmd_sessprobe(a1)
     elif mode == "tmaprobe":
         cmd_tmaprobe(a1)
+    elif mode == "requeue":
+        cmd_requeue(a1)
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":
