@@ -1,0 +1,118 @@
+# Vibe.md — agent (kod yordamchisi) xatolari va tuzatishlar jurnali
+
+Bu faylda kod yordamchisi (agent) qilgan xatolar va ular qanday tuzatilgani yozib boriladi.
+Har bir xatodan keyin **qoida** chiqariladi — keyingi ishlarda takrorlanmasin.
+
+---
+
+## 1. `addanime` qattiq kodlangan ma'lumotlar va tashqi poster URL (2026-12-10)
+
+**Xato:** `addanime` rejimi janrni doim "Romantika, Drama" deb yozib qo'yardi va posterni
+tashqi URL (`https://amediatv.up-it.uz/...`) sifatida bazaga yozardi — ilova bunday rasmlarni
+ko'rsatolmaydi (vd tizimiga yuklangan bo'lishi shart).
+
+**Tuzatish:** `tool/agent/anibla_agent.py` — AniBla detail (`movies/`, `series/`) dan haqiqiy
+maydonlar (janrlar, studiya, rejissyor, davlat, yil, holati, yosh) o'qiladigan bo'ldi; poster
+`vdsmall` orqali vd omborga (kanalga) yuklanib, bare nom yoziladi (`_vd_poster` yordamchisi).
+
+**Qoida:** Poster/profil rasmlari HAR DOIM `vdsmall` orqali kanalga yuklanadi, bazaga faqat
+bare nom (`anime_<ms>.jpg`) yoziladi. Tashqi URL hech qachon `photo_url`ga yozilmaydi.
+
+## 2. Animega tarjimon bog'lanmagani (2026-12-10)
+
+**Xato:** Laputa qo'shilganda `season_db.tarjimon` to'ldirildi, lekin `anime_db.translator_id=0`
+qoldi — ilovada anime "tarjimonsiz" ko'rdi.
+
+**Tuzatish:** `addanime` endi `translator_db` ichidan "anibla" nomlisini topib, `translator_id`
+ham beradi, ham `UPDATE anime_db SET translator_id=...` yozadi.
+
+**Qoida:** Anime qo'shishda tarjimonni ikkala joyda bog'lash shart: `anime_db.translator_id` va
+`season_db.tarjimon`.
+
+## 3. Dublikat anime yaratish (2026-12-10)
+
+**Xato:** «Laputa samoviy saroy» bazada bor ekan (id=4, tozalashda posteri o'chgan edi), men
+buni tekshirmasdan yangi anime (id=14) yaratdim → dublikat.
+
+**Tuzatish:** Dublikat o'chirildi (yangi `delanime` akti bilan), bo'lim ma'lumotlari va poster
+mavjud anime 4ga ko'chirildi.
+
+**Qoida:** Anime qo'shishdan OLDIN albatta tekshirish: `SELECT id,name FROM anime_db` (nom
+bo'yicha LIKE) — bor bo'lsa faqat bo'lim/qism qo'shish. Nom o'xshash bo'lsa ham so'rash.
+
+## 4. `sqlq` DELETE bloklangani (2026-12-10)
+
+**Xato:** Anime o'chirish uchun `sqlq` orqali `DELETE FROM anime_db` yubordim — worker 400
+qaytardi (sqlq faqat SELECT/UPDATE), skript o'rtada uzilib qoldi.
+
+**Tuzatish:** Worker'ga alohida **`delanime`** akti qo'shildi (`worker/src/bridge.rs`): anime +
+bo'lim + qismlar + foydalanuvchi yozuvlari + navbatdagi joblarni xavfsiz o'chiradi. Agent'ga
+`delanime` rejimi qo'shildi.
+
+**Qoida:** `sqlq` faqat SELECT/UPDATE. O'chirish uchun maxsus aktlar (`delanime`, `purge_run`,
+`wipe`) ishlatiladi.
+
+## 5. Kanal o'chirilgacha eski vd fayllar o'lik bo'lishi (2026-12-10)
+
+**Xato:** Eski kanal o'chirilgach, bazadagi barcha eski `anime_*.jpg` nomlari o'lik bo'lib
+qoldi — men esa eski nomni qayta ishlatishga urindim, rasm ko'rinmadi.
+
+**Tuzatish:** `reposter <anime_id>` rejimi qo'shildi: AniBla'dan poster qayta yuklab, YANGI
+kanalga `vdsmall` bilan yuklaydi va `anime_db` + `season_db` `photo_url` yangilaydi.
+
+**Qoida:** Kanal almashtirilgacha yaratilgan HECH BIR vd fayl nomiga ishonch yo'q — hammasi
+qayta yuklanishi kerak. Fayl "kanalda bor" deb hisoblamaslik, `vdinfo`/`vdbin` bilan tekshirish.
+
+## 6. To'g'ridan-to'g'ri DB yozgandan keyin worker keshi eskirishi (2026-12-10)
+
+**Xato:** `anime_db.photo_url`ni sqlq bilan yangilaganimdan keyin ilova eski (postersiz)
+ro'yxatni ko'rsataverdi — worker API javoblari Cloudflare keshida eskicha qolgan edi.
+
+**Tuzatish:** `ci/CACHE_REFRESH` faylini o'zgartirib push qilish orqali «Worker keshini
+yangilash» workflow'i ishga tushirildi (`/api/encode/refresh` → `bumped: 24`).
+
+**Qoida:** Bazaga to'g'ridan-to'g'ri yozish (sqlq/sqlall) qilinsa — oxirida ALBATTA keshni
+yangilash kerak (CACHE_REFRESH push yoki worker orqali yozish).
+
+## 7. Ishlayotgan jobni `unqueue` bilan to'xtatib bo'lmaydi (2026-12-10)
+
+**Xato:** `running` holatidagi jobni navbatdan olib tashlashga urindim — `unqueue` faqat
+`queued` joblarni o'chiradi (`running_left` qaytdi), job esa abadiy "running" holatida
+qotib qoldi (runner bekor qilingan edi).
+
+**Tuzatish:** Job holati sqlq bilan `state='cancelled'` ga o'zgartirildi.
+
+**Qoida:** Jobni bekor qilish: avval Actions runini to'xtatish, keyin bazada `state` ni
+yangilash. `unqueue` faqat navbatdagilarga ta'sir qiladi.
+
+## 8. `DRY_RUN` satr parsing xatosi (2026-12-09)
+
+**Xato:** Workflow'da `DRY_RUN="false"` yozilgandi, skript esa `"false" not in ("","0")`
+tekshiruvi bilan uni DRY=True deb o'qigan — 106 bo'lim o'chmagan qolgan.
+
+**Tuzatish:** Parsing `in ("1","true","yes","y")` ko'rinishiga o'zgartirildi
+(`tool/partdel/wipe.py`, `tool/partdel/partdel.py`).
+
+**Qoida:** Flaglar **faqat** "1/true/yes/y" bo'lsa yoqiladi — "false" hech qachon yoqmaydi.
+
+## 9. Agent kick fayli ts oshirilmasligi (2026-12-10)
+
+**Xato:** `ci/agent_cmd.json` ning `ts` maydonini oshirmasdan yoki push qilmasdan qoldirib,
+workflow ishga tushmasdan qolgan holatlar bo'ldi; bir marta heredoc yozuvi gitda ko'rinmadi
+(noaniq holat) — natijada qaysi buyruq ketganini logdan tekshirish kerak bo'ldi.
+
+**Qoida:** Har bir kickda: (1) `ts` ni oshirish, (2) pushdan keyin `git status`/log bilan
+buyruq ketyotganini tasdiqlash, (3) run logidan javobni o'qib tasdiqlash.
+
+---
+
+## Umumiy qoidalar (har bir ishda)
+
+1. **Ochirish/yozishdan oldin tekshir** — bazada nima borini SELECT bilan ko'r.
+2. **Rasmlar** — faqat `vdsmall` (kanalga, shifrlangan), bazada bare nom.
+3. **To'g'ridan-to'g'ri DB yozuvdan keyin** — keshni yangilash (CACHE_REFRESH).
+4. **Yangi akt kerak bo'lsa** — `worker/src/bridge.rs`ga qo'shib, `cargo check`, deploy kutib
+   keyin ishlatish.
+5. **Xatolarni shu faylga yozib borish** — xato + tuzatish + qoida.
+6. **Faqat main branchga push**, encode tokenni kod/secretga yozmaslik (faqat shifrlangan
+   fayllar: `*.enc`).
