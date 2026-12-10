@@ -1,1 +1,1 @@
-{"mode":"delseason","arg1":"4/1 5/1","ts":9}
+{"mode":"sqlall","arg1":"[\"SELECT (SELECT COUNT(*) FROM anime_db) AS anime, (SELECT COUNT(*) FROM season_db) AS season, (SELECT COUNT(*) FROM epizod_db) AS epizod, (SELECT COUNT(*) FROM season_voice) AS guruh, (SELECT COUNT(*) FROM watch_history_db) AS tarix LIMIT 1\",\"SELECT id, name, translator_id FROM anime_db ORDER BY id LIMIT 20\",\"SELECT id, name FROM translator_db LIMIT 10\"]","ts":10}
