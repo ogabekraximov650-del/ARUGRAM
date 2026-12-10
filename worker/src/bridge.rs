@@ -62,6 +62,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "sqlq" => sqlq(env, &b).await,
         "link" => link(env, &b).await,
         "unlink" => unlink(env, &b).await,
+        "voices" => voices_probe(env, &b).await,
         "vdsmall" => vdsmall(env, &b).await,
         "vdinfo" => {
             let names = b["names"].clone();
@@ -499,6 +500,27 @@ async fn unlink(env: &Env, b: &Value) -> Result<Response> {
         "DELETE FROM season_voice WHERE gid IN (SELECT gid FROM season_voice GROUP BY gid HAVING COUNT(*) < 2)",
         vec![]).await;
     ok(json!({"ok": true}))
+}
+
+/// Diagnostika: bo'limning ovoz guruhi va qismlarga qo'shilgan `voices` — ilova oladigan
+/// ko'rinishning AYNAN o'zi. `{act:"voices", anime_id, season_id}`
+async fn voices_probe(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
+    if a <= 0 || s <= 0 {
+        return json_resp(&json!({"error": "anime_id, season_id kerak"}), 400);
+    }
+    let group = season_group(env, a, s).await;
+    let res = turso_exec(env, "SELECT * FROM epizod_db WHERE anime_id=? AND season_id=? ORDER BY epizod_number ASC",
+        vec![TursoArg::int(a), TursoArg::int(s)]).await?;
+    let cols = res["cols"].as_array().cloned().unwrap_or_default();
+    let rows = res["rows"].as_array().cloned().unwrap_or_default();
+    let mut items: Vec<Value> = rows.iter()
+        .map(|r| row_to_obj(&cols, r.as_array().unwrap_or(&vec![])))
+        .filter(episode_ready)
+        .map(hide_keys)
+        .collect();
+    attach_voices(env, "", a, s, &mut items).await;
+    ok(json!({"group": group, "episodes": items}))
 }
 
 async fn purge_run(env: &Env, b: &Value) -> Result<Response> {    let (a, s, lo, hi) = (jint(b, "anime"), jint(b, "season"), jint(b, "from"), jint(b, "to"));

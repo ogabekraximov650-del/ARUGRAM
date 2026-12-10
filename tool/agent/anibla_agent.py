@@ -1442,6 +1442,11 @@ if __name__ == "__main__":
         c, t = http(API_BASE.rstrip("/") + (a1 or "/"))
         safe = t.decode(errors="replace").replace("##[", "# [").replace("::", ": :")
         print(f"== GET {a1} HTTP {c}\n{safe[:8000]}")
+    elif mode == "voices":
+        # Ovoz guruhi diagnostikasi: a1="anime/season" — server qaytargan `voices` ko'rinishi.
+        q = (a1 or "").split("/")
+        d = bridge("voices", {"anime_id": int(q[0]), "season_id": int(q[1])})
+        print("== voices", json.dumps(d, ensure_ascii=False)[:6000])
     elif mode == "link":
         # Ovoz guruhi: a1="anime/season", a2="anime/season" — ikkalasi bitta gid ostida.
         p = (a1 or "").split("/")
