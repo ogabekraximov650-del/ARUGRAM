@@ -31,7 +31,8 @@ BRIDGE = API_BASE + "/api/bridge"
 def bridge(act, payload):
     body = json.dumps({"act": act, **payload}).encode()
     req = urllib.request.Request(BRIDGE, data=body, headers={
-        "Content-Type": "application/json", "X-Encode-Token": TOKEN})
+        "Content-Type": "application/json", "X-Encode-Token": TOKEN,
+        "User-Agent": getattr(vdlib, "UA", "arumediatv-vd")})
     with urllib.request.urlopen(req, timeout=180) as r:
         return json.loads(r.read())
 
