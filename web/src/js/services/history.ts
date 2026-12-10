@@ -41,7 +41,7 @@
 // bo'lim posterini ko'rsatadi.
 
 import { api, currentUser, onUser, sessionToken } from '../api.js';
-import { vdImageInfo, vdImageBytes } from '../vd/store.js';
+import { vdInfo, vdImageInfo, vdImageBytes } from '../vd/store.js';
 import { putHistory, hideHistory, pendingHistory, maybeFlush, beforeBackground } from '../sync.js';
 
 const toI = (v) => { const n = parseInt(`${v ?? 0}`, 10); return Number.isFinite(n) ? n : 0; };
@@ -273,7 +273,9 @@ class WatchHistory {
   }
 
   _thumbCache: any = null;
-  /** Saqlangan kadr fayli (`frame_<id>_...jpg`, vd tizimida) → blob URL (kesh bilan). */
+  /** Saqlangan kadr fayli (`frame_<id>_...jpg`, vd tizimida) → blob URL (kesh bilan).
+   * `frame_` fayllari `/api/vd/imginfo`ga KIRMAYDI (ommaviy rasm emas) — kalit
+   * sessiyali `/api/vd/info` (`info_for`: faqat egasiga) orqali olinadi. */
   async loadThumbByFile(name) {
     if (!name) return null;
     if (!this._thumbCache) this._thumbCache = new Map();
@@ -281,7 +283,8 @@ class WatchHistory {
     if (t) return t;
     t = (async () => {
       try {
-        const info = (await vdImageInfo([name]))[0];
+        let info = await vdInfo(name).catch(() => null);
+        if (!info) info = (await vdImageInfo([name]))[0];
         if (!info) return null;
         const bytes = await vdImageBytes(info);
         return URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));

@@ -21,6 +21,7 @@ import { openSeason, openSeasonIds } from './player/player-screen.js';
 import { openPublicProfile } from './screens/public-profile.js';
 import { startSync } from './sync.js';
 import { channelGate } from './services/channel-gate.js';
+import { watchImages } from './vd/images.js';
 
 import { unreadBadge, ChatController } from './services/support.js';
 
@@ -127,6 +128,9 @@ async function main() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) unreadBadge.refresh(); });
 
   startSync();
+  // Rasmlar (poster, avatar, bo'lim rasmi) workerga SHIFRLANGAN holda yuklangan
+  // (`vd`) — `watchImages` ularni brauzerda ochib (deshifrlab) `<img>`larga qo'yadi.
+  watchImages(document);
   // Video va rasmlar yangi tizimdan (`vd`) Telegram hisobisiz olinadi —
   // Telegram akkaunt ulash tizimi BUTUNLAY OLIB TASHLANDI (foydalanuvchi talabi).
   // Kanal e'lonidagi "Tomosha qilish" (`worker/src/announce.rs`): `?w=<anime>_<bo'lim>_<qism>` —

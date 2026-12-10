@@ -177,15 +177,21 @@ export const apiGet = (p: string) => api(p);
 export const apiPost = (p: string, body: any) => api(p, { method: 'POST', body });
 
 /**
- * Worker rasmi/fayli (`/api/image/...`, `/api/media/...`).
- * Telegram akkaunt tizimi olib tashlandi — to'g'ridan-to'g'ri worker manzili
- * (`tma` token bilan, shifrlangan `vd` rasm/fayl) qaytadi.
+ * Worker rasmi (`/api/image/...`, `/api/media/...`). Rasmlar workerda SHIFRLANGAN
+ * (`vd`) — oddiy `<img>` ularni ko'rsata olmaydi. Shu sabab 1x1 rasm + fayl nomi
+ * (`#aru=`, tarmoq so'rovi KETMAYDI) qaytadi: `vd/images.js` uni kuzatib, rasmni
+ * brauzerda ochib (deshifrlab) qo'yadi. `vd` da topilmasa — `o=` dagi oddiy
+ * (worker) manzilga qaytadi (eski rasmlar uchun zaxira).
  */
+const PIX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 export function imageUrl(url) {
   const u = `${url ?? ''}`.trim();
   if (!u) return '';
   if (!u.includes('/api/') || !token) return u;
-  return u + (u.includes('?') ? '&' : '?') + 'tma=' + encodeURIComponent(token);
+  const full = u + (u.includes('?') ? '&' : '?') + 'tma=' + encodeURIComponent(token);
+  const m = /\/api\/(?:image|media)\/([^?#]+)/.exec(u);
+  if (m) return `${PIX}#aru=${encodeURIComponent(decodeURIComponent(m[1]))}&o=${encodeURIComponent(full)}`;
+  return full;
 }
 
 /** Saytdan chiqish: sessiya serverda o'chiriladi. */
