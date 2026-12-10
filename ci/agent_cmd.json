@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"UPDATE anibla_jobs SET state='cancelled' WHERE id=237\", \"SELECT id,name,photo_url FROM anime_db WHERE id=14 LIMIT 1\", \"SELECT id,state,target FROM anibla_jobs WHERE id>=230 LIMIT 5\"]", "ts": 93}
+{"mode": "delanime", "arg1": "14", "ts": 94}
