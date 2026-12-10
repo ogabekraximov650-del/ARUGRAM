@@ -1021,6 +1021,9 @@ if __name__ == "__main__":
         cmd_addanime(jwt, a1, a2, a3)
     elif mode == "animeupd":
         cmd_animeupd(a1, a2)
+    elif mode == "delanime":
+        d = bridge("delanime", {"anime_id": int(a1)})
+        print(json.dumps(d, ensure_ascii=False)[:300])
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":

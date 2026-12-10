@@ -58,6 +58,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "wipe" => wipe(env, &b).await,
         "tgfiles" => tgfiles(env, &b).await,
         "anime_upd" => anime_upd(env, &b).await,
+        "delanime" => delanime(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
         "vdsmall" => vdsmall(env, &b).await,
         "vdinfo" => {
@@ -392,6 +393,19 @@ async fn anime_upd(env: &Env, b: &Value) -> Result<Response> {
     args.push(TursoArg::int(aid));
     turso_exec(env, &format!("UPDATE anime_db SET {} WHERE id=?", sets.join(", ")), args).await?;
     ok(json!({"ok": true, "anime_id": aid, "updated": sets.len()}))
+}
+
+/// Anime yozuvini bazadan o'chirish (dublikatlarni tozalash uchun): {anime_id}.
+/// Bo'lim, qismlar va foydalanuvchi yozuvlari ham shu anime bo'yicha o'chiriladi.
+async fn delanime(env: &Env, b: &Value) -> Result<Response> {
+    let aid = jint(b, "anime_id");
+    if aid <= 0 { return json_resp(&json!({"error": "anime_id kerak"}), 400); }
+    for t in ["epizod_db", "season_db", "watch_history_db", "favorites_db", "ratings_db", "comments_db", "reports_db"] {
+        let _ = turso_exec(env, &format!("DELETE FROM {t} WHERE anime_id=?"), vec![TursoArg::int(aid)]).await;
+    }
+    let _ = turso_exec(env, "DELETE FROM anibla_jobs WHERE (target LIKE ?1 OR caption LIKE ?1) AND state='queued'", vec![TursoArg::text(&format!("{aid}/%"))]).await;
+    turso_exec(env, "DELETE FROM anime_db WHERE id=?", vec![TursoArg::int(aid)]).await?;
+    ok(json!({"ok": true, "anime_id": aid}))
 }
 
 /// Agent SQL (diagnoz/tahrir): {q}. Faqat SELECT va UPDATE; boshqa hamma narsa rad.
