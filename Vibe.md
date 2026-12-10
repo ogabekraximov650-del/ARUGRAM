@@ -193,6 +193,38 @@ qo'llamasa — faqat o'sha yo'l sakraydi va xato KO'RINMAYDI (continue).
 
 ---
 
+## 13. Kotlin ilova posteri — tekshiruv xulosasi (2026-12-10)
+
+**Muammo (davomi):** 12-bo'limda Rust yadrosi tuzatildi, lekin foydalanuvchi
+tushuntirdi: asosiy ilova KOTLIN (`ARUmultiplatform/android`), Rust
+(`arumediatv-rs`) faqat test uchun. Kotlin tomoni tekshirildi.
+
+**Tekshiruv natijasi (kod TO'G'RI, o'zgartirilmadi):**
+- `VdImages.kt:70` — `i.key.length == 32 || i.key.length == 64` — 64 hex
+  (AES-256) allaqachon qo'llanadi (commit `c59eb3c7`, 2026-12-03).
+- `VdCtr.kt` — `SecretKeySpec(key, "AES")` — 16/32 baytni o'zi taniydi.
+- `Http.kt` — `SignInterceptor` har so'rovga `X-App-Sig` qo'shadi (gate OK).
+- `ImageStore.kt` — disk keshi `SecureStore.seal/open` bilan; buzilgan
+  `.t.bin` o'chirilib qayta yuklanadi; `clearDisk()` mavjud.
+- Oxirgi muvaffaqiyatli Kotlin build: run `47797758813` (2026-12-07 10:12,
+  commit `f0da03c7`) — artifact `arumediatv-native-252` — c59eb3c7'dan KEYIN,
+  demak o'sha APK AES-256'ni biladi.
+
+**Xulosa:** Kod muammosi YO'Q. Ehtimolliklar: (a) foydalanuvchi telefonidagi
+APK eskirgan (2026-12-03 dan oldingi); (b) ilova disk keshida buzilgan/eski
+nusxa; (c) 10+ animeda `photo_url` bo'sh (7-bo'lim) — ular hech qanday
+yo'ldan ko'rinmaydi, vd omboriga yuklash kerak.
+
+**Harakat:** `android-native.yml`ga `workflow_dispatch` qo'shildi — qo'lda
+yangi APK build qilish mumkin (`gh workflow run android-native.yml`).
+Push o'zi ham yangi build ishga tushiradi.
+
+**Qoida:** Ilova xatosi deb yozishdan oldin: (1) build qachon, qaysi
+commit'dan — tekshir; (2) kod haqiqatan o'sha xususiyatni biladimi —
+git log bilan tekshir; (3) eski APK + kesh — eng ko'p uchraydigan sabab.
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
 
 
