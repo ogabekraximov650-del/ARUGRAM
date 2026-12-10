@@ -1,1 +1,1 @@
-{"mode":"gh2fail","arg1":"48616927371","ts":25}
+{"mode":"act","arg1":"{\"act\": \"sqlq\", \"q\": \"UPDATE epizod_db SET epizod_name=epizod_name WHERE anime_id=14 AND season_id=1 AND epizod_id=1\"}","ts":26}
