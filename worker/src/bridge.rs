@@ -448,7 +448,8 @@ async fn epadd(env: &Env, b: &Value) -> Result<Response> {
         vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(no)]).await?;
     if let Some(row) = first_row(&ex) {
         let eid = jint(&row, "epizod_id");
-        let sql = format!("UPDATE epizod_db SET url_{q}=?, size_{q}=?, key_{q}=?, q{q}_vd_chunks=0, q{q}_vd_ids='', q{q}_vd_msgs='' WHERE anime_id=? AND season_id=? AND epizod_id=?");
+        let n = q.trim_end_matches('p');
+        let sql = format!("UPDATE epizod_db SET url_{q}=?, size_{q}=?, key_{q}=?, q{n}_vd_chunks=0, q{n}_vd_ids='', q{n}_vd_msgs='' WHERE anime_id=? AND season_id=? AND epizod_id=?");
         turso_exec(env, &sql, vec![TursoArg::text(&url), TursoArg::int(size), TursoArg::text(&key),
             TursoArg::int(a), TursoArg::int(s), TursoArg::int(eid)]).await?;
         return ok(json!({"ok": true, "epizod_id": eid, "updated": true, "quality": q, "size": size}));
