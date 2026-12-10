@@ -1,1 +1,1 @@
-{"mode": "filmadd", "arg1": "totoro", "ts": 116, "arg2": "5/1988"}
+{"mode": "sqlall", "arg1": "[\"SELECT id,name,substr(photo_url,1,44) AS photo,LENGTH(bio) AS bio_len FROM translator_db ORDER BY id LIMIT 10\", \"SELECT id,translator_id,substr(photo_url,1,20) AS photo FROM anime_db WHERE id IN (4,5) LIMIT 2\"]", "ts": 117, "arg2": "5/1988"}
