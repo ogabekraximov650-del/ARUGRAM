@@ -1437,6 +1437,23 @@ if __name__ == "__main__":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})
         print("== bo'sh qismlar:", json.dumps(d, ensure_ascii=False)[:6000])
+    elif mode == "get":
+        # Worker API'sidan o'qish: a1 = yo'l (masalan "/api/epizods/5/1").
+        c, t = http(API_BASE.rstrip("/") + (a1 or "/"))
+        safe = t.decode(errors="replace").replace("##[", "# [").replace("::", ": :")
+        print(f"== GET {a1} HTTP {c}\n{safe[:8000]}")
+    elif mode == "link":
+        # Ovoz guruhi: a1="anime/season", a2="anime/season" — ikkalasi bitta gid ostida.
+        p = (a1 or "").split("/")
+        q = (a2 or "").split("/")
+        d = bridge("link", {"anime_id": int(p[0]), "season_id": int(p[1]),
+                            "twin_anime_id": int(q[0]), "twin_season_id": int(q[1])})
+        print("== link", json.dumps(d, ensure_ascii=False)[:1000])
+    elif mode == "unlink":
+        # Ovoz guruhidan chiqarish: a1 (yoki a2) = "anime/season".
+        q = (a2 or a1 or "").split("/")
+        d = bridge("unlink", {"twin_anime_id": int(q[0]), "twin_season_id": int(q[1])})
+        print("== unlink", json.dumps(d, ensure_ascii=False)[:1000])
     elif mode == "kick":
         c, t = http(API_BASE.rstrip("/") + "/api/anibla/kick", "POST", {},
                     {"X-Encode-Token": ET})
