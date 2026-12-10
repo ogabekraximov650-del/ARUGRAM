@@ -1197,6 +1197,60 @@ def cmd_movie(jwt, slug, target):
     print(json.dumps(d, ensure_ascii=False)[:500])
 
 
+def download_to_file(url, dst):
+    """To'g'ridan-to'g'ri yuklab olish (xotirasiz, bo'lak-bo'lak). Qaytadi: bayt."""
+    req = urllib.request.Request(url, headers={"User-Agent": "arumediatv-importer"})
+    n = 0
+    with urllib.request.urlopen(req, timeout=1800) as r, open(dst, "wb") as f:
+        while True:
+            buf = r.read(1 << 20)
+            if not buf:
+                break
+            f.write(buf)
+            n += len(buf)
+    return n
+
+
+def cmd_vdvideo(spec):
+    """AniPeak (yoki boshqa) TAYYOR videoni QAYTA KODLASHSSIZ vd omborga qo'shish.
+
+    a1 = JSON massiv: [{url, name, anime, season, ep, quality, title?, intros?[]}]
+    Har fayl: yuklab olinadi -> yangi AES-128-CTR kalit -> `epizod_db` qatori (url/size/key)
+    -> 18 MiB shifrlangan bo'laklarga bo'linib R2 ga (`vdlib.stage_file`); bo'laklarni
+    Telegram'ga worker o'zi (`vdstore.yml`) saqlaydi.
+    """
+    from pathlib import Path
+    import secrets
+    import tempfile
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "vd"))
+    import vdlib  # noqa: PLC0415
+    for it in spec:
+        url = it["url"]
+        name = it["name"]
+        dst = Path(tempfile.gettempdir()) / ("vd_" + name)
+        print(f"== yuklab olinmoqda: {name} <- {url[:80]}")
+        n = download_to_file(url, dst)
+        print(f"   hajm: {n} bayt")
+        key = secrets.token_hex(16)
+        payload = {"anime_id": it["anime"], "season_id": it["season"], "epizod_number": it["ep"],
+                   "epizod_name": it.get("title", ""), "quality": it["quality"],
+                   "url": name, "size": n, "key": key}
+        for i, v in enumerate(it.get("intros") or [], 1):
+            if v:
+                payload[f"intro_{i}"] = str(v)
+        d = bridge("epadd", payload)
+        print("   epadd:", json.dumps(d, ensure_ascii=False)[:250])
+        if not d.get("ok"):
+            raise SystemExit("epadd ishlamadi")
+        st = vdlib.stage_file(dst, name, key,
+                              progress=lambda c, t: print(f"   bo'lak {c}/{t}") if (c % 4 == 0 or c == t) else None)
+        print(f"   stage: {st}")
+        try:
+            dst.unlink()
+        except OSError:
+            pass
+
+
 def cmd_peakq(q, ep_num):
     # AniPeak: qidiruv -> 1-fasl -> N-qism -> XOM video ro'yxati (fast belgisi bor-yo'qligi).
     d = bridge("peak_search", {"q": q, "page": 1})
@@ -1477,6 +1531,17 @@ if __name__ == "__main__":
         # a1 = qism uuid — xom data (intro/opening vaqtlari)
         d = bridge("peak_ep", {"uuid": a1 or ""})
         print("== data:", json.dumps(d.get("data") or d, ensure_ascii=False)[:5000])
+    elif mode == "act":
+        # Xom bridge amali: a1 = JSON (masalan {"act":"anime","name":"...","translator_id":2})
+        body = json.loads(a1)
+        d = bridge(body.get("act") or "", body)
+        print("== act", json.dumps(d, ensure_ascii=False)[:1500])
+    elif mode == "vdposter":
+        # a1 = tashqi rasm URL, a2 = prefiks (anime|season) — vd omborga yuklab, bare nom qaytaradi.
+        print("== poster:", _vd_poster(a1, a2 or "anime"))
+    elif mode == "vdvideo":
+        # a1 = JSON: tayyor videolarni qayta kodlashsiz qo'shish (18 MiB bo'laklar).
+        cmd_vdvideo(json.loads(a1))
     elif mode == "voices":
         # Ovoz guruhi diagnostikasi: a1="anime/season" — server qaytargan `voices` ko'rinishi.
         q = (a1 or "").split("/")

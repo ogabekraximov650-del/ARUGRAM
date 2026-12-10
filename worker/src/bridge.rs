@@ -61,6 +61,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime_upd" => anime_upd(env, &b).await,
         "delanime" => delanime(env, &b).await,
         "delseason" => delseason(env, &b).await,
+        "epadd" => epadd(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
         "link" => link(env, &b).await,
         "unlink" => unlink(env, &b).await,
@@ -419,6 +420,57 @@ async fn delanime(env: &Env, b: &Value) -> Result<Response> {
 /// Qismlar, bo'lim, janrlar va ovoz guruhi a'zoligi o'chadi. Anime yozuvi QOLADI.
 /// Video fayllar Telegram'da qoladi va tozalash navbatiga QO'YILMAYDI (egasi o'zi
 /// tozalaydi) — shu bilan `purge_run` dan farq qiladi.
+/// Qism qatorini yozish — QAYTA KODLASHSIZ import (AniPeak kabi tayyor fayllar):
+/// `{act:"epadd", anime_id, season_id, epizod_number, epizod_name?, quality, url, size, key, intro_N?}`.
+///
+/// Qator bo'lmasa yaratiladi (`epizod_id` = qism raqami), bo'lsa faqat shu SIFAT ustunlari
+/// yangilanadi (boshqa sifatlar tegilmaydi). `url` — vd omboridagi fayl nomi; bo'lak
+/// ma'lumotlari (`q<q>_vd_*`) keyin, `vd` saqlovchisi tayyor bo'lganda yoziladi.
+async fn epadd(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
+    let no = jint(b, "epizod_number");
+    let q = b["quality"].as_str().unwrap_or("").trim().to_lowercase();
+    if a <= 0 || s <= 0 || no <= 0 {
+        return json_resp(&json!({"error": "anime_id, season_id, epizod_number kerak"}), 400);
+    }
+    if !QUALITIES.contains(&q.as_str()) {
+        return json_resp(&json!({"error": "quality: 360p|480p|720p|1080p"}), 400);
+    }
+    let url = b["url"].as_str().unwrap_or("").trim().to_string();
+    let key = b["key"].as_str().unwrap_or("").trim().to_string();
+    let size = jint(b, "size");
+    if url.is_empty() || key.is_empty() || size <= 0 {
+        return json_resp(&json!({"error": "url, key, size kerak"}), 400);
+    }
+    let name = b["epizod_name"].as_str().unwrap_or("").to_string();
+    let ex = turso_exec(env,
+        "SELECT epizod_id FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_number=? ORDER BY epizod_id DESC LIMIT 1",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(no)]).await?;
+    if let Some(row) = first_row(&ex) {
+        let eid = jint(&row, "epizod_id");
+        let sql = format!("UPDATE epizod_db SET url_{q}=?, size_{q}=?, key_{q}=?, q{q}_vd_chunks=0, q{q}_vd_ids='', q{q}_vd_msgs='' WHERE anime_id=? AND season_id=? AND epizod_id=?");
+        turso_exec(env, &sql, vec![TursoArg::text(&url), TursoArg::int(size), TursoArg::text(&key),
+            TursoArg::int(a), TursoArg::int(s), TursoArg::int(eid)]).await?;
+        return ok(json!({"ok": true, "epizod_id": eid, "updated": true, "quality": q, "size": size}));
+    }
+    let eid = no;
+    let mut cols: Vec<String> = vec!["anime_id".into(), "season_id".into(), "epizod_id".into(),
+        "epizod_number".into(), "epizod_name".into(), format!("url_{q}"), format!("size_{q}"),
+        format!("key_{q}"), "created_at".into()];
+    let mut args = vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(eid), TursoArg::int(no),
+        TursoArg::text(&name), TursoArg::text(&url), TursoArg::int(size), TursoArg::text(&key),
+        TursoArg::int(now_ms())];
+    for i in 1..=INTRO_SLOTS {
+        let v = b.get(format!("intro_{i}")).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        cols.push(format!("intro_{i}"));
+        args.push(TursoArg::text(&v));
+    }
+    let ph = vec!["?"; cols.len()].join(",");
+    let sql = format!("INSERT INTO epizod_db ({}) VALUES ({})", cols.join(","), ph);
+    turso_exec(env, &sql, args).await?;
+    ok(json!({"ok": true, "epizod_id": eid, "created": true, "quality": q, "size": size}))
+}
+
 async fn delseason(env: &Env, b: &Value) -> Result<Response> {
     let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
     if a <= 0 || s <= 0 {
