@@ -170,7 +170,31 @@ tushmaydi (`creds None`).
 
 ---
 
+## 12. Poster web'da ko'rinib, ilovada ko'rinmasligi (2026-12-10)
+
+**Muammo:** Laputa posteri web appda OK, Android ilovada yo'q.
+
+**Sabab:** Worker `vdsmall` yangi rasmlarni `random_hex(64)` — 64 hex (AES-256) kalit
+bilan shifrlaydi. Web `crypto.subtle` va Kotlin `VdImages`/`VdCtr` kalit uzunligini
+o'zi aniqlaydi (ikkalasi ham 32/64 hex ni qabul qiladi). Lekin Rust yadrosi
+(`arumediatv-rs/src/vd.rs`) `hex16` faqat 32 hex ni olardi va
+`key.len() != 32 -> continue` — 64 hex rasmlarni SEKRAYOTGAN. `load_posters` ham shu
+funksiyani ishlatadi.
+
+**Tuzatish:**
+- `vd.rs`: `hex16` -> `hex_key` (32 YOKI 64 hex), `apply` endi AES-128 YOKI AES-256
+  (`Ctr128BE<Aes128>` / `Ctr128BE<Aes256>`) tanlaydi; `key.len() != 32 && != 64 -> skip`.
+- `vdsrv.rs`: info keshi va tarmoq tekshiruvi ham 64 hex ni qabul qildi.
+- Testlar: AES-256 roundtrip + noto'g'ri uzunlik rad etilishi qo'shildi (4/4 OK).
+
+**Qoida:** Kalit uzunligiga bog'liq cheklov uch joyda bir xil bo'lishi shart:
+worker (yaratuvchi), web (brauzer), ilova (Rust/Kotlin). Bittasi yangi formatni
+qo'llamasa — faqat o'sha yo'l sakraydi va xato KO'RINMAYDI (continue).
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
+
 
 
 
