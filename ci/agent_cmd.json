@@ -1,1 +1,1 @@
-{"mode": "imgtest", "arg1": "anime_1796881666732.jpg", "ts": 111}
+{"mode": "sqlall", "arg1": "[\"SELECT id,substr(photo_url,1,40) AS photo,photo_vd_chunks AS chunks,length(photo_vd_key) AS klen FROM anime_db WHERE id=4 LIMIT 1\", \"SELECT season_id,substr(photo_url,1,40) AS photo,photo_vd_chunks AS chunks,length(photo_vd_key) AS klen FROM season_db WHERE anime_id=4 LIMIT 3\", \"SELECT name,state FROM vd_queue WHERE state='ready' ORDER BY created DESC LIMIT 6\"]", "ts": 112}
