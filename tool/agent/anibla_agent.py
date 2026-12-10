@@ -572,6 +572,79 @@ def cmd_imgprobe(name):
             print("img XATO:", e)
 
 
+def cmd_sessprobe(name):
+    # Haqiqiy sessiya bilan ilova so'rovlarini aynan takrorlaydi:
+    # telegram/start -> foydalanuvchi sessiyasi bilan botga /start <token> ->
+    # status (session) -> /api/anime, /api/vd/imginfo, /api/vd/img/<nom>
+    # (worker va pages domeni). Qaysi bo'g'in uzilgani aniq ko'rinadi.
+    import asyncio
+    import sqlite3
+    name = name.strip()
+    base = API_BASE.rstrip("/")
+    c, t = http(f"{base}/api/auth/telegram/start", "POST",
+                {"device": "agent-probe", "platform": "web", "app_version": "probe"})
+    st = json.loads(t)
+    tok, bot = st.get("token", ""), st.get("bot", "")
+    print("start:", c, "bot:", bot)
+    if not tok or not bot:
+        print(json.dumps(st)[:400])
+        return
+    from pyrogram import Client
+    sess = "tool/agent/tg_session"
+    api_id = 0
+    try:
+        cc = sqlite3.connect(f"file:{sess}.session?mode=ro", uri=True)
+        api_id = int(cc.execute("SELECT api_id FROM sessions").fetchone()[0] or 0)
+    except Exception:
+        pass
+    api_id = api_id or int(os.environ["TG_API_ID"])
+
+    async def send_start():
+        async with Client(sess, api_id=api_id, api_hash=os.environ["TG_API_HASH"]) as app:
+            await app.send_message(bot, f"/start {tok}")
+
+    asyncio.get_event_loop().run_until_complete(send_start())
+    print("/start yuborildi, status kutilmoqda...")
+    sess_tok = ""
+    for _ in range(15):
+        time.sleep(4)
+        c, t = http(f"{base}/api/auth/telegram/status?token={enc(tok)}")
+        d = json.loads(t)
+        print("status:", d.get("status"))
+        if d.get("status") == "ok":
+            sess_tok = d.get("session", "")
+            break
+        if d.get("status") in ("expired", "banned"):
+            break
+    if not sess_tok:
+        raise SystemExit("sessiya olinmadi")
+    print(f"session: OK ({len(sess_tok)} belgi)")
+    H = {"Authorization": "Bearer " + sess_tok}
+    for b2 in (base, "https://arumediatv.pages.dev"):
+        print(f"== {b2}")
+        try:
+            c, t = http(f"{b2}/api/anime", headers=H)
+            rows = json.loads(t)
+            items = rows if isinstance(rows, list) else rows.get("animes") or rows.get("data") or []
+            print("anime:", c, json.dumps([{"id": a.get("id"), "photo_url": a.get("photo_url")} for a in items][:6], ensure_ascii=False)[:700])
+        except Exception as e:
+            print("anime XATO:", repr(e)[:200])
+        try:
+            c, t = http(f"{b2}/api/vd/imginfo", "POST", {"names": [name]}, H)
+            print("imginfo:", c, t[:400])
+        except Exception as e:
+            print("imginfo XATO:", repr(e)[:200])
+        try:
+            req = urllib.request.Request(f"{b2}/api/vd/img/{enc(name)}", headers={**H, "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                bb = r.read()
+                print(f"img: HTTP {r.status}, {len(bb)} bayt, boshi={bb[:8].hex()}")
+        except urllib.error.HTTPError as e:
+            print(f"img XATO: HTTP {e.code}", e.read()[:200])
+        except Exception as e:
+            print("img XATO:", repr(e)[:200])
+
+
 def cmd_sql(q):
     d = bridge("sqlq", {"q": q})
     print(json.dumps(d, ensure_ascii=False)[:4000])
@@ -1097,6 +1170,8 @@ if __name__ == "__main__":
         cmd_reposter(a1)
     elif mode == "imgprobe":
         cmd_imgprobe(a1)
+    elif mode == "sessprobe":
+        cmd_sessprobe(a1)
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":
