@@ -599,16 +599,20 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
         return json_resp(&json!({"error": "tasdiqlash kerak: {\"confirm\":\"WIPE\"}"}), 400);
     }
     let WC: &str = vd::WIPE_CONTENT_SQL;
-    // Reja bo'shatish (workflow o'chirishni tugatgach chaqiradi).
-    if b["clear"].as_str() == Some("plan") {
+    let dbonly = b["dbonly"].as_bool() == Some(true);
+    // Reja bo'shatish (workflow o'chirishni tugatgach chaqiradi). dbonly bilan: avval
+    // qolgan SQL o'chirishlari qayta uriniladi (to'liq byudjet), keyin reja bo'shatiladi.
+    if b["clear"].as_str() == Some("plan") && !dbonly {
         config_put(env, "wipe_plan", "").await;
         return ok(json!({"ok": true, "cleared": true}));
     }
     let _ = vd::ensure(env).await;
     // Saqlangan reja: baza o'chach bo'lsa ham workflow xuddi shu ro'yxat bilan ishlayveradi.
-    let stored = config_get(env, "wipe_plan").await.filter(|v| !v.trim().is_empty())
-        .and_then(|p| serde_json::from_str::<Value>(p.trim()).ok())
-        .filter(|v| v.get("phase").and_then(|x| x.as_str()) == Some("done"));
+    let stored = if dbonly { None } else {
+        config_get(env, "wipe_plan").await.filter(|v| !v.trim().is_empty())
+            .and_then(|p| serde_json::from_str::<Value>(p.trim()).ok())
+            .filter(|v| v.get("phase").and_then(|x| x.as_str()) == Some("done"))
+    };
     // 1) R2 bosqichi: kontent fayllarining R2 bo'laklari (har chaqiruvda bir qism).
     let r2limit = jint(b, "r2limit").clamp(1, 40);
     let _ = vd::wipe_r2_batch(env, r2limit).await;
@@ -626,7 +630,9 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
     }
     // 2) Kanal xabarlarini yig'ish: qayta ishga tushishda SAQLANGAN reja ishlatiladi
     //    (baza bo'shagach yangi yig'ish bo'sh qolardi).
-    let (mut vd_msgs, mut st_msgs): (Vec<i64>, Vec<i64>) = match &stored {
+    let (mut vd_msgs, mut st_msgs): (Vec<i64>, Vec<i64>) = if dbonly {
+        (Vec::new(), Vec::new()) // faqat baza o'chirishlari — kanal rejasi tegilmaydi
+    } else { match &stored {
         Some(p) => {
             let mut vd = Vec::new();
             let mut st = Vec::new();
@@ -689,6 +695,7 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
                 for row in rows_of(&r) { st.push(jint(&row, "msg_id")); }
             }
             (vd, st)
+        }
         }
     };
     vd_msgs.sort_unstable(); vd_msgs.dedup();
@@ -791,5 +798,10 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
         }
     };
     if !failed_sqls.is_empty() { plan["failed_sqls"] = json!(failed_sqls); }
+    if dbonly { plan["dbonly"] = json!(true); }
+    if dbonly && b["clear"].as_str() == Some("plan") {
+        config_put(env, "wipe_plan", "").await;
+        plan["cleared"] = json!(true);
+    }
     ok(plan)
 }

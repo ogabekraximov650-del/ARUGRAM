@@ -106,12 +106,18 @@ async def main() -> int:
         log(f"jami o'chirildi: {deleted}")
     else:
         log("o'chirish uchun kanal xabari yo'q")
-    # Reja bo'shatiladi — keyingi ishga tushirish toza holatdan boshlaydi.
+    # Qolgan SQL o'chirishlari qayta uriniladi (to'liq byudjet bilan) va reja bo'shatiladi —
+    # keyingi ishga tushirish toza holatdan boshlaydi.
     try:
-        call({"act": "wipe", "confirm": "WIPE", "clear": "plan"})
-        log("worker rejasi bo'shatildi")
+        res = call({"act": "wipe", "confirm": "WIPE", "dbonly": True, "clear": "plan"})
+        if res.get("failed"):
+            log(f"DIQQAT: dbonly qayta urinishda ham {res['failed']} ta SQL xato:")
+            for e in res.get("failed_sqls", []):
+                log(f"  - {e}")
+        else:
+            log("dbonly: baza o'chirishlari to'liq tugadi")
     except Exception as ex:  # noqa: BLE001
-        log("reja bo'shatilmadi:", ex)
+        log("dbonly/dbplan amali bajarilmadi:", ex)
     log("tayyor")
     return 0
 
