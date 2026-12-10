@@ -1,1 +1,1 @@
-{"mode":"unlink","arg1":"4/1","ts":7}
+{"mode":"sqlall","arg1":"[\"SELECT COUNT(*) AS n FROM season_voice LIMIT 1\",\"SELECT gid, anime_id, season_id FROM season_voice LIMIT 10\"]","ts":8}
