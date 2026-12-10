@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "238", "ts": 103}
+{"mode": "sql", "arg1": "SELECT id,state,attempts,substr(status,1,100) AS st FROM anibla_jobs WHERE id=238", "ts": 104}
