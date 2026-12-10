@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,state,attempts,substr(error,1,80) AS err FROM anibla_jobs WHERE id=238 LIMIT 1", "ts": 106}
+{"mode": "sql", "arg1": "SELECT id,name,size,length(vkey) AS klen,state,chunks,created FROM vd_queue WHERE name LIKE 'anime_%' ORDER BY created DESC LIMIT 10", "ts": 107}
