@@ -1446,7 +1446,13 @@ if __name__ == "__main__":
         # Ovoz guruhi diagnostikasi: a1="anime/season" — server qaytargan `voices` ko'rinishi.
         q = (a1 or "").split("/")
         d = bridge("voices", {"anime_id": int(q[0]), "season_id": int(q[1])})
-        print("== voices", json.dumps(d, ensure_ascii=False)[:6000])
+        print("== guruh:", d.get("group"))
+        for e in d.get("episodes", []):
+            vs = e.get("voices") or []
+            print(f"  {e.get('epizod_number')}-qism (id={e.get('epizod_id')}): {len(vs)} ta boshqa ovoz")
+            for v in vs:
+                print(f"     - {v.get('tr_name')!r} tr_id={v.get('tr_id')} epizod_id={v.get('epizod_id')}"
+                      f" num={v.get('epizod_number')} free={v.get('free')} 720p={str(v.get('url_720p'))[:36]}")
     elif mode == "link":
         # Ovoz guruhi: a1="anime/season", a2="anime/season" — ikkalasi bitta gid ostida.
         p = (a1 or "").split("/")
