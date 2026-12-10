@@ -300,7 +300,6 @@ fun EpisodesTab(
     }
 }
 
-@Composable
 /** Qism kartasining ikkinchi qatoridagi yumaloq amal tugmasi (44dp — barmoq uchun qulay). */
 @Composable
 private fun EpAction(onClick: () -> Unit, content: @Composable () -> Unit) {
