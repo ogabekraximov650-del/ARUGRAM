@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,state,attempts,substr(status,1,100) AS st FROM anibla_jobs WHERE id=238", "ts": 104}
+{"mode": "sql", "arg1": "SELECT id,state,attempts FROM anibla_jobs WHERE id=238 LIMIT 1", "ts": 105}
