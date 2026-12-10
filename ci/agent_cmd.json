@@ -1,1 +1,1 @@
-{"mode":"act","arg1":"{\"act\": \"sqlq\", \"q\": \"UPDATE epizod_db SET url_480p='probe.mp4', size_480p=123, key_480p='k', q480_vd_chunks=0, q480_vd_ids='', q480_vd_msgs='' WHERE anime_id=14 AND season_id=1 AND epizod_id=1\"}","ts":29}
+{"mode":"act","arg1":"{\"act\": \"epadd\", \"anime_id\": 14, \"season_id\": 1, \"epizod_number\": 1, \"epizod_name\": \"Complete Movie\", \"quality\": \"480p\", \"url\": \"probe2.mp4\", \"size\": 123, \"key\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}","ts":30}
