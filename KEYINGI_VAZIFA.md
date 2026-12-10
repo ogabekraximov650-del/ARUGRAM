@@ -8303,3 +8303,10 @@ Mavjud ilovani qayta qo'shish kerak (ma'lumot saqlanadi). Fayl tanlagichdan `.ap
 - **Ilova (Android):** qism kartasi ikki qatorli (1-qatorda raqam + yozuv, 2-qatorda amallar: ulashish -> kadr -> mikrofon -> yuklab olish); mikrofon faqat boshqa ovoz bo'lsa ko'rinadi (nechta ovoz yozilgan); `VoiceSheet` — tarjimon logotipi va nomi; tanlanganda `play(..., resumeAt = player.positionMs, voice = v)` — pozitsiya saqlanadi, ko'rish (+1) QAYTA hisoblanmaydi (`newView=false`). Model: `data/SeasonData.kt` (`Voice`, `Episode.voices`), test `VoiceTest.kt`.
 - **Sinaldi (jonli baza):** `season_voice` jadvali deploy'dan keyin paydo bo'ldi; vaqtincha `5/1` <-> `4/1` bog'landi -> `voices` xulosasi: `guruh [[4,1],[5,1]]`, `1-qism (id=2)` ga `epizod_id=1` o'z 720p manzili bilan qo'shildi; keyin uzildi (`season_voice` = 0 qator).
 - **Qoldi:** admin oynasida "boshqa tarjimadagi nusxasi" maydoni (hozir bog'lash faqat agent/bridge orqali); katalog/kartalarda egizak animelarni birlashtirish (ixtiyoriy, keyingi bosqich); haqiqiy ikkinchi tarjima qo'shilganda ilovada jonli sinov.
+
+## vd import (qayta kodlashsiz) — bir buyruq
+Ishlatish: `ci/vd.sh ci/specs/<nom>.json` — spec'ni `ci/agent_cmd.json` ga yozadi, push
+qiladi, ikkinchi akkauntda (`aniraxuzuser/avtoencode`) `vdimport.yml` ishga tushadi va
+natija qisqa ko'rsatiladi. Spec formati: `[{"url","name","anime","season","ep","quality","title"?,"intros"?[]}]`.
+Kod o'zgargan bo'lsa `sync-packs.yml` tugashini kutish kerak (agent rejimi `vdimport`).
+Log: agent rejimi `gh2fail` (arg1 = run id yoki bo'sh).
