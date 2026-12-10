@@ -1,1 +1,1 @@
-{"mode":"sqlall","arg1":"[\"SELECT COUNT(*) AS n FROM season_voice LIMIT 1\",\"SELECT gid, anime_id, season_id FROM season_voice LIMIT 10\"]","ts":8}
+{"mode":"delseason","arg1":"4/1 5/1","ts":9}
