@@ -549,6 +549,29 @@ def cmd_reposter(aid):
     print("season_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:500])
 
 
+def cmd_imgprobe(name):
+    # Ilova brauzeri qiladigan aniq so'rovlar: vd imginfo + vd img baytlari,
+    # ikkala domenda (worker va pages). Rasm ko'rinmasa qaysi bo'g'in uzilgani aniq bo'ladi.
+    name = name.strip()
+    for base in (API_BASE.rstrip("/"), "https://uz.arumediatv.com"):
+        print(f"== {base}")
+        try:
+            c, t = http(f"{base}/api/vd/imginfo", "POST", {"names": [name]})
+            print("imginfo:", c, t[:400])
+        except Exception as e:
+            print("imginfo XATO:", e)
+        try:
+            req = urllib.request.Request(f"{base}/api/vd/img/{enc(name)}",
+                                         headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                b = r.read()
+                print(f"img: HTTP {r.status}, {len(b)} bayt, boshi={b[:8].hex()}")
+        except urllib.error.HTTPError as e:
+            print(f"img XATO: HTTP {e.code}", e.read()[:200])
+        except Exception as e:
+            print("img XATO:", e)
+
+
 def cmd_sql(q):
     d = bridge("sqlq", {"q": q})
     print(json.dumps(d, ensure_ascii=False)[:4000])
@@ -1072,6 +1095,8 @@ if __name__ == "__main__":
         cmd_wfoff(a1, a2)
     elif mode == "reposter":
         cmd_reposter(a1)
+    elif mode == "imgprobe":
+        cmd_imgprobe(a1)
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":

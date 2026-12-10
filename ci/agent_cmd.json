@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT id,name,photo_url FROM anime_db WHERE id=4 LIMIT 1\", \"SELECT id,target,state,error FROM anibla_jobs WHERE id=238 LIMIT 1\"]", "ts": 98}
+{"mode": "imgprobe", "arg1": "anime_1796881666732.jpg", "ts": 99}
