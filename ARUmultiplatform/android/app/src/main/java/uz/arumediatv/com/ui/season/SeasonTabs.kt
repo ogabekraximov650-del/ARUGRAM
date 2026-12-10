@@ -71,6 +71,7 @@ import uz.arumediatv.com.AppServices
 import uz.arumediatv.com.data.Episode
 import uz.arumediatv.com.data.Season
 import uz.arumediatv.com.data.SeasonInfo
+import uz.arumediatv.com.data.Voice
 import uz.arumediatv.com.ui.common.AruIcons
 import uz.arumediatv.com.ui.common.EmptyState
 import uz.arumediatv.com.ui.common.LoadingBox
