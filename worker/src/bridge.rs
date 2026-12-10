@@ -60,6 +60,8 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime_upd" => anime_upd(env, &b).await,
         "delanime" => delanime(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
+        "link" => link(env, &b).await,
+        "unlink" => unlink(env, &b).await,
         "vdsmall" => vdsmall(env, &b).await,
         "vdinfo" => {
             let names = b["names"].clone();
@@ -431,8 +433,75 @@ async fn sqlq(env: &Env, b: &Value) -> Result<Response> {
 
 /// Diapazonni tozalash (agent): {anime, season, from, to, limit?} — purge::run_range.
 /// Bazadan o'chiradi va kanal fayllarini tozalash navbatiga beradi.
-async fn purge_run(env: &Env, b: &Value) -> Result<Response> {
-    let (a, s, lo, hi) = (jint(b, "anime"), jint(b, "season"), jint(b, "from"), jint(b, "to"));
+/// Bo'limning ovoz guruhi (`season_voice`) — yo'q bo'lsa 0.
+async fn gid_of(env: &Env, aid: i64, sid: i64) -> i64 {
+    turso_exec(env, "SELECT gid FROM season_voice WHERE anime_id=? AND season_id=? LIMIT 1",
+        vec![TursoArg::int(aid), TursoArg::int(sid)]).await.ok()
+        .and_then(|r| first_row(&r))
+        .map(|o| jint(&o, "gid"))
+        .unwrap_or(0)
+}
+
+/// Ovoz guruhi: ikkita BO'LIMNI bog'lash.
+///
+/// `{act:"link", anime_id, season_id, twin_anime_id, twin_season_id}`
+///
+/// Guruh bo'lmasa yangi `gid` ochiladi; ikkalasi turli guruhda bo'lsa — guruhlar
+/// birlashadi. Ikkala bo'lim `season_db` da mavjud bo'lishi shart (xato ID bilan
+/// o'lik havola qolmasin). QISMLAR bog'lanmaydi: ular `epizod_number` bo'yicha
+/// o'zi moslashadi.
+async fn link(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
+    let (ta, ts) = (jint(b, "twin_anime_id"), jint(b, "twin_season_id"));
+    if a <= 0 || s <= 0 || ta <= 0 || ts <= 0 {
+        return json_resp(&json!({"error": "anime_id, season_id, twin_anime_id, twin_season_id kerak"}), 400);
+    }
+    if a == ta && s == ts { return json_resp(&json!({"error": "bir xil bo'lim"}), 400); }
+    let ex = turso_exec(env,
+        "SELECT anime_id, season_id FROM season_db WHERE (anime_id=? AND season_id=?) OR (anime_id=? AND season_id=?) LIMIT 2",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(ta), TursoArg::int(ts)]).await?;
+    if rows_of(&ex).len() < 2 { return err404("Bo'lim topilmadi"); }
+    let (g1, g2) = (gid_of(env, a, s).await, gid_of(env, ta, ts).await);
+    let gid = if g1 > 0 && g2 > 0 && g1 != g2 {
+        // Ikki guruh birlashadi: ikkinchisining a'zolari birinchisiga ko'chadi.
+        let _ = turso_exec(env, "UPDATE season_voice SET gid=? WHERE gid=?",
+            vec![TursoArg::int(g1), TursoArg::int(g2)]).await;
+        g1
+    } else if g1 > 0 {
+        g1
+    } else if g2 > 0 {
+        g2
+    } else {
+        turso_exec(env, "SELECT COALESCE(MAX(gid),0)+1 AS g FROM season_voice LIMIT 1", vec![]).await.ok()
+            .and_then(|r| first_row(&r))
+            .map(|o| jint(&o, "g"))
+            .unwrap_or(1)
+    };
+    let _ = turso_batch(env, &[
+        ("INSERT OR REPLACE INTO season_voice (gid, anime_id, season_id) VALUES (?,?,?)",
+         vec![TursoArg::int(gid), TursoArg::int(a), TursoArg::int(s)]),
+        ("INSERT OR REPLACE INTO season_voice (gid, anime_id, season_id) VALUES (?,?,?)",
+         vec![TursoArg::int(gid), TursoArg::int(ta), TursoArg::int(ts)]),
+    ]).await;
+    ok(json!({"ok": true, "gid": gid}))
+}
+
+/// Ovoz guruhidan bo'limni chiqarish: `{act:"unlink", twin_anime_id, twin_season_id}`.
+/// Guruhda bitta a'zo qolsa — guruh ham o'chadi (yolg'iz guruh ma'nosiz).
+async fn unlink(env: &Env, b: &Value) -> Result<Response> {
+    let (ta, ts) = (jint(b, "twin_anime_id"), jint(b, "twin_season_id"));
+    if ta <= 0 || ts <= 0 {
+        return json_resp(&json!({"error": "twin_anime_id, twin_season_id kerak"}), 400);
+    }
+    let _ = turso_exec(env, "DELETE FROM season_voice WHERE anime_id=? AND season_id=?",
+        vec![TursoArg::int(ta), TursoArg::int(ts)]).await;
+    let _ = turso_exec(env,
+        "DELETE FROM season_voice WHERE gid IN (SELECT gid FROM season_voice GROUP BY gid HAVING COUNT(*) < 2)",
+        vec![]).await;
+    ok(json!({"ok": true}))
+}
+
+async fn purge_run(env: &Env, b: &Value) -> Result<Response> {    let (a, s, lo, hi) = (jint(b, "anime"), jint(b, "season"), jint(b, "from"), jint(b, "to"));
     if a <= 0 || s <= 0 || lo <= 0 || hi < lo {
         return json_resp(&json!({"error": "anime/season/from/to kerak (to>=from)"}), 400);
     }
@@ -777,6 +846,7 @@ async fn wipe(env: &Env, b: &Value) -> Result<Response> {
     }
     let mut stmts: Vec<(String, Vec<TursoArg>)> = vec![
         ("DELETE FROM season_db".into(), vec![]),
+        ("DELETE FROM season_voice".into(), vec![]),
         ("DELETE FROM season_janr".into(), vec![]),
         ("DELETE FROM epizod_db".into(), vec![]),
         ("DELETE FROM watch_history_db".into(), vec![]),

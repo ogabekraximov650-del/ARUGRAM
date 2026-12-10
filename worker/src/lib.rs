@@ -1099,6 +1099,32 @@ async fn init_db(env: &Env) -> bool {
         // Indeks yo'q: "anime bo'limlari" so'rovi PK boshidagi
         // `anime_id` bilan ishlaydi, umumiy ro'yxat esa kichik.
 
+        // ── BO'LIM GURUHI: BIR ANIME, TURLI TARJIMA (2026-12) ──────
+        //
+        // TALAB (foydalanuvchi): "bitta qism, lekin ovozi har xil" — bir
+        // animening turli tarjimondagi bo'limlari bitta qism ro'yxatida
+        // ko'rinadi va pleyerda ovoz almashtiriladi.
+        //
+        // Har bo'lim O'Z qatorida qoladi (`season_db`, `epizod_db`
+        // tegilmagan): tarjimon, sifatlar, introlar, statistika —
+        // hammasi o'z joyida. Bu jadval faqat "qaysi bo'limlar bir
+        // anime" ekanini aytadi: bir xil `gid` = bir guruh.
+        //
+        // QISM bo'yicha jadval YO'Q va kerak emas: qismlar `epizod_number`
+        // bo'yicha o'zi moslashadi (5-qism ikkala tarjimada 5-qism).
+        // Shu sabab yangi qism qo'shilsa hech narsa yangilash kerak emas.
+        //
+        // `PRIMARY KEY (anime_id, season_id)`: bitta bo'lim FAQAT bitta
+        // guruhda bo'la oladi — xato bog'lanish bazaning o'zida to'siladi.
+        ("CREATE TABLE IF NOT EXISTS season_voice (
+            gid INTEGER NOT NULL,
+            anime_id INTEGER NOT NULL,
+            season_id INTEGER NOT NULL,
+            PRIMARY KEY (anime_id, season_id)
+        )", vec![]),
+        // Guruh a'zolarini `gid` bo'yicha o'qish (indeks PK boshida emas).
+        ("CREATE INDEX IF NOT EXISTS season_voice_gid ON season_voice(gid)", vec![]),
+
         // ── INTRO (OPENING) VAQTLARI ──────────────────────────
         //
         // TALAB (foydalanuvchi): pleyer openingni o'tkazib
@@ -1855,6 +1881,18 @@ async fn init_db(env: &Env) -> bool {
                 }
             }
         }
+    }
+    // Ovoz guruhi (`season_voice`): bo'limi o'chib ketgan a'zoliklar qolmasin.
+    //
+    // Ample'da `pragma foreign_keys=off` (`ample-rs/src/store.rs`) — ya'ni bazaning o'zi
+    // "bog'langan bo'lim o'chdi" deb tozalamaydi. Shuning uchun o'chirish yo'llari (bo'lim,
+    // anime, to'liq import) yonida bu yerda ham o'zini tozalash ishlaydi: o'lik havola
+    // hech qachon qolmaydi.
+    if ok && config_get(env, "mig_season_voice").await.is_none() {
+        let _ = turso_exec(env,
+            "DELETE FROM season_voice WHERE NOT EXISTS (SELECT 1 FROM season_db s WHERE s.anime_id=season_voice.anime_id AND s.season_id=season_voice.season_id)",
+            vec![]).await;
+        config_put(env, "mig_season_voice", "1").await;
     }
     // Kodlash jarayoni (qaysi sifat, necha foiz) — botning "Holat" xabari uchun.
     if ok && config_get(env, "mig_encode_progress").await.is_none() {
@@ -10790,6 +10828,87 @@ async fn attach_translators(env: &Env, items: &mut [Value]) {
     }
 }
 
+/// Anime -> tarjimon (`id`, nomi, rasm manzili): `anime_db.translator_id` -> `translator_db`.
+/// Ovozlar ro'yxatida "qaysi ovoz kimniki" shu yerdan olinadi.
+async fn translator_by_anime(env: &Env) -> std::collections::HashMap<i64, (i64, String, String)> {
+    let mut out = std::collections::HashMap::new();
+    let Ok(res) = turso_exec(env,
+        "SELECT a.id AS aid, t.id AS tid, t.name, t.photo_url FROM anime_db a JOIN translator_db t ON t.id = a.translator_id WHERE a.translator_id > 0",
+        vec![]).await else { return out };
+    for o in rows_of(&res) {
+        out.insert(
+            jint(&o, "aid"),
+            (jint(&o, "tid"), o["name"].as_str().unwrap_or("").to_string(), o["photo_url"].as_str().unwrap_or("").to_string()),
+        );
+    }
+    out
+}
+
+/// Bo'limning guruhi (`season_voice`): bir xil animening TURLI TARJIMONDAGI bo'limlari.
+/// Guruh bo'lmasa yoki guruhda bitta a'zo bo'lsa — faqat o'zi qaytadi.
+async fn season_group(env: &Env, anime_id: i64, season_id: i64) -> Vec<(i64, i64)> {
+    let own = vec![(anime_id, season_id)];
+    let Ok(r) = turso_exec(env,
+        "SELECT gid FROM season_voice WHERE anime_id=? AND season_id=? LIMIT 1",
+        vec![TursoArg::int(anime_id), TursoArg::int(season_id)]).await else { return own };
+    let gid = match first_row(&r) { Some(o) => jint(&o, "gid"), None => 0 };
+    if gid <= 0 { return own; }
+    let Ok(r) = turso_exec(env,
+        "SELECT anime_id, season_id FROM season_voice WHERE gid=? ORDER BY anime_id, season_id",
+        vec![TursoArg::int(gid)]).await else { return own };
+    let list: Vec<(i64, i64)> = rows_of(&r).iter().map(|o| (jint(o, "anime_id"), jint(o, "season_id"))).collect();
+    if list.len() < 2 { own } else { list }
+}
+
+/// Qismlar ro'yxatiga BOSHQA TARJIMADAGI bir xil qismlarni `voices` sifatida qo'shadi.
+///
+/// Bog'lanish — QISM RAQAMI (`epizod_number`) bo'yicha: ikkala tarjimada ham `5-qism`
+/// bo'lsa, ular bitta qism, faqat ovozi boshqa. Har ovoz O'Z `epizod_id`, O'Z sifatlari
+/// va O'Z introlari bilan qoladi (hech narsa ko'chirilmaydi yoki takrorlanmaydi).
+///
+/// Guruh bo'lmasa — qo'shimcha so'rov ham qilmaydi.
+async fn attach_voices(env: &Env, origin: &str, anime_id: i64, season_id: i64, items: &mut [Value]) {
+    let members = season_group(env, anime_id, season_id).await;
+    if members.len() < 2 || items.is_empty() { return; }
+    let tr = translator_by_anime(env).await;
+    let paid = paid_seasons(env).await;
+    for (a, s) in members {
+        if a == anime_id && s == season_id { continue; }
+        let Ok(res) = turso_exec(env,
+            "SELECT * FROM epizod_db WHERE anime_id=? AND season_id=? ORDER BY epizod_number ASC, epizod_id ASC",
+            vec![TursoArg::int(a), TursoArg::int(s)]).await else { continue };
+        let cols = res["cols"].as_array().cloned().unwrap_or_default();
+        let rows = res["rows"].as_array().cloned().unwrap_or_default();
+        let (tr_id, tr_name, tr_photo) = tr.get(&a).cloned().unwrap_or((0, String::new(), String::new()));
+        // Bir raqam bir necha marta bo'lsa (qayta yuklangan qism) — OXIRGISI, ya'ni eng yangi `epizod_id`.
+        let mut uniq: Vec<(i64, Value)> = Vec::new();
+        for r in rows.iter() {
+            let o = row_to_obj(&cols, r.as_array().unwrap_or(&vec![]));
+            if !episode_ready(&o) { continue; }
+            let no = jint(&o, "epizod_number");
+            if let Some(last) = uniq.last_mut() {
+                if last.0 == no { last.1 = o; continue; }
+            }
+            uniq.push((no, o));
+        }
+        let count = uniq.len();
+        if count == 0 { continue; }
+        let is_paid = paid.contains(&(a, s));
+        for (i, (no, o)) in uniq.iter().enumerate() {
+            let Some(item) = items.iter_mut().find(|it| jint(it, "epizod_number") == *no) else { continue };
+            let mut v = hide_keys(resolve_fields(origin, o.clone(), EPIZOD_URL_KEYS));
+            v["tr_id"] = json!(tr_id);
+            v["tr_name"] = json!(tr_name);
+            if !tr_photo.is_empty() { v["tr_photo"] = json!(resolve_url(origin, &tr_photo)); }
+            v["free"] = json!(episode_is_free(is_paid, i, count));
+            match item["voices"].as_array_mut() {
+                Some(arr) => arr.push(v),
+                None => item["voices"] = json!([v]),
+            }
+        }
+    }
+}
+
 /// /api/translators: tarjimonlar ro'yxati (hamma ko'radi), qo'shish/tahrirlash/o'chirish — faqat admin.
 async fn translators_route(mut req: Request, env: &Env, origin: &str, path: &str, method: Method) -> Result<Response> {
     let id_part = path.strip_prefix("/api/translators").unwrap_or("").trim_start_matches('/');
@@ -17218,7 +17337,15 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                             o["free"] = json!(episode_is_free(season_paid, i, count));
                         }
                     }
-                    return ok(json!(resolve_list(&origin, items, EPIZOD_URL_KEYS)));
+                    let mut items = resolve_list(&origin, items, EPIZOD_URL_KEYS);
+                    // Ovozlar (boshqa tarjimadagi bir xil qismlar) — faqat oddiy ko'rishda;
+                    // admin tahrirlash oynasi xom qatorlarni oladi.
+                    if !admin {
+                        if let (Ok(a), Ok(s)) = (parts[0].parse::<i64>(), parts[1].parse::<i64>()) {
+                            attach_voices(&env, &origin, a, s, &mut items).await;
+                        }
+                    }
+                    return ok(json!(items));
                 }
 
                 if parts.len() == 3 {
@@ -17440,6 +17567,9 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                                  vec![TursoArg::int(aid), TursoArg::int(sid)]),
                                 ("DELETE FROM season_db WHERE anime_id=? AND season_id=?",
                                  vec![TursoArg::int(aid), TursoArg::int(sid)]),
+                                // Ovoz guruhi: bo'lim o'chdi — uning a'zoligi ham ketadi (o'lik havola qolmasin).
+                                ("DELETE FROM season_voice WHERE anime_id=? AND season_id=?",
+                                 vec![TursoArg::int(aid), TursoArg::int(sid)]),
                             ]).await;
                             // Hamma qism fayllari + bo'lim rasmi: Ample ish yurituvchisi to'liq tozalaydi (ilgari faqat dastlabki 6 qism, qolgani yetim qolardi).
                             let ep_rows: Vec<Value> = er.iter().map(|r| row_to_obj(&ec, r.as_array().unwrap_or(&vec![]))).collect();
@@ -17520,6 +17650,8 @@ async fn route(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
                         turso_exec(&env, "DELETE FROM epizod_db WHERE anime_id=?", vec![TursoArg::int(id)]).await?;
                         free_seasons_forget().await;
                         turso_exec(&env, "DELETE FROM season_db WHERE anime_id=?", vec![TursoArg::int(id)]).await?;
+                        // Ovoz guruhi: anime o'chdi — uning hamma bo'lim a'zoliklari ham.
+                        let _ = turso_exec(&env, "DELETE FROM season_voice WHERE anime_id=?", vec![TursoArg::int(id)]).await;
                         turso_exec(&env, "DELETE FROM anime_db WHERE id=?", vec![TursoArg::int(id)]).await?;
                         job_enqueue_cleanup(&env, items).await;
                         // 4. Hamma foydalanuvchining tomosha tarixidan ham.
