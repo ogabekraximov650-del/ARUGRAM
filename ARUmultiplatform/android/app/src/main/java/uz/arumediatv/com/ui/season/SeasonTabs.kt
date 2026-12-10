@@ -275,6 +275,8 @@ fun EpisodesTab(
     onSubscribe: () -> Unit,
     onDeleted: (Episode, String) -> Unit = { _, _ -> },
     onShare: (Episode) -> Unit = {},
+    /** Mikrofon bosilganda: shu qismning ovozlarini tanlash oynasi. */
+    onVoices: (Episode) -> Unit = {},
 ) {
     when {
         !canWatch -> EmptyState(Icons.Filled.PlayArrow, "Qismlarni ko'rish uchun obuna kerak")
@@ -291,7 +293,7 @@ fun EpisodesTab(
             }
             Column(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare, locked = !subscribed && !e.free, animeId = animeId, seasonId = seasonId) }
+                    items(shown, key = { it.id }) { e -> EpisodeTile(e, e.id == currentId, onPlay, onDeleted, onShare, onVoices = onVoices, locked = !subscribed && !e.free, animeId = animeId, seasonId = seasonId) }
                 }
             }
         }
@@ -299,7 +301,14 @@ fun EpisodesTab(
 }
 
 @Composable
-private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, locked: Boolean = false, animeId: Long = 0, seasonId: Long = 0) {
+/** Qism kartasining ikkinchi qatoridagi yumaloq amal tugmasi (44dp — barmoq uchun qulay). */
+@Composable
+private fun EpAction(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String?) -> Unit, onDeleted: (Episode, String) -> Unit, onShare: (Episode) -> Unit = {}, onVoices: (Episode) -> Unit = {}, locked: Boolean = false, animeId: Long = 0, seasonId: Long = 0) {
     val shape = RoundedCornerShape(16.dp)
     var expanded by remember { mutableStateOf(false) }
     var showFrames by remember { mutableStateOf(false) }
@@ -343,50 +352,65 @@ private fun EpisodeTile(e: Episode, isCurrent: Boolean, onPlay: (Episode, String
             .background(if (isCurrent) AruColors.AccentTint else AruColors.Card)
             .border(1.dp, if (isCurrent) AruColors.Accent.copy(alpha = 0.5f) else AruColors.Border, shape),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).clickable { onPlay(e, null) }.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // 1-qator: qism raqami va yozuv. Tugmalar bu yerda EMAS — shuning uchun nom/holat to'liq sig'adi.
+        Row(
+            Modifier.fillMaxWidth().clickable { onPlay(e, null) }.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(if (isCurrent) AruColors.Accent else AruColors.CardAlt),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(if (isCurrent) AruColors.Accent else AruColors.CardAlt),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isCurrent) Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                    else Text("${e.number}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${e.number}-qism", color = if (isCurrent) AruColors.Accent2 else Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(
-                        if (e.name.isNotBlank()) "$status · ${e.name}" else status,
-                        color = AruColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                if (isCurrent) Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                else Text("${e.number}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-            // Ulashish: havola (arumediatvuz.pages.dev/s/...) — yuklash tugmasining chap tomonida.
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onShare(e) }, contentAlignment = Alignment.Center) {
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("${e.number}-qism", color = if (isCurrent) AruColors.Accent2 else Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    if (e.name.isNotBlank()) "$status · ${e.name}" else status,
+                    color = AruColors.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        // 2-qator: amallar — raqam va yozuv TAGIDA (foydalanuvchi tartibi): ulashish → kadr → ovoz → yuklash.
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Ulashish: havola (arumediatvuz.pages.dev/s/...).
+            EpAction(onClick = { onShare(e) }) {
                 Icon(AruIcons.Share, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
             }
-            // Kadrlar: shu qismning kadri (galereya belgisi) — ulashish va yuklash tugmalarining O'RTASIDA.
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { showFrames = !showFrames }, contentAlignment = Alignment.Center) {
+            // Kadrlar: shu qismning kadri (galereya belgisi).
+            EpAction(onClick = { showFrames = !showFrames }) {
                 Icon(AruIcons.Frames, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
             }
+            // Ovoz (tarjima): bir xil qismning boshqa tarjimadagi varianti. Guruh bo'lmasa — ko'rinmaydi.
+            if (e.voices.isNotEmpty()) {
+                EpAction(onClick = { onVoices(e) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AruIcons.Mic, null, tint = AruColors.Accent2, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("${e.voices.size + 1}", color = AruColors.Accent2, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
             // Yuklash holati: bosilsa sifatlar ochiladi (adashib katta yuklash boshlanmasin).
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { expanded = !expanded }, contentAlignment = Alignment.Center) {
+            EpAction(onClick = { expanded = !expanded }) {
                 when {
                     done -> Icon(Icons.Filled.Check, null, tint = Color(0xFF4ADE80), modifier = Modifier.size(24.dp))
-                    active -> Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                    active -> Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(
                             progress = { pct / 100f }, modifier = Modifier.fillMaxSize(), color = AruColors.Accent2,
                             trackColor = Color.White.copy(alpha = 0.12f), strokeWidth = 3.dp,
                         )
-                        Text("$pct", color = AruColors.Accent2, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("$pct", color = AruColors.Accent2, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     else -> Icon(AruIcons.Download, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
                 }
             }
-            Spacer(Modifier.width(8.dp))
         }
         if (resumable) {
             Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
@@ -521,6 +545,65 @@ fun SeasonsTab(seasons: List<Season>, current: Season, onOpen: (Season) -> Unit)
                 if (isCur) Icon(Icons.Filled.PlayArrow, null, tint = AruColors.Accent2)
             }
         }
+    }
+}
+
+// ══════════════════════════ OVOZ (TARJIMA) TANLASH ══════════════════════════
+
+/**
+ * Bitta qismning ovozlari: joriy tarjima (tepada, `✓`) va boshqa tarjimadagi bir xil qismlar.
+ *
+ * Har ovoz o'z tarjimonining logotipi va nomi bilan chiqadi; tanlanganda pleyer o'sha faylni
+ * ochadi — pozitsiya `SeasonScreen` da saqlanadi (`resumeAt`).
+ */
+@Composable
+fun VoiceSheet(
+    episode: Episode,
+    currentTrName: String,
+    currentTrPhoto: String,
+    onPick: (Voice) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlayerSheetHost("Ovoz (tarjima)", onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            VoiceRow(
+                name = currentTrName.ifEmpty { "Joriy tarjima" }, photo = currentTrPhoto,
+                active = true, onClick = onDismiss,
+            )
+            episode.voices.forEach { v ->
+                VoiceRow(
+                    name = v.trName.ifEmpty { "Boshqa tarjima" }, photo = v.trPhoto,
+                    active = false, locked = !v.free,
+                    onClick = { onPick(v) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceRow(name: String, photo: String, active: Boolean, locked: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(shape)
+            .background(if (active) AruColors.AccentTint else AruColors.Card)
+            .border(1.dp, if (active) AruColors.Accent.copy(alpha = 0.5f) else AruColors.Border, shape)
+            .clickable(enabled = !active, onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(AruColors.CardAlt), contentAlignment = Alignment.Center) {
+            if (photo.isNotEmpty()) TgImage(photo, Modifier.fillMaxSize(), maxPx = 120)
+            else Text(name.take(1).uppercase(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                name, color = if (active) AruColors.Accent2 else Color.White, fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (locked) Text("Pullik", color = AruColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        if (active) Icon(Icons.Filled.Check, null, tint = AruColors.Accent2, modifier = Modifier.size(20.dp))
     }
 }
 

@@ -76,6 +76,7 @@ import uz.arumediatv.com.data.HistoryItem
 import uz.arumediatv.com.data.PlaySource
 import uz.arumediatv.com.data.Season
 import uz.arumediatv.com.data.SeasonInfo
+import uz.arumediatv.com.data.Voice
 import uz.arumediatv.com.ui.theme.AruColors
 
 private fun Context.findActivity(): Activity? {
@@ -165,6 +166,10 @@ fun SeasonScreen(
     var seasons by remember { mutableStateOf<List<Season>>(emptyList()) }
     var info by remember { mutableStateOf<SeasonInfo?>(null) }
     var current by remember { mutableStateOf<Episode?>(null) }
+    /** Joriy ijro etilayotgan OVOZ (tarjima): `null` — shu bo'limning o'z tarjimasi. */
+    var activeVoice by remember { mutableStateOf<Voice?>(null) }
+    /** Ovoz tanlash oynasi ochilgan qism. */
+    var voiceSheetEp by remember { mutableStateOf<Episode?>(null) }
     var currentUrl by remember { mutableStateOf("") }
     // Pleyerda HOZIR ochiq video manzili (manba hal bo'lguncha bo'sh): har soniyada saqlash eski videoning joyini yangi qismga yozib yubormasin.
     var progressUrl by remember { mutableStateOf("") }
@@ -219,7 +224,7 @@ fun SeasonScreen(
             } else episodes = episodes.map { e -> if (e.id == d.epId) e.copy(watchMs = e.watchMs + dm) else e }
         }
         // Ro'yxatda (Kutubxona > Tarix) darhol ko'rinadi va telefon xotirasiga yoziladi — server paketini kutmaydi.
-        sorted.firstOrNull { it.id == d.epId }?.let { ep ->
+        (sorted.firstOrNull { it.id == d.epId } ?: current?.takeIf { it.id == d.epId })?.let { ep ->
             AppServices.library.applyHistory(
                 HistoryItem(
                     animeId = d.animeId, seasonId = d.seasonId, episodeNo = ep.number, sectionNo = season.sectionNo,
@@ -235,11 +240,14 @@ fun SeasonScreen(
 
     fun saveProgress() {
         if (progressUrl.isNotEmpty() && player.durationMs > 0) {
-            current?.let { e -> AppServices.progress.saveEpisode("${season.animeId}:${season.seasonId}:${e.id}", player.positionMs, player.durationMs, e.qualityOf(progressUrl)) }
+            // Ovoz (tarjima) almashgan bo'lsa — joy O'SHA tarjimaning qismi ostiga yoziladi.
+            val aId = activeVoice?.animeId ?: season.animeId
+            val sId = activeVoice?.seasonId ?: season.seasonId
+            current?.let { e -> AppServices.progress.saveEpisode("$aId:$sId:${e.id}", player.positionMs, player.durationMs, e.qualityOf(progressUrl)) }
         }
     }
 
-    fun play(ep: Episode, quality: String? = null, resumeAt: Long? = null, resumePlaying: Boolean = true, preferWorker: Boolean = false) {
+    fun play(ep: Episode, quality: String? = null, resumeAt: Long? = null, resumePlaying: Boolean = true, preferWorker: Boolean = false, voice: Voice? = null) {
         if (!sub && !ep.free) {
             // Pullik qism: pleyer oynasida "Obuna sotib olish" chiqadi (ekran almashmaydi), pastdagi ma'lumot/qismlar/bo'limlar/izohlar ko'rinib turadi.
             player.pause()
@@ -247,9 +255,12 @@ fun SeasonScreen(
             return
         }
         blocked = false
+        // Ovoz tanlangan bo'lsa — tarix/progress O'SHA tarjimaning id'lari ostiga yoziladi.
+        val aId = voice?.animeId ?: season.animeId
+        val sId = voice?.seasonId ?: season.seasonId
         scope.launch {
-            val hist = AppServices.library.state.value.history.firstOrNull { it.animeId == season.animeId && it.seasonId == season.seasonId && it.epizodId == ep.id }
-            val epKey = "${season.animeId}:${season.seasonId}:${ep.id}"
+            val hist = AppServices.library.state.value.history.firstOrNull { it.animeId == aId && it.seasonId == sId && it.epizodId == ep.id }
+            val epKey = "$aId:$sId:${ep.id}"
             val saved = AppServices.progress.episodeState(epKey)
             // UZ: sifat: aniq tanlangan > shu qismda tanlangan > eslab qolingan (qurilmada yoki TARIXDA — boshqa qurilmada ham o'sha sifat) > BIRINCHI marta: eng yuqori (1080p).
             //     Mahalliy va tarix sifatidan YANGIROG'I olinadi (boshqa qurilmada sifat o'zgargan bo'lsa).
@@ -275,10 +286,12 @@ fun SeasonScreen(
                 saveProgress()
                 flushHistory()
                 workerRetried = false
-                draft = HistoryDraft(season.animeId, season.seasonId, ep.id, url, ep.qualityOf(url), hist?.watchedMs ?: 0, newView = (hist?.views ?: 0) <= 0, startWatched = hist?.watchedMs ?: 0, viewsSoFar = (hist?.views ?: 0).coerceAtMost(1)).also { it.msNoted = it.watchedMs }
+                // Ovoz almashganda ko'rish (+1) QAYTA hisoblanmaydi: bu — o'sha qismning boshqa ovozi.
+                draft = HistoryDraft(aId, sId, ep.id, url, ep.qualityOf(url), hist?.watchedMs ?: 0, newView = voice == null && (hist?.views ?: 0) <= 0, startWatched = hist?.watchedMs ?: 0, viewsSoFar = (hist?.views ?: 0).coerceAtMost(1)).also { it.msNoted = it.watchedMs }
                 skippedRanges.clear()
             }
             progressUrl = ""
+            activeVoice = voice
             current = ep
             currentUrl = url
             player.error = null
@@ -299,6 +312,29 @@ fun SeasonScreen(
             progressUrl = url
             player.open(src.uri, start, resumePlaying)
         }
+    }
+
+    /**
+     * Ovoz (tarjima) almashish: o'sha qismning BOSHQA tarjimadagi fayli ochiladi.
+     *
+     * Fayl, sifatlar va introlar — ovozning o'ziniki; pozitsiya esa hozirgi joydan olinadi.
+     * Ko'rish (+1) qayta hisoblanmaydi (`newView = false`) — bu bitta qism, ikki ovoz.
+     */
+    fun voiceSwitch(ep: Episode, v: Voice) {
+        val target = Episode(
+            id = v.epizodId,
+            number = ep.number,
+            name = ep.name,
+            urls = v.urls,
+            sizes = v.sizes,
+            intro = v.intro,
+            originVideo = "",
+            views = 0,
+            watchMs = 0,
+            addedAt = 0,
+            free = v.free,
+        )
+        play(target, resumeAt = player.positionMs, resumePlaying = player.playing || !player.ready, voice = v)
     }
 
     // ── Yuklash ──
@@ -610,6 +646,7 @@ fun SeasonScreen(
                         },
                         onSubscribe = onOpenBilling,
                         onShare = { e -> uz.arumediatv.com.data.DeepLink.share(ctx, season.name, e.number, season.animeId, season.seasonId, e.id) },
+                        onVoices = { e -> voiceSheetEp = e },
                         onDeleted = { e, q ->
                             // Hozir ijro etilayotgan sifat o'chirilsa — oqim uziladi: shu joydan qaytadan ochamiz (Flutterdagidek).
                             if (current?.id == e.id && currentUrl == e.urlFor(q)) {
@@ -662,6 +699,20 @@ fun SeasonScreen(
                     play(e, quality = q, resumeAt = player.positionMs, resumePlaying = player.exo.playWhenReady, preferWorker = true)
                 }
             },
+        )
+    }
+
+    // Ovoz (tarjima) tanlash: tanlangan ovoz SHU JOYDAN davom etadi — pleyer almashadi, pozitsiya qoladi.
+    voiceSheetEp?.let { ep ->
+        VoiceSheet(
+            episode = ep,
+            currentTrName = info?.str("tr_name").orEmpty(),
+            currentTrPhoto = info?.str("tr_photo").orEmpty(),
+            onPick = { v ->
+                voiceSheetEp = null
+                voiceSwitch(ep, v)
+            },
+            onDismiss = { voiceSheetEp = null },
         )
     }
 }

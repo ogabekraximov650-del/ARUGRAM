@@ -13,6 +13,34 @@ import java.io.File
 
 val QUALITIES = listOf("1080p", "720p", "480p", "360p")
 
+/**
+ * BOSHQA TARJIMADAGI bir xil qism (server `voices` massividan).
+ *
+ * Har ovoz O'Z `epizod_id`, O'Z sifatlari va O'Z introlari bilan keladi — serverda
+ * hech narsa ko'chirilmaydi: ikki tarjima `epizod_number` bo'yicha moslashadi.
+ * Tanlanganda pleyer shu ovozning faylini ochadi, pozitsiya esa saqlanadi.
+ */
+data class Voice(
+    val animeId: Long,
+    val seasonId: Long,
+    val epizodId: Long,
+    val trId: Long,
+    val trName: String,
+    val trPhoto: String,
+    val free: Boolean,
+    val urls: Map<String, String>,
+    val sizes: Map<String, Long>,
+    val intro: List<LongRange>,
+) {
+    val qualities: List<String> get() = QUALITIES.filter { !urls[it].isNullOrEmpty() }
+    val highestQuality: String? get() = qualities.firstOrNull()
+
+    fun urlFor(q: String?): String {
+        if (q != null) urls[q]?.takeIf { it.isNotEmpty() }?.let { return it }
+        return qualities.firstOrNull()?.let { urls[it] }.orEmpty()
+    }
+}
+
 /** Bitta qism (`GET /api/epizods/:anime/:season` qatori). */
 data class Episode(
     val id: Long,
@@ -29,6 +57,8 @@ data class Episode(
     val addedAt: Long = 0,
     /** Bepul qismmi (server `free`; eski keshda yo'q — bepul deb olinadi). Pullik bo'limda faqat 1-qism bepul. */
     val free: Boolean = true,
+    /** Boshqa tarjimadagi bir xil qismlar (server `voices`); bo'sh — faqat bitta ovoz. */
+    val voices: List<Voice> = emptyList(),
 ) {
     val qualities: List<String> get() = QUALITIES.filter { !urls[it].isNullOrEmpty() }
 
@@ -71,21 +101,44 @@ data class Episode(
         fun from(o: JSONObject): Episode {
             val urls = QUALITIES.associateWith { o.optString("url_$it") }.filterValues { it.isNotEmpty() }
             val sizes = QUALITIES.associateWith { o.optLong("size_$it") }
-            val intro = (1..9 step 2).mapNotNull { i ->
-                val a = introMs(o.optString("intro_$i"))
-                val b = introMs(o.optString("intro_${i + 1}"))
-                if (a > 0 && b > a) a..b else null
-            }
             return Episode(
                 id = o.optLong("epizod_id"),
                 number = o.optInt("epizod_number"),
                 name = o.optString("epizod_name"),
-                urls = urls, sizes = sizes, intro = intro,
+                urls = urls, sizes = sizes, intro = introsOf(o),
                 originVideo = o.optString("origin_video"),
                 views = o.optLong("views_total"),
                 watchMs = o.optLong("watch_ms_total"),
                 addedAt = o.optLong("ready_at").takeIf { it > 0 } ?: o.optLong("created_at"),
                 free = o.optBoolean("free", true),
+                voices = o.optJSONArray("voices")?.let { a ->
+                    (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::voiceFrom) }
+                }.orEmpty(),
+            )
+        }
+
+        /** Intro oraliqlari: 5 juftlik (`intro_1`..`intro_10`), matn `5:14` yoki soniya. */
+        private fun introsOf(o: JSONObject): List<LongRange> = (1..9 step 2).mapNotNull { i ->
+            val a = introMs(o.optString("intro_$i"))
+            val b = introMs(o.optString("intro_${i + 1}"))
+            if (a > 0 && b > a) a..b else null
+        }
+
+        /** `voices` qatori. ID'lari yo'q qator — ovoz emas (o'tkazib yuboriladi). */
+        private fun voiceFrom(o: JSONObject): Voice? {
+            val aid = o.optLong("anime_id")
+            val sid = o.optLong("season_id")
+            val eid = o.optLong("epizod_id")
+            if (aid <= 0L || sid <= 0L || eid <= 0L) return null
+            return Voice(
+                animeId = aid, seasonId = sid, epizodId = eid,
+                trId = o.optLong("tr_id"),
+                trName = o.optString("tr_name").trim(),
+                trPhoto = o.optString("tr_photo"),
+                free = o.optBoolean("free", true),
+                urls = QUALITIES.associateWith { o.optString("url_$it") }.filterValues { it.isNotEmpty() },
+                sizes = QUALITIES.associateWith { o.optLong("size_$it") },
+                intro = introsOf(o),
             )
         }
     }
