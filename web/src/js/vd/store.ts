@@ -33,7 +33,8 @@ const infoErr = new Map<any, any>(); // nom -> oxirgi xato (server javob bermadi
 /** Oxirgi `vdInfo` xatosi (`null` — xato yo'q: fayl shunchaki yangi tizimda yo'q yoki hali tayyor emas). */
 export const vdInfoError = (name) => infoErr.get(name) || null;
 
-export const playable = (i) => !!i && i.size > 0 && `${i.key}`.length === 32 && (i.state === 'ready' || i.stored > 0);
+/** Kalit: 32 hex = AES-128, 64 hex = AES-256 (worker `valid_file_key`, Android `VdApi.playable` bilan bir xil). */
+export const playable = (i) => !!i && i.size > 0 && [32, 64].includes(`${i.key}`.length) && (i.state === 'ready' || i.stored > 0);
 
 function norm(name, f) {
   return { name, size: Number(f.size) || 0, key: `${f.key ?? ''}`, state: `${f.state ?? ''}`, chunks: Number(f.chunks) || 0, stored: Number(f.stored) || 0 };

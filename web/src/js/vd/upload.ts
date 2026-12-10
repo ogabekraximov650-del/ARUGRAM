@@ -21,7 +21,8 @@ async function small(file, name, onProgress) {
     if (e?.status === 401 || e?.status === 403) throw new Error(e?.body?.error || "Ruxsat yo'q");
     return null;
   }
-  if (j?.ok && `${j.key}`.length === 32) { onProgress?.(file.size, file.size); return { name, key: j.key }; }
+  // Kalit: 32 hex (AES-128) yoki 64 hex (AES-256) — worker `valid_file_key` bilan bir xil.
+  if (j?.ok && [32, 64].includes(`${j.key}`.length)) { onProgress?.(file.size, file.size); return { name, key: j.key }; }
   return null;
 }
 
