@@ -1197,6 +1197,31 @@ def cmd_movie(jwt, slug, target):
     print(json.dumps(d, ensure_ascii=False)[:500])
 
 
+def cmd_peakadd(spec):
+    """AniPeak animeni ilovaga qo'shish: poster (anime+bo'lim) vd omborga, keyin har
+    tarjimon uchun ALOHIDA anime (faqat nom+poster) va uning bo'limi (to'liq ma'lumot).
+
+    a1 = {"name","poster","tr":[[tr_id,"NOM"],...],"season":{...}}
+    """
+    p_anime = _vd_poster(spec["poster"], "anime")
+    print("== anime posteri:", p_anime)
+    p_season = _vd_poster(spec["poster"], "season")
+    print("== bo'lim posteri:", p_season)
+    out = []
+    for tr_id, tr_name in spec["tr"]:
+        d = bridge("anime", {"name": spec["name"], "photo_url": p_anime, "translator_id": int(tr_id)})
+        print(f"anime [{tr_name}]:", json.dumps(d, ensure_ascii=False)[:250])
+        if not d.get("ok"):
+            raise SystemExit("anime qo'shilmadi")
+        aid = d.get("anime_id") or d.get("id")
+        body = dict(spec["season"])
+        body.update({"anime_id": str(aid), "photo_url": p_season, "tarjimon": tr_name})
+        d2 = bridge("season", body)
+        print(f"bo'lim [{tr_name}]:", json.dumps(d2, ensure_ascii=False)[:350])
+        out.append({"tr_id": int(tr_id), "anime_id": aid, "season": d2})
+    print("== natija:", json.dumps(out, ensure_ascii=False))
+
+
 def download_to_file(url, dst):
     """To'g'ridan-to'g'ri yuklab olish (xotirasiz, bo'lak-bo'lak). Qaytadi: bayt."""
     req = urllib.request.Request(url, headers={"User-Agent": "arumediatv-importer"})
@@ -1536,6 +1561,9 @@ if __name__ == "__main__":
         body = json.loads(a1)
         d = bridge(body.get("act") or "", body)
         print("== act", json.dumps(d, ensure_ascii=False)[:1500])
+    elif mode == "peakadd":
+        # a1 = JSON — anime(lar) + bo'lim(lar) yaratish (posterlar vd omborga)
+        cmd_peakadd(json.loads(a1))
     elif mode == "vdposter":
         # a1 = tashqi rasm URL, a2 = prefiks (anime|season) — vd omborga yuklab, bare nom qaytaradi.
         print("== poster:", _vd_poster(a1, a2 or "anime"))
