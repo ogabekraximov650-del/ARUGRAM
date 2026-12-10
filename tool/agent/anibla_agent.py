@@ -747,9 +747,12 @@ def cmd_tmaprobe(name):
             print(f"img: HTTP 200, {len(eb)} bayt (size={f.get('size')})")
             if f.get("size") and len(eb) != int(f["size"]):
                 print(f"  XATO: o'lcham mos emas ({len(eb)} != {f['size']})")
-            env2 = {**os.environ, "K": f.get("key", "")}
+            # Kalit uzunligi bo'yicha shifr: 32 hex = AES-128, 64 hex = AES-256
+            # (brauzerdagi ctr.ts: crypto.subtle AES-CTR, kalit o'zi uzunligini aniqlaydi).
+            kh = f.get("key", "")
+            cipher = "-aes-256-ctr" if len(kh) == 64 else "-aes-128-ctr"
             r2 = subprocess.run(
-                ["openssl", "enc", "-d", "-aes-128-ctr", "-K", env2["K"], "-iv", "0"],
+                ["openssl", "enc", "-d", cipher, "-K", kh, "-iv", "0"],
                 input=eb, capture_output=True)
             if r2.returncode == 0:
                 print("  deshifrlash:", magic(r2.stdout))
