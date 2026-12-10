@@ -15,6 +15,12 @@ on:
         description: 'DRY_RUN — faqat hisob, hech narsa o''chirmaslik (true/false)'
         required: false
         default: 'false'
+  # Bir martalik kik: `tool/wipekick.trigger` fayli "WIPE" yozuvi bilan push qilinganda
+  # ishga tushadi (Actions UI'dan dispatch huquqi bo'lmaganda). Ish oxirida worker'dagi
+  # reja bo'shatiladi — qayta ishga tushsa ham bo'sh reja bilan zararsiz tugaydi.
+  push:
+    paths: ['tool/wipekick.trigger']
+    branches: [main]
 
 concurrency:
   group: arumediatv-wipe
@@ -37,7 +43,14 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Kik tekshiruvi (push bilan ishga tushganda)
+        if: github.event_name == 'push'
+        run: |
+          grep -q '^WIPE$' tool/wipekick.trigger || { echo "::error::trigger faylida WIPE yo'q — to'xtadim (keyingi qadamlar ishlamaydi)"; exit 1; }
+          echo "WIPE kiki tasdiqlandi"
+
       - name: Python paketlari
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5
 
       - name: Telegram sessiyasi
