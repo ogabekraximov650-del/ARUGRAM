@@ -1,1 +1,1 @@
-{"mode": "addanime", "arg1": "Laputa", "arg2": "1986", "ts": 85}
+{"mode": "sqlall", "arg1": "[\"UPDATE season_db SET studio='Studio Ghibli' WHERE anime_id=14\", \"SELECT anime_id,season_id,nomi,studio,yili,janri,turi,holati,yosh,davlat,rejissyor,photo_url,tarjimon FROM season_db WHERE anime_id=14 LIMIT 1\", \"SELECT id,target,state,caption FROM anibla_jobs WHERE id=237 LIMIT 1\"]", "ts": 86}
