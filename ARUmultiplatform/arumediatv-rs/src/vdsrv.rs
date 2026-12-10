@@ -96,7 +96,8 @@ fn info_local(name: &str) -> Option<(u64, String)> {
     }
     if let Some(t) = crate::secure::read_text(&format!("{}/{name}__info", cache_dir()), "vdinfo") {
         if let Some((a, b)) = t.split_once('|') {
-            if let (Ok(size), true) = (a.parse::<u64>(), b.len() == 32) {
+            // Kalit: 32 hex = AES-128 (eski), 64 hex = AES-256 (yangi `vdsmall` rasmlari).
+            if let (Ok(size), true) = (a.parse::<u64>(), b.len() == 32 || b.len() == 64) {
                 INFO.lock().ok()?.get_or_insert_with(HashMap::new).insert(name.to_string(), (size, b.to_string()));
                 return Some((size, b.to_string()));
             }
@@ -114,7 +115,7 @@ fn info_net(name: &str) -> Option<(u64, String)> {
     let j: Value = serde_json::from_str(&text).ok()?;
     let f = j["files"].get(name)?;
     let (size, key) = (f["size"].as_u64()?, f["key"].as_str()?.to_string());
-    if f["state"].as_str() != Some("ready") || key.len() != 32 || size == 0 {
+    if f["state"].as_str() != Some("ready") || (key.len() != 32 && key.len() != 64) || size == 0 {
         return None;
     }
     INFO.lock().ok()?.get_or_insert_with(HashMap::new).insert(name.to_string(), (size, key.clone()));

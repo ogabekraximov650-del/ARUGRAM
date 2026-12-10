@@ -1,31 +1,51 @@
 //! Worker `vd` tizimidan rasm olish (Telegram'ga to'g'ridan-to'g'ri ulanishsiz): `imginfo` (hajm, kalit) + `img/<nom>` (shifrlangan baytlar).
-//! UZ: baytlar AES-128-CTR bilan shifrlangan (IV = 0, kalit 32 hex), ilova o'zi ochadi. EN: same scheme as the Kotlin `VdImages`.
+//! UZ: baytlar AES-CTR bilan shifrlangan (IV = 0): ESKI rasmlar — 32 hex kalit (AES-128), YANGI rasmlar (`vdsmall`,
+//! worker `random_hex(64)`) — 64 hex kalit (AES-256). Ikkalasi ham ochiladi (web `crypto.subtle` va Kotlin `VdCtr`
+//! kalit uzunligini o'zi aniqlaydi — shu sabab poster web'da ko'rinib, ilovada ko'rinmas qolgandi).
 
 use aes::Aes128;
+use aes::Aes256;
 use ctr::cipher::{KeyIvInit, StreamCipher};
 use serde_json::Value;
 use std::collections::HashMap;
 
-type Ctr = ctr::Ctr128BE<Aes128>;
+type Ctr128 = ctr::Ctr128BE<Aes128>;
+type Ctr256 = ctr::Ctr128BE<Aes256>;
 
-fn hex16(h: &str) -> Option<[u8; 16]> {
-    if h.len() != 32 {
+/// Kalit hex -> baytlar: 32 hex = AES-128, 64 hex = AES-256.
+fn hex_key(h: &str) -> Option<Vec<u8>> {
+    if h.len() != 32 && h.len() != 64 {
         return None;
     }
-    let mut out = [0u8; 16];
-    for i in 0..16 {
-        out[i] = u8::from_str_radix(&h[2 * i..2 * i + 2], 16).ok()?;
+    let mut out = Vec::with_capacity(h.len() / 2);
+    for i in 0..h.len() / 2 {
+        out.push(u8::from_str_radix(&h[2 * i..2 * i + 2], 16).ok()?);
     }
     Some(out)
 }
 
-/// `offset` dan boshlab AES-128-CTR (IV = 0) — o'z-o'zini teskari qiladi (shifrlash = ochish).
+/// `offset` dan boshlab AES-CTR (IV = 0) — o'z-o'zini teskari qiladi (shifrlash = ochish).
 pub fn apply(key_hex: &str, offset: u64, data: &mut [u8]) -> bool {
-    let Some(key) = hex16(key_hex) else { return false };
-    let mut c = Ctr::new(&key.into(), &[0u8; 16].into());
-    c.seek(offset);
-    c.apply_keystream(data);
-    true
+    let Some(key) = hex_key(key_hex) else { return false };
+    match key.len() {
+        16 => {
+            let mut k = [0u8; 16];
+            k.copy_from_slice(&key);
+            let mut c = Ctr128::new(&k.into(), &[0u8; 16].into());
+            c.seek(offset);
+            c.apply_keystream(data);
+            true
+        }
+        32 => {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(&key);
+            let mut c = Ctr256::new(&k.into(), &[0u8; 16].into());
+            c.seek(offset);
+            c.apply_keystream(data);
+            true
+        }
+        _ => false,
+    }
 }
 
 use ctr::cipher::StreamCipherSeek;
@@ -55,7 +75,7 @@ pub fn fetch_images(names: &[String], session: &str) -> HashMap<String, Vec<u8>>
     for n in names {
         let Some(f) = files.get(n) else { continue };
         let (size, key, state) = (f["size"].as_u64().unwrap_or(0), f["key"].as_str().unwrap_or(""), f["state"].as_str().unwrap_or(""));
-        if state != "ready" || size == 0 || key.len() != 32 {
+        if state != "ready" || size == 0 || (key.len() != 32 && key.len() != 64) {
             continue;
         }
         let Ok(mut enc) = crate::api::get_bytes(&format!("/api/vd/img/{n}"), "", None) else { continue };
@@ -82,6 +102,24 @@ mod tests {
         assert_ne!(d, orig);
         assert!(apply(key, 0, &mut d));
         assert_eq!(d, orig);
+    }
+
+    #[test]
+    fn aes256_kalit_64_hex_ishlaydi() {
+        // Yangi `vdsmall` rasmlari 64 hex (AES-256) kalit bilan shifrlanadi (worker `random_hex(64)`).
+        let key = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        let mut d = b"AES-256 poster baytlari".to_vec();
+        let orig = d.clone();
+        assert!(apply(key, 0, &mut d));
+        assert_ne!(d, orig);
+        assert!(apply(key, 0, &mut d));
+        assert_eq!(d, orig);
+    }
+
+    #[test]
+    fn notogri_uzunlik_rad_etiladi() {
+        assert!(!apply("short", 0, &mut Vec::new()));
+        assert!(!apply(&"0".repeat(48), 0, &mut Vec::new()));
     }
 
     #[test]
