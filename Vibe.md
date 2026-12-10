@@ -225,6 +225,43 @@ git log bilan tekshir; (3) eski APK + kesh — eng ko'p uchraydigan sabab.
 
 ---
 
+## 14. Poster solishtirish: agent vs ilova yuklashi (2026-12-10)
+
+**Savol:** Agent yuklagan poster ilovada ko'rinmaydi, foydalanuvchi ilova
+orqali yuklagani ko'rinadi — format farqi bormi?
+
+**Tekshiruv (ts=107..111):**
+- Agent (bridge `vdsmall` -> `small_admin`) va ilova (`PUT /api/vd/small` ->
+  `small`) IKKALASI ham `store_small()` ga boradi — bir xil 64 hex (AES-256)
+  kalit, bir xil VD kanali, bir xil shifrlash. FORMAT FARQI YO'Q.
+- Laputa: agent yuklagan `anime_1796881666732.jpg` (53 303 B) va ilova orqali
+  yuklangan `anime_1796911029136.jpg` (53 303 B) — bir xil rasm, bir xil zanjir.
+- Ilova orqali yuklangan fayl `attach_sweep` bilan `anime_db.photo_vd_*`
+  ustunlariga bog'landi (chunks=1, klen=64) — hamma narsa ishlayapti.
+
+**`imginfo` qidiruv tartibi** (`meta_many`): (1) mintaqa meta keshi, (2) egasi
+jadvali (`anime_db WHERE photo_url=? AND photo_vd_chunks>0`), (3) `vd_queue`
+`ready` qatorlari. Fayl uch joydan birida bo'lishi shart.
+
+**Agent fayli nega ko'rinmaydi:** foydalanuvchi yangi poster yuklagach ilova
+`anime_db.photo_url` ni yangi nomga almashtirdi va eski `photo_vd_*`
+ma'lumoti tozalandi -> eski fayl uch joyni birortasida yo'q -> `imginfo`
+`{}` qaytaradi. Faylning o'zi kanalda turgan bo'ladi (egasisiz chiqindi,
+`tgclean` bilan tozalanadi). Bu YUKLASH formati emas, MA'LUMOT UYLASH
+(ownership) masalasi: rasm faqat uning `photo_url`si uning nomini ko'rsatsa
+ko'rinadi.
+
+**Xulosa:** Ilovaning yuklash va ko'rsatish zanjiri to'liq ishlayapti
+(foydalanuvchi o'zi yuklab, o'zi ko'rdi). Dastlabki "ilovada ko'rinmaslik"
+eski APK/kesh muammosi bo'lgan; 10+ animeda esa `photo_url` bo'sh —
+posterni AVVAL yuklash kerak (vd omborga), keyin ko'rinadi.
+
+**Qoida:** Rasim `imginfo` uchta manbadan topiladi: kesh, egasi jadvali,
+`vd_queue`. `photo_url` o'zgarsa eski fayl EGASIZ qoladi (ko'rinmaydi,
+kanalda chiqindi). Orfannlarni davriy tozalash (`tgclean`) kerak.
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
 
 
