@@ -361,9 +361,62 @@ def cmd_meta(jwt, q):
 IMG_BASE = "https://amediatv.up-it.uz"
 
 
-def cmd_addanime(jwt, q, year):
-    # AniBla filmini to'liq qo'shish: anime (poster+nom) -> bo'lim -> film navbatga.
-    year = year or ""
+def _vd_poster(url, prefix):
+    # Rasmni yuklab olib vd omborga (shifrlangan holda Telegram kanaliga)
+    # yuklaydi, 'ready' bo'lguncha kutadi va bare nom qaytaradi.
+    import base64
+    if not url:
+        raise SystemExit("poster manzili bo'sh")
+    if not url.startswith("http"):
+        url = urllib.parse.urljoin(IMG_BASE + "/", url.lstrip("/"))
+    c, data = http(url)
+    if c != 200 or len(data) < 1000:
+        raise SystemExit(f"poster yuklab olinmadi: HTTP {c}, {len(data)} bayt")
+    name = f"{prefix}_{int(time.time() * 1000)}.jpg"
+    d = bridge("vdsmall", {"name": name, "b64": base64.b64encode(data).decode()})
+    print(f"vdsmall {name} ({len(data)} bayt):", json.dumps(d, ensure_ascii=False)[:300])
+    if not d.get("ok"):
+        raise SystemExit("vd omborga yuklanmadi")
+    for _ in range(6):
+        d = bridge("sqlq", {"q": f"SELECT state FROM vd_queue WHERE name='{name}' LIMIT 1"})
+        st = ((d.get("rows") or [{}])[0].get("state") or "")
+        if st == "ready":
+            print("vd_queue: ready")
+            return name
+        if st in ("error", "failed"):
+            raise SystemExit(f"vd_queue holati: {st}")
+        time.sleep(4)
+    raise SystemExit("vd_queue 'ready' bo'lmadi")
+
+
+def _detail_fields(det):
+    # AniBla detail (movies/ yoki series/) maydonlarini bir xil ko'rinishga keltiradi.
+    uz = det.get("uz") or {}
+    def _n(v):
+        if isinstance(v, dict):
+            v = (v.get("name") or {})
+            if isinstance(v, dict):
+                v = v.get("uz") or v.get("ru") or v.get("name") or ""
+        return (str(v) if v else "").strip()
+    janrlar = [j for j in (_n(g) for g in (det.get("genres") or [])) if j]
+    return {
+        "nomi": (uz.get("title") or "").strip(),
+        "tavsif": (uz.get("description") or "").strip(),
+        "davlat": _n(det.get("country") or det.get("davlat")),
+        "studiya": _n(det.get("studio") or det.get("studiya")),
+        "rejissyor": _n(det.get("director") or det.get("rejissyor")),
+        "janrlar": ", ".join(janrlar),
+        "yili": str(det.get("year") or uz.get("year") or "").strip(),
+        "holati": _n(det.get("holati") or det.get("status")) or "Tugallangan",
+        "yosh": str(det.get("yosh") or uz.get("yosh") or det.get("age") or "").strip(),
+        "thumb": (det.get("thumbnail") or det.get("poster") or "").strip(),
+    }
+
+
+def cmd_addanime(jwt, q, year, yosh=""):
+    # AniBla filmini to'liq qo'shish: rasmlar vd omborga (kanalga) yuklanadi,
+    # anime faqat nom+poster, to'liq ma'lumot bo'limda, film navbatga.
+    year = (year or "").strip()
     d = anibla(f"media/mobile?search={enc(q)}&limit=10&page=1")
     items = d.get("data", [])
     if isinstance(items, dict):
@@ -374,28 +427,63 @@ def cmd_addanime(jwt, q, year):
     slug = it.get("slug")
     uz = it.get("uz", {}) or {}
     name = (uz.get("title") or slug).strip()
-    tavsif = (uz.get("description") or "").strip()
-    thumb = (it.get("thumbnail") or "").strip()
-    poster = urllib.parse.urljoin(IMG_BASE + "/", thumb.lstrip("/")) if thumb else ""
-    print(f"anime: {name} | poster: {poster[:80]}")
-    # 1) anime
-    d = bridge("anime", {"name": name, "photo_url": poster, "davlat": "Yaponiya",
-                         "janri": "Romantika, Drama", "tavsif": tavsif})
+    print(f"anime: {name} | slug: {slug}")
+    # 1) to'liq ma'lumot: movies/ yoki series/ detail (JWT bilan)
+    f = None
+    mv_video = ""
+    for path in (f"movies/{enc(slug)}", f"series/{enc(slug)}"):
+        try:
+            det = (anibla(path, jwt).get("data") or {})
+        except SystemExit:
+            det = {}
+        if det:
+            f = _detail_fields(det)
+            mv_video = (det.get("video") or "")
+            print(path, "->", json.dumps({k: (v[:60] if isinstance(v, str) else v) for k, v in f.items()}, ensure_ascii=False)[:800])
+            if mv_video:
+                break
+    if f is None:
+        f = _detail_fields({"uz": uz, "thumbnail": it.get("thumbnail"), "year": it.get("year")})
+    if year:
+        f["yili"] = year
+    if yosh:
+        f["yosh"] = yosh
+    # 2) poster -> vd ombori (bare nom)
+    pname = _vd_poster(f["thumb"], "anime")
+    # 3) anime: faqat nom + poster
+    d = bridge("anime", {"name": name, "photo_url": pname})
     print("anime:", json.dumps(d, ensure_ascii=False)[:300])
     if not d.get("ok"):
         return
     aid = d["anime_id"]
-    # 2) bo'lim (1-bo'lim — Film)
-    d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": "Film", "photo_url": poster,
-                          "yili": year, "turi": "Film", "holati": "Tugallangan",
-                          "janri": "Romantika, Drama", "tavsif": tavsif, "davlat": "Yaponiya"})
-    print("season:", json.dumps(d, ensure_ascii=False)[:300])
+    # 4) tarjimon (anibla bilan mos)
+    tr = "Anibla.uz"
+    d = bridge("sqlq", {"q": "SELECT id,name FROM translator_db LIMIT 50"})
+    for r in d.get("rows", []):
+        if "anibla" in (r.get("name") or "").lower():
+            tr = r["name"]
+            break
+    print("tarjimon:", tr)
+    # 5) bo'lim: to'liq ma'lumot, nomi anime nomi bilan bir xil, posteri ham vd ombordan
+    d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": name, "photo_url": pname,
+                          "yili": f["yili"], "turi": "Film", "holati": f["holati"],
+                          "janri": f["janrlar"], "tavsif": f["tavsif"], "yosh": f["yosh"],
+                          "davlat": f["davlat"], "studiya": f["studiya"],
+                          "rejissyor": f["rejissyor"], "tarjimon": tr})
+    print("season:", json.dumps(d, ensure_ascii=False)[:400])
     if not d.get("ok"):
         return
     sid = d["season_id"]
-    # 3) film -> navbat
-    det = anibla(f"movies/{enc(slug)}", jwt)
-    master = _master((det.get("data") or {}).get("video", ""))
+    # 6) tasdiqlash
+    d = bridge("sqlq", {"q": f"SELECT id,name,photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    print("anime_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:400])
+    d = bridge("sqlq", {"q": f"SELECT anime_id,season_id,bolim_id,nomi,studio,yili,janri,turi,holati,yosh,davlat,rejissyor,LENGTH(tavsif) AS tavsif_len,photo_url,tarjimon FROM season_db WHERE anime_id={aid} AND season_id={sid} LIMIT 1"})
+    print("TASDIQ:", json.dumps(d.get("rows"), ensure_ascii=False)[:2000])
+    # 7) film -> navbat
+    if not mv_video:
+        det = (anibla(f"movies/{enc(slug)}", jwt).get("data") or {})
+        mv_video = (det.get("video") or "")
+    master = _master(mv_video)
     if not master:
         raise SystemExit("film video manzili topilmadi")
     d = bridge("queue", {"target": f"{aid}/{sid}/1", "url": master})
@@ -921,7 +1009,7 @@ if __name__ == "__main__":
     elif mode == "meta":
         cmd_meta(jwt, a1)
     elif mode == "addanime":
-        cmd_addanime(jwt, a1, a2)
+        cmd_addanime(jwt, a1, a2, a3)
     elif mode == "animeupd":
         cmd_animeupd(a1, a2)
     elif mode == "sql":
