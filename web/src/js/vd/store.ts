@@ -10,7 +10,18 @@ import { cacheGet, cachePut, cacheKeySet } from '../tg/chunk-cache.js';
 import { ctrApply } from '../tg/ctr.js';
 
 /** Tashxis izi: pleyer ekranida (yuklanayotganda) ko'rinadi — qaysi bosqichda to'xtagani aniq bo'lsin. */
-export function dbg(..._args: any[]) { /* tashxis matni ekranda ko'rsatilmaydi (foydalanuvchi talabi); har bayt uchun DOM yangilanmasin */ }
+let dbgEl: any = null;
+export function dbg(...args: any[]) {
+  const s = args.join(' ');
+  try {
+    if (!dbgEl || !dbgEl.isConnected) {
+      dbgEl = document.createElement('div');
+      dbgEl.style.cssText = 'position:fixed;left:6px;bottom:64px;z-index:99999;font:11px monospace;color:#7CFC00;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap;max-width:70vw';
+      (document.getElementById('app') || document.body).appendChild(dbgEl);
+    }
+    dbgEl.textContent = `${s}`.slice(0, 220);
+  } catch (_) { /* */ }
+}
 
 export const BLOCK = 1024 * 1024;
 export const WINDOW = 18 * 1024 * 1024;
