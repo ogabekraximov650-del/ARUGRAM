@@ -255,6 +255,40 @@ async fn cleanup(env: &Env) {
     }
 }
 
+// ── WIPE (bo'lim va qismlarni tozalash) ──
+// `bridge` "wipe" amali ishlatadi: kontent fayllarining R2 obyektlari baza o'chirilishidan
+// OLDIN tozalanadi (baza o'chsa nomlar yo'qoladi, R2'da yig'indi qolardi).
+
+/// Kontent fayllari (`ep_`, `orig_`, `collage_`, `frame_`) nomi sharti (poster/avatar/chat/to'plam KIRMAYDI).
+pub(crate) const WIPE_CONTENT_SQL: &str = "name LIKE 'ep\\_%' ESCAPE '\\' OR name LIKE 'orig\\_%' ESCAPE '\\' \
+    OR name LIKE 'collage\\_%' ESCAPE '\\' OR name LIKE 'frame\\_%' ESCAPE '\\'";
+
+/// Navbatdagi kontent fayllarining R2 bo'laklarini o'chiradi (har chaqiruvda ko'pi bilan `limit` ta —
+/// Cloudflare so'rov chegarasi). Qaytaradi: R2 bo'lagi hali yozib qolgan kontent fayllar soni.
+/// R2 sozlanmagan bo'lsa ham `chunk_ids` tozalanadi (obyekt bo'lmagan holat) — bosqich cheksiz aylanmaydi.
+pub(crate) async fn wipe_r2_batch(env: &Env, limit: i64) -> i64 {
+    let rows = turso_exec(env,
+        &format!("SELECT name FROM vd_queue WHERE chunk_ids<>'' AND ({WIPE_CONTENT_SQL}) LIMIT ?"),
+        vec![TursoArg::int(limit)]).await.ok().map(|r| rows_of(&r)).unwrap_or_default();
+    if !rows.is_empty() {
+        if let Some(bk) = bucket(env) {
+            for row in &rows {
+                if let Some(name) = row["name"].as_str() { r2_delete_all(&bk, name).await; }
+            }
+        }
+        let mut stmts: Vec<(&str, Vec<TursoArg>)> = Vec::new();
+        for row in &rows {
+            if let Some(name) = row["name"].as_str() {
+                stmts.push(("UPDATE vd_queue SET chunk_ids='' WHERE name=?", vec![TursoArg::text(name)]));
+            }
+        }
+        let _ = turso_batch(env, &stmts).await;
+    }
+    turso_exec(env,
+        &format!("SELECT COUNT(*) AS n FROM vd_queue WHERE chunk_ids<>'' AND ({WIPE_CONTENT_SQL})"), vec![])
+        .await.ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "n")).unwrap_or(0)
+}
+
 /// Faylning R2 dagi hamma bo'laklarini (va butun nusxasini) o'chiradi.
 async fn r2_delete_all(bk: &Bucket, name: &str) {
     let _ = bk.delete(format!("{SINGLE}{name}")).await;

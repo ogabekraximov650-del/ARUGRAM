@@ -55,6 +55,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "unqueue" => unqueue(env, &b).await,
         "jobs" => jobs_q(env, &b).await,
         "purge_run" => purge_run(env, &b).await,
+        "wipe" => wipe(env, &b).await,
         "tgfiles" => tgfiles(env, &b).await,
         "anime_upd" => anime_upd(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
@@ -577,4 +578,169 @@ async fn peak_video(env: &Env, b: &Value) -> Result<Response> {
         Ok(v) => ok(json!({"videos": v})),
         Err(e) => json_resp(&json!({"error": e}), 502),
     }
+}
+
+// ── BO'LIM VA QISMLARNI TOZALASH (agent, bir martalik) ──
+//
+// UZ: {"act":"wipe","confirm":"WIPE","r2limit"?} — ANIMELAR (nom, poster) TEGILMAYDI.
+//     O'chadiganlar: barcha bo'limlar, qismlar, sifat fayllari, asl videolar, kollajlar,
+//     kadrlar, kodlash navbatlari, tomosha tarixi, sevimlilar, reytinglar, izohlar va
+//     shularning kanal fayllari. Hisoblar, sozlamalar, support chat, to'plamlar SAQLANADI.
+//     Kanal xabar ro'yxati javobda qaytadi — asosiy Telegram hisobi (sessiya workflow'i,
+//     `tool/partdel/wipe.py`) ularni o'chiradi (Bot API eski xabarni o'chira olmaydi).
+//     Reja `app_config.wipe_plan` da ham saqlanadi: baza o'chgach ham qayta so'ralsa
+//     xuddi shu ro'yxat qaytadi (workflow o'chirishni davom ettiradi), "clear":"plan"
+//     bilan o'chiriladi. R2 bosqichi bir necha chaqiruvda ketma-ket tozalanadi
+//     ("phase":"r2", "left">0 bo'lsa qayta chaqirish kerak).
+// EN: one-shot agent wipe of seasons/episodes and every related file (anime entries and
+//     their posters untouched); returns the channel-message delete plan for the session workflow.
+async fn wipe(env: &Env, b: &Value) -> Result<Response> {
+    if b["confirm"].as_str() != Some("WIPE") {
+        return json_resp(&json!({"error": "tasdiqlash kerak: {\"confirm\":\"WIPE\"}"}), 400);
+    }
+    // Saqlangan reja: baza o'chach bo'lsa ham workflow xuddi shu ro'yxatni olib ishlayveradi.
+    if b["clear"].as_str() == Some("plan") {
+        config_put(env, "wipe_plan", "").await;
+        return ok(json!({"ok": true, "cleared": true}));
+    }
+    let stored = config_get(env, "wipe_plan").await.filter(|v| !v.trim().is_empty());
+    if let Some(p) = stored {
+        if let Ok(v) = serde_json::from_str::<Value>(p.trim()) {
+            if v.get("phase").and_then(|x| x.as_str()) == Some("done") {
+                let mut out = v;
+                out["stored"] = json!(true);
+                return ok(out);
+            }
+        }
+    }
+    let WC: &str = vd::WIPE_CONTENT_SQL;
+    let _ = vd::ensure(env).await;
+    // 1) R2 bosqichi: kontent fayllarining R2 bo'laklari (har chaqiruvda bir qism).
+    let r2limit = jint(b, "r2limit").clamp(1, 40);
+    let _ = vd::wipe_r2_batch(env, r2limit).await;
+    if let Ok(res) = turso_exec(env, "SELECT file_name FROM r2_files LIMIT ?", vec![TursoArg::int(r2limit)]).await {
+        for r in rows_of(&res) {
+            if let Some(f) = r["file_name"].as_str() { r2::finish(env, f).await; }
+        }
+    }
+    let left = turso_exec(env, &format!(
+        "SELECT (SELECT COUNT(*) FROM vd_queue WHERE chunk_ids<>'' AND ({WC})) AS a, \
+                (SELECT COUNT(*) FROM r2_files) AS b"), vec![]).await
+        .ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "a") + jint(&r, "b")).unwrap_or(0);
+    if left > 0 {
+        return ok(json!({"ok": true, "phase": "r2", "left": left}));
+    }
+    // 2) Kanal xabarlarini yig'ish (baza o'chirilishidan OLDIN).
+    let mut vd_msgs: Vec<i64> = Vec::new(); // vd kanali: sifatlar, kadrlar, bo'lim posterlari
+    let mut st_msgs: Vec<i64> = Vec::new(); // saqlash kanali: asl video, kollaj
+    let mut push = |s: &str, out: &mut Vec<i64>| {
+        for x in s.split(',').filter_map(|v| v.trim().parse::<i64>().ok()) { if x > 0 { out.push(x); } }
+    };
+    if let Ok(r) = turso_exec(env,
+        "SELECT q360_vd_msgs,q480_vd_msgs,q720_vd_msgs,q1080_vd_msgs,collage_msg FROM epizod_db", vec![]).await {
+        for row in rows_of(&r) {
+            for c in ["q360_vd_msgs", "q480_vd_msgs", "q720_vd_msgs", "q1080_vd_msgs"] {
+                push(row[c].as_str().unwrap_or(""), &mut vd_msgs);
+            }
+            let cm = jint(&row, "collage_msg");
+            if cm > 0 { st_msgs.push(cm); }
+        }
+    }
+    // Bo'lim posterlari: ANIME posteri bilan bir xil nom BO'LSA o'chirmaymiz (animega tegmaymiz).
+    let mut anime_photos: Vec<String> = Vec::new();
+    if let Ok(r) = turso_exec(env, "SELECT photo_url FROM anime_db WHERE photo_url<>''", vec![]).await {
+        for row in rows_of(&r) {
+            anime_photos.push(row["photo_url"].as_str().unwrap_or("").trim().to_string());
+        }
+    }
+    let mut photos: Vec<String> = Vec::new();
+    if let Ok(r) = turso_exec(env, "SELECT photo_url, photo_vd_msgs FROM season_db", vec![]).await {
+        for row in rows_of(&r) {
+            push(row["photo_vd_msgs"].as_str().unwrap_or(""), &mut vd_msgs);
+            let p = row["photo_url"].as_str().unwrap_or("").trim().to_string();
+            if !p.is_empty() && !anime_photos.iter().any(|a| a == &p) { photos.push(p); }
+        }
+    }
+    if let Ok(r) = turso_exec(env, &format!("SELECT msg_ids FROM vd_queue WHERE {WC}"), vec![]).await {
+        for row in rows_of(&r) { push(row["msg_ids"].as_str().unwrap_or(""), &mut vd_msgs); }
+    }
+    // Bo'lim posterlari vd navbatida ham bo'lishi mumkin (rasmlar migratsiya qilingan).
+    for ch in photos.chunks(50) {
+        let ph = vec!["?"; ch.len()].join(",");
+        let args: Vec<TursoArg> = ch.iter().map(|s| TursoArg::text(s)).collect();
+        if let Ok(r) = turso_exec(env, &format!("SELECT msg_ids FROM vd_queue WHERE name IN ({ph})"), args).await {
+            for row in rows_of(&r) { push(row["msg_ids"].as_str().unwrap_or(""), &mut vd_msgs); }
+        }
+    }
+    // Saqlash kanali: asl video/kollaj/kadrlar (Bot API qismlari — ALOHIDA kanal, partdel o'z supurishida o'chiradi).
+    if let Ok(r) = turso_exec(env, &format!(
+        "SELECT msg_id FROM tg_files WHERE msg_id>0 AND msg_id<{BOT_OFFSET} AND (file_name LIKE 'ep\\_%' ESCAPE '\\' \
+         OR file_name LIKE 'orig\\_%' ESCAPE '\\' OR file_name LIKE 'collage\\_%' ESCAPE '\\' OR file_name LIKE 'frame\\_%' ESCAPE '\\')"), vec![]).await {
+        for row in rows_of(&r) { st_msgs.push(jint(&row, "msg_id")); }
+    }
+    vd_msgs.sort_unstable(); vd_msgs.dedup();
+    st_msgs.sort_unstable(); st_msgs.dedup();
+    let counts = turso_exec(env, &format!(
+        "SELECT (SELECT COUNT(*) FROM anime_db) AS animes, (SELECT COUNT(*) FROM season_db) AS seasons, \
+                (SELECT COUNT(*) FROM epizod_db) AS episodes, (SELECT COUNT(*) FROM watch_history_db) AS history, \
+                (SELECT COUNT(*) FROM vd_queue WHERE {WC}) AS vd_files, \
+                (SELECT COUNT(*) FROM tg_files WHERE msg_id>0 AND msg_id<{BOT_OFFSET} AND (file_name LIKE 'ep\\_%' ESCAPE '\\' \
+                 OR file_name LIKE 'orig\\_%' ESCAPE '\\' OR file_name LIKE 'collage\\_%' ESCAPE '\\' OR file_name LIKE 'frame\\_%' ESCAPE '\\')) AS tg_files"), vec![]).await
+        .ok().and_then(|r| first_row(&r)).unwrap_or(json!({}));
+    // 3) Bazani tozalash: har buyruq alohida (bitmaydigan jadval bo'lsa ham qolganlari o'chadi, qayta ishga tushsa tugaydi).
+    let mut stmts: Vec<(String, Vec<TursoArg>)> = vec![
+        ("DELETE FROM season_db".into(), vec![]),
+        ("DELETE FROM season_janr".into(), vec![]),
+        ("DELETE FROM epizod_db".into(), vec![]),
+        ("DELETE FROM watch_history_db".into(), vec![]),
+        ("DELETE FROM favorites_db".into(), vec![]),
+        ("DELETE FROM ratings_db".into(), vec![]),
+        ("DELETE FROM comments_db".into(), vec![]),
+        ("DELETE FROM comment_likes".into(), vec![]),
+        ("DELETE FROM reports_db".into(), vec![]),
+        ("DELETE FROM frames_q".into(), vec![]),
+        ("DELETE FROM announced".into(), vec![]),
+        ("DELETE FROM encode_jobs".into(), vec![]),
+        ("DELETE FROM encode_q".into(), vec![]),
+        ("DELETE FROM origin_src".into(), vec![]),
+        ("DELETE FROM anibla_jobs".into(), vec![]),
+        ("DELETE FROM cmp_jobs".into(), vec![]),
+        ("DELETE FROM vd_mig".into(), vec![]),
+        ("DELETE FROM sync_batches".into(), vec![]),
+        ("DELETE FROM stats_hourly".into(), vec![]),
+        ("DELETE FROM stats_daily".into(), vec![]),
+        ("DELETE FROM async_jobs".into(), vec![]),
+        ("DELETE FROM r2_files".into(), vec![]),
+        ("DELETE FROM bot_parts".into(), vec![]),
+        (format!("DELETE FROM vd_queue WHERE {WC}"), vec![]),
+        ("DELETE FROM tg_files WHERE msg_id>=?".into(), vec![TursoArg::int(BOT_OFFSET)]),
+        ("DELETE FROM tg_files WHERE file_name LIKE 'ep\\_%' ESCAPE '\\' OR file_name LIKE 'orig\\_%' ESCAPE '\\' \
+          OR file_name LIKE 'collage\\_%' ESCAPE '\\' OR file_name LIKE 'frame\\_%' ESCAPE '\\'".into(), vec![]),
+        // Kodlash diapazon belgilari va eski reja — endi kerak emas.
+        ("DELETE FROM app_config WHERE cfg_key IN ('ep_purge','ep_purge_q')".into(), vec![]),
+    ];
+    // Bo'lim posterlari tg_files yozuvlari (anime posteri nomiga teng bo'lmaganlar).
+    for ch in photos.chunks(50) {
+        let ph = vec!["?"; ch.len()].join(",");
+        let mk_args = || ch.iter().map(|s| TursoArg::text(s)).collect::<Vec<TursoArg>>();
+        stmts.push((format!("DELETE FROM tg_files WHERE file_name IN ({ph})"), mk_args()));
+        stmts.push((format!("DELETE FROM vd_queue WHERE name IN ({ph})"), mk_args()));
+    }
+    let mut failed = 0usize;
+    for (sql, args) in &stmts {
+        if let Err(e) = turso_exec(env, sql, args.clone()).await {
+            console_log!("wipe: {} -> {e}", sql.chars().take(80).collect::<String>());
+            failed += 1;
+        }
+    }
+    let plan = json!({
+        "ok": true, "phase": "done", "failed": failed, "stored": false,
+        "channels": [
+            {"c": vd::vd_channel(env), "m": vd_msgs},
+            {"c": tg_channel_id(env), "m": st_msgs},
+        ],
+        "counts": counts,
+    });
+    config_put(env, "wipe_plan", &plan.to_string()).await;
+    ok(plan)
 }

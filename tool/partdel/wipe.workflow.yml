@@ -1,0 +1,73 @@
+name: Bo'lim va qismlarni bir martalik tozalash (baza + kanal)
+
+# `bridge wipe` amali bazadan bo'lim/qismlarni va ularning barcha yozuvlarini o'chiradi,
+# kanal xabarlarining ro'yxatini beradi. Shu workflow ro'yxatni ASOSIY Telegram hisobi
+# (sessiya) bilan o'chiradi (Bot API eski xabarlarni o'chira olmaydi), so'ng Bot API
+# qismlari kanalini partdel mantiqida supuradi (MIN_AGE_H=0 — hammasi, baza bo'shagach
+# u yerda hamma "Bo'lak i/N" hujjatlari bekerador). ANIMELAR (nom, poster) TEGILMAYDI.
+# Ishga tushirish: Actions → "Bo'lim va qismlarni bir martalik tozalash" → Run.
+# DRY_RUN=1 bilan avval sinab ko'rish mumkin (hech narsa o'chirmaydi, faqat hisob).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'DRY_RUN — faqat hisob, hech narsa o''chirmaslik (true/false)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: arumediatv-wipe
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  wipe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      API_BASE: ${{ secrets.API_BASE || 'https://arumediatv.uzcom.workers.dev' }}
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Python paketlari
+        run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5
+
+      - name: Telegram sessiyasi
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+        run: |
+          OUT=tool/partdel/pyro_session.session
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+            -in tool/encode/session.enc -out "$OUT"
+          head -c 16 "$OUT" | grep -q "SQLite format 3" || { echo "::error::Sessiya ochilmadi (ENCODE_TOKEN noto'g'ri?)"; exit 1; }
+          echo "Sessiya tiklandi"
+
+      - name: Bazani va kanal xabarlarini tozalash
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          PYTHONUNBUFFERED: '1'
+        run: python3 tool/partdel/wipe.py
+
+      - name: Bot API qismlari kanalini supurish
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          MIN_AGE_H: '0'
+          PYTHONUNBUFFERED: '1'
+        run: python3 tool/partdel/partdel.py
+
+      - name: Sessiyani o'chirish
+        if: always()
+        run: rm -f tool/partdel/pyro_session.session

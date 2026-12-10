@@ -46,6 +46,10 @@ FILES["tool/vd/vdlib.py"] = HERE.parent / "vd" / "vdlib.py"
 # Kanaldagi eski asl video bo'laklarini asosiy hisob bilan tozalash — ALOHIDA workflow `partdel.yml` (Telegram sessiyasi bilan).
 FILES[".github/workflows/partdel.yml"] = HERE.parent / "partdel" / "partdel.workflow.yml"
 FILES["tool/partdel/partdel.py"] = HERE.parent / "partdel" / "partdel.py"
+# Bo'lim va qismlarni BIR MARTALIK tozalash — ALOHIDA workflow `wipe.yml` (Telegram sessiyasi bilan;
+# `bridge wipe` reja beradi, shu workflow kanal xabarlarini asosiy hisob bilan o'chiradi).
+FILES[".github/workflows/wipe.yml"] = HERE.parent / "partdel" / "wipe.workflow.yml"
+FILES["tool/partdel/wipe.py"] = HERE.parent / "partdel" / "wipe.py"
 # "Manga tarjima" (kodlash botining "🌐 Manga tarjima" bo'limi) — ALOHIDA workflow `translate.yml`.
 FILES[".github/workflows/translate.yml"] = HERE.parent / "translate" / "translate.workflow.yml"
 for _src in sorted((HERE.parent / "translate").iterdir()):
