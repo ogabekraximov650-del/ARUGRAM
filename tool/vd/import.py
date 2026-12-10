@@ -49,6 +49,11 @@ def bridge_retry(act, payload, label=""):
             return bridge(act, payload)
         except Exception as e:
             last = e
+            if isinstance(e, urllib.error.HTTPError):
+                try:
+                    print(f"   {act} javobi: {e.read()[:400].decode(errors='replace')}", flush=True)
+                except Exception:
+                    pass
             if att + 1 < RETRIES:
                 print(f"   {act} xato ({e}), qayta {att + 2}/{RETRIES}", flush=True)
                 time.sleep(6 * (att + 1))
