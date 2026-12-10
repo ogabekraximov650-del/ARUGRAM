@@ -49,6 +49,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "peak_seasons" => peak_seasons(env, &b).await,
         "peak_episodes" => peak_episodes(env, &b).await,
         "peak_video" => peak_video(env, &b).await,
+        "peak_ep" => peak_ep(env, &b).await,
         "anime_list" => anime_list(env, &b).await,
         "empty" => empty(env, &b).await,
         "epstat" => epstat(env, &b).await,
@@ -703,6 +704,16 @@ async fn epstat(env: &Env, b: &Value) -> Result<Response> {
 
 /// Qism videosining XOM ro'yxati (faqat o'qiydi): `quality`, `url`, `group`,
 /// `size` va boshqa maydonlar — masalan obunadagi `fast` belgisi bor-yo'qligi.
+/// AniPeak qismining XOM ma'lumoti: `{act:"peak_ep", uuid}` — intro vaqtlari shu yerda.
+async fn peak_ep(env: &Env, b: &Value) -> Result<Response> {
+    let uuid = b["uuid"].as_str().unwrap_or("").trim().to_string();
+    if uuid.is_empty() { return json_resp(&json!({"error": "uuid kerak"}), 400); }
+    match anipeak::episode_raw(env, &uuid).await {
+        Ok(v) => ok(json!({"data": v})),
+        Err(e) => json_resp(&json!({"error": e}), 502),
+    }
+}
+
 async fn peak_video(env: &Env, b: &Value) -> Result<Response> {
     let uuid = b["uuid"].as_str().unwrap_or("").trim();
     if uuid.is_empty() { return json_resp(&json!({"error": "uuid kerak"}), 400); }

@@ -1448,6 +1448,35 @@ if __name__ == "__main__":
         c, t = http(API_BASE.rstrip("/") + (a1 or "/"))
         safe = t.decode(errors="replace").replace("##[", "# [").replace("::", ": :")
         print(f"== GET {a1} HTTP {c}\n{safe[:8000]}")
+    elif mode == "peakdiscover":
+        # AniPeak aniqlash: a1 = qidiruv. Qidiruv -> barcha fasllar -> qismlar -> xom qism + videolar.
+        q = a1 or ""
+        d = bridge("peak_search", {"q": q, "page": 1})
+        items = d.get("items") or []
+        print(f"== qidiruv '{q}': {len(items)} ta")
+        for it in items[:8]:
+            print(f"  {it.get('name')} | {it.get('name_en')} | {it.get('year')} | uuid={it.get('uuid')} | img={it.get('img')}")
+        if not items:
+            raise SystemExit("topilmadi")
+        it = items[0]
+        d = bridge("peak_seasons", {"uuid": it["uuid"]})
+        seasons = d.get("seasons") or []
+        print(f"== fasllar ({len(seasons)}):", json.dumps(seasons, ensure_ascii=False))
+        for sl in seasons:
+            d = bridge("peak_episodes", {"uuid": sl["uuid"]})
+            eps = d.get("episodes") or []
+            print(f"  fasl {sl.get('label')}: {len(eps)} qism | {json.dumps(eps[:3], ensure_ascii=False)}")
+        if seasons:
+            d = bridge("peak_episodes", {"uuid": seasons[0]["uuid"]})
+            eps = d.get("episodes") or []
+            if eps:
+                ep = eps[0]
+                d = bridge("peak_ep", {"uuid": ep["uuid"]})
+                print("== 1-qism xom data:", json.dumps(d.get("data") or d, ensure_ascii=False)[:3500])
+    elif mode == "peakep":
+        # a1 = qism uuid — xom data (intro/opening vaqtlari)
+        d = bridge("peak_ep", {"uuid": a1 or ""})
+        print("== data:", json.dumps(d.get("data") or d, ensure_ascii=False)[:5000])
     elif mode == "voices":
         # Ovoz guruhi diagnostikasi: a1="anime/season" — server qaytargan `voices` ko'rinishi.
         q = (a1 or "").split("/")

@@ -1005,6 +1005,12 @@ pub(crate) async fn videos_raw(env: &Env, ep_uuid: &str) -> std::result::Result<
     Ok(v["data"]["videos"].clone())
 }
 
+/// Bridge uchun: qismning XOM `data` obyekti (intro/opening vaqtlari shu yerda).
+pub(crate) async fn episode_raw(env: &Env, ep_uuid: &str) -> std::result::Result<Value, String> {
+    let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
+    Ok(v["data"].clone())
+}
+
 async fn episode_videos(env: &Env, ep_uuid: &str) -> std::result::Result<Vec<Vid>, String> {
     let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
     let vids: Vec<Vid> = v["data"]["videos"].as_array().cloned().unwrap_or_default().iter().map(|x| {
