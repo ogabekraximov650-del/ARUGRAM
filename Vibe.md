@@ -106,7 +106,46 @@ buyruq ketyotganini tasdiqlash, (3) run logidan javobni o'qib tasdiqlash.
 
 ---
 
+## 10. TMA zanjiri bilan rasm tashxisi + B2 fallback 500 (2026-12-10)
+
+**Muammo:** Skrinshotlarda barcha posterlar qora. Eski `sessprobe` `/api/auth/telegram/start`
+yo'lidan o'tolmadi (gate'da) — haqiqiy sessiyani ololmagan edi.
+
+**Yechim — `tmaprobe` rejimi (`tool/agent/anibla_agent.py`):**
+1. `tool/bot/main_bot.enc` (ENCODE_TOKEN bilan) ochilib, initData imzolanadi
+   (HMAC-SHA256, kalit = HMAC("WebAppData", bot_token); data_check_string =
+   `auth_date=...\nuser=...` saralangan; user = asosiy admin 6805215964).
+2. `POST /api/tma/auth` {init_data, session:true} -> X-Tma tokeni (gate ozod yo'l).
+3. Aynan ilova zanjiri: `/api/anime` -> `POST /api/vd/imginfo` -> `GET /api/vd/img/<nom>`
+   -> AES-CTR deshifrlash -> magic bytes tekshiruvi -> fallback `/api/image/?tma=`.
+
+**Topilgan xatolar:**
+1. **AES shifr tanlovi:** vd kalit 64 hex (32 bayt) = AES-256-CTR, men boshida AES-128
+   ishlatdim -> openssl sukut bilan qisqartirdi -> deshifrlash chiqindisiz "garbage"
+   berdi va hech qanday xato ko'rinmasdi. Tuzatish: shifr kalit uzunligiga qarab
+   tanlanadi (32 hex = AES-128, 64 hex = AES-256). Brauzer `crypto.subtle` o'zi
+   uzunlikni taniydi — shu sabab ilovada ko'rinmas edi.
+2. **B2 fallback 500:** fayl B2'da yo'q bo'lsa (`b2_fetch_range`) B2 404 qaytarardi,
+   bu `Error::RustError` bo'lib ilovaga 500 INTERNAL SERVER ERROR borardi. Tuzatish:
+   `b2_fetch_range` endi `Option` qaytaradi — 404 da `None`, chaqiruvchilar (3 joy)
+   toza `404 {"error":"not_found"}` qaytaradi.
+
+**Tekshiruv natijasi (Actions):** vd zanjiri TO'LIQ ISHLAYDI — Laputa posteri
+53303 bayt, AES-256-CTR deshifrlash = JPEG OK; fallback endi toza 404.
+
+**Qolgan asosiy sabab (posterlar qora):** 11 ta animening 10 tasida `photo_url` BO'SH
+(Naruto, Bleach, Avatar, Yurar qal'a, Soniyasiga 5 santimetr...) — serverda poster
+umuman yo'q, UI `<img>` qo'ymaydi. Yangi kanalga o'tganda eski rasm manbalari yiqilgan.
+Posterni qayta yuklash kerak (vd omboriga, `vdsmall` bilan).
+
+**Qoida:** Rasm tashxisida ilova zanjirini AYNAN takrorlash kerak (TMA token bilan);
+openssl'da kalit uzunligi / cipher nomi mos bo'lmasa CTR rejimi XATO BERMAYDI —
+chiqindi baytlarni har doim magic bytes bilan tekshirish.
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
+
 
 1. **Ochirish/yozishdan oldin tekshir** — bazada nima borini SELECT bilan ko'r.
 2. **Rasmlar** — faqat `vdsmall` (kanalga, shifrlangan), bazada bare nom.
