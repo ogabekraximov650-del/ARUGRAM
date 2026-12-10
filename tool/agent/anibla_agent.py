@@ -645,6 +645,139 @@ def cmd_sessprobe(name):
             print("img XATO:", repr(e)[:200])
 
 
+def cmd_tmaprobe(name):
+    # WEB ILOVA (TMA) zanjirini aynan takrorlaydi (`web/src/js/vd/images.ts` +
+    # `store.ts` + `tg/ctr.ts` dagi ketma-ketlik):
+    #
+    #   1. main_bot tokenidan initData imzolash (HMAC-SHA256, "WebAppData").
+    #   2. POST /api/tma/auth {init_data, session:true} -> X-Tma tokeni.
+    #   3. GET /api/anime (X-Tma) -> ro'yxatdagi photo_url'lar.
+    #   4. POST /api/vd/imginfo {names:[nom]} -> {size, key(hex), state}.
+    #   5. GET /api/vd/img/<nom> (X-Tma) -> AES-128-CTR baytlari, deshifrlash,
+    #      magic bytes (JPEG/PNG/WebP) tekshiriladi.
+    #   6. vd'dan chiqmasa — ilova o'zini qilganidek /api/image/<nom>?tma=
+    #      (oddiy fallback) chaqiriladi.
+    #
+    # Qaysi bo'g'in uzilsa — o'sha qadamda aniq ko'rinadi.
+    import hashlib
+    import hmac
+    import subprocess
+    name = (name or "").strip()
+    base = API_BASE.rstrip("/")
+
+    bot = ""
+    if os.path.exists("tool/bot/main_bot.enc") and os.environ.get("ENCODE_TOKEN"):
+        env2 = {**os.environ, "K": os.environ["ENCODE_TOKEN"].strip()}
+        r = subprocess.run(
+            ["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "200000",
+             "-pass", "env:K", "-in", "tool/bot/main_bot.enc"],
+            capture_output=True, env=env2)
+        if r.returncode == 0:
+            bot = r.stdout.decode(errors="replace").strip()
+    if not bot:
+        raise SystemExit("bot tokeni ochilmadi (tool/bot/main_bot.enc + ENCODE_TOKEN)")
+
+    uid = 6805215964  # asosiy admin (worker/src/lib.rs ADMIN_TELEGRAM_ID)
+    udata = json.dumps({"id": uid, "first_name": "ARUprobe", "username": "aruprobe"},
+                       separators=(",", ":"), ensure_ascii=False)
+    auth_date = str(int(time.time()))
+    secret = hmac.new(b"WebAppData", bot.encode(), hashlib.sha256).digest()
+    dcs = f"auth_date={auth_date}\nuser={udata}"
+    hsh = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
+    init = ("auth_date=" + urllib.parse.quote(auth_date, safe="")
+            + "&user=" + urllib.parse.quote(udata, safe="")
+            + "&hash=" + hsh)
+
+    c, t = http(f"{base}/api/tma/auth", "POST", {"init_data": init, "session": True})
+    print("tma/auth:", c, t[:200] if isinstance(t, str) else t[:200].decode(errors="replace"))
+    try:
+        tk = json.loads(t).get("token", "")
+    except Exception:
+        return
+    if not tk:
+        print("XATO: tma tokeni yo'q")
+        return
+    H = {"X-Tma": tk}
+
+    # 1) Anime ro'yxati — photo_url'lar qanday ko'rinishda?
+    try:
+        c, t = http(f"{base}/api/anime", headers=H)
+        rows = json.loads(t)
+        items = rows if isinstance(rows, list) else rows.get("animes") or rows.get("data") or []
+        print(f"anime: HTTP {c}, {len(items)} ta")
+        for a in items[:6]:
+            print(f"  - {a.get('name', a.get('nomi', '?'))[:40]} | photo_url={a.get('photo_url', a.get('poster', ''))}")
+        if not name:
+            # arg1 bo'sh — Laputa posteri o'z-o'zidan olinadi
+            for a in items:
+                nm = a.get("name", a.get("nomi", ""))
+                if "aputa" in nm:
+                    name = (a.get("photo_url", a.get("poster", "")) or "").split("/")[-1].split("?")[0]
+                    name = urllib.parse.unquote(name)
+                    break
+    except Exception as e:
+        print("anime XATO:", repr(e)[:200])
+    if not name:
+        raise SystemExit("poster nomi topilmadi (arg1 ga nom bering)")
+    print("PROBE nomi:", repr(name))
+
+    def magic(b):
+        if b[:3] == b"\xff\xd8\xff": return "JPEG OK"
+        if b[:8] == b"\x89PNG\r\n\x1a\n": return "PNG OK"
+        if b[:4] == b"RIFF" and b[8:12] == b"WEBP": return "WEBP OK"
+        return f"TANIB OLINMADI: {b[:12].hex()}"
+
+    # 2) imginfo
+    try:
+        c, t = http(f"{base}/api/vd/imginfo", "POST", {"names": [name]}, H)
+        d = json.loads(t)
+        f = (d.get("files") or {}).get(name)
+        print("imginfo:", json.dumps(f, ensure_ascii=False)[:300])
+    except Exception as e:
+        print("imginfo XATO:", repr(e)[:200])
+        f = None
+
+    # 3) img baytlari + deshifrlash (ilovadagi AES-128-CTR, counter=0)
+    ok = False
+    if f and f.get("key"):
+        try:
+            req = urllib.request.Request(f"{base}/api/vd/img/{enc(name)}", headers={**H, "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                eb = r.read()
+            print(f"img: HTTP 200, {len(eb)} bayt (size={f.get('size')})")
+            if f.get("size") and len(eb) != int(f["size"]):
+                print(f"  XATO: o'lcham mos emas ({len(eb)} != {f['size']})")
+            env2 = {**os.environ, "K": f.get("key", "")}
+            r2 = subprocess.run(
+                ["openssl", "enc", "-d", "-aes-128-ctr", "-K", env2["K"], "-iv", "0"],
+                input=eb, capture_output=True)
+            if r2.returncode == 0:
+                print("  deshifrlash:", magic(r2.stdout))
+                ok = r2.stdout[:3] == b"\xff\xd8\xff" or r2.stdout[:4] == b"\x89PNG\r\n\x1a\n"
+            else:
+                print("  deshifrlash XATO:", r2.stderr.decode(errors="replace")[:200])
+        except urllib.error.HTTPError as e:
+            print(f"img XATO: HTTP {e.code}", e.read()[:200])
+        except Exception as e:
+            print("img XATO:", repr(e)[:200])
+    else:
+        print("  vd tizimida fayl YO'Q (imginfo bo'sh/null) — ilova fallback'ga o'tadi")
+
+    # 4) Fallback: /api/image/<nom>?tma= (oddiy bayt)
+    for b2 in (base, "https://uz.arumediatv.com"):
+        try:
+            req = urllib.request.Request(f"{b2}/api/image/{enc(name)}?tma={tk}", headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                bb = r.read()
+            print(f"fallback {b2}: HTTP 200, {len(bb)} bayt —", magic(bb))
+        except urllib.error.HTTPError as e:
+            print(f"fallback {b2} XATO: HTTP {e.code}", e.read()[:150])
+        except Exception as e:
+            print(f"fallback {b2} XATO:", repr(e)[:150])
+
+    print("XULOSA:", "vd zanjiri ISHLAYDI" if ok else "vd zanjiri UZILDI — yuqoridagi qadamlardan birida")
+
+
 def cmd_sql(q):
     d = bridge("sqlq", {"q": q})
     print(json.dumps(d, ensure_ascii=False)[:4000])
@@ -1172,6 +1305,8 @@ if __name__ == "__main__":
         cmd_imgprobe(a1)
     elif mode == "sessprobe":
         cmd_sessprobe(a1)
+    elif mode == "tmaprobe":
+        cmd_tmaprobe(a1)
     elif mode == "sql":
         cmd_sql(a1)
     elif mode == "sqlall":
