@@ -144,7 +144,34 @@ chiqindi baytlarni har doim magic bytes bilan tekshirish.
 
 ---
 
+## 11. AniBla yuklovchi "chat not found" (2026-12-10)
+
+**Muammo:** "Yuklash #238" (Laputa, 3 GB) saytdan yuklab olingach
+`Telegram: HTTP 400 Bad Request: chat not found` bilan o'lgan (3 urinish).
+
+**Sabab:** Ilova uchun (`target` bor) ishlarda xom video Bot API orqali
+`tool/anibla/botup.enc` ichidagi kanalga 20 MiB qismlarda yuklanadi
+(`botparts.creds`). Bu faylda MAIN kanal (-1005935278142) turardi —
+xom (kodlanmangan) fayllar esa alohida kanalga ketishi kerak.
+
+**Tuzatish:** `botup.enc` 2-qatori `-1005993866155` ga almashtirildi
+(bot tokeni o'zgarmadi). `botparts.creds()` bilan tekshirildi: creds OK.
+
+**Kanal taqsimoti:**
+- Kodlangan tayyor fayllar -> `-1005935278142` (`ci/TG_CHANNEL_ID`,
+  `ci/VD_CHANNEL_ID`, worker TG_CHANNEL_ID/VD_CHANNEL_ID vars).
+- Kodlash uchun xom (kodlanmangan) 20 MiB qismlar -> `-1005993866155`
+  (`tool/anibla/botup.enc`).
+
+**Qoida:** Kanal ID ikki joyda: `ci/TG_CHANNEL_ID` (tayyor fayllar) va
+`tool/anibla/botup.enc` (xom qismlar). Kanal o'zgarsa IKKALASI ham
+tekshirilishi shart. `botup.enc` ochilmasa yuklovchi umuman ishga
+tushmaydi (`creds None`).
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
+
 
 
 1. **Ochirish/yozishdan oldin tekshir** — bazada nima borini SELECT bilan ko'r.
