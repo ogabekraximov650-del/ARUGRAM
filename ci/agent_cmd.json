@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"UPDATE anime_db SET translator_id=1 WHERE id=14\", \"SELECT id,name,translator_id FROM anime_db WHERE id=14 LIMIT 1\", \"SELECT id,state FROM anibla_jobs WHERE target LIKE '14/%' LIMIT 3\"]", "ts": 88}
+{"mode": "sqlall", "arg1": "[\"SELECT id,name,photo_url,translator_id FROM anime_db ORDER BY id LIMIT 30\", \"SELECT anime_id,season_id,bolim_id,nomi FROM season_db WHERE nomi LIKE '%Laputa%' LIMIT 5\", \"SELECT id,target,state FROM anibla_jobs WHERE id>=230 LIMIT 10\"]", "ts": 89}
