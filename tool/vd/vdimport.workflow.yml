@@ -1,0 +1,42 @@
+name: VD import (qayta kodlashsiz)
+
+# AniPeak kabi TAYYOR videolarni `vd` omborga qo'shadi: yuklab olish -> yangi kalit ->
+# `epizod_db` qatori (bridge `epadd`) -> 18 MiB shifrlangan bo'laklar R2 ga.
+# Telegram'ga `vdstore.yml` saqlaydi (worker o'zi uyg'otadi). IKKINCHI akkauntda ishlaydi.
+# Spec: `tool/vd/import.py` (IMPORT_SPEC env).
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: 'JSON: [{"url","name","anime","season","ep","quality","title"?,"intros"?[]}]'
+        required: true
+
+concurrency:
+  group: arumediatv-vdimport
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      API_BASE: ${{ secrets.API_BASE || 'https://arumediatv.uzcom.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Python paketlari
+        run: pip install --no-cache-dir cryptography
+
+      - name: Import
+        env:
+          ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+          IMPORT_SPEC: ${{ github.event.inputs.spec }}
+        run: python3 tool/vd/import.py

@@ -91,8 +91,10 @@ FILES["tool/bdrive/chunk.py"] = HERE.parent / "bdrive" / "chunk.py"
 # Video ombori `vd` (18 MiB shifrlangan bo'laklar): migratsiya (`vdmig.yml`) va R2 -> Telegram saqlovchi (`vdstore.yml`) — ALOHIDA workflow'lar.
 FILES[".github/workflows/vdmig.yml"] = HERE.parent / "vd" / "vdmig.workflow.yml"
 FILES[".github/workflows/vdstore.yml"] = HERE.parent / "vd" / "vdstore.workflow.yml"
-for _n in ("vdlib.py", "mig.py", "store.py"):
+for _n in ("vdlib.py", "mig.py", "store.py", "import.py"):
     FILES[f"tool/vd/{_n}"] = HERE.parent / "vd" / _n
+# Tayyor videolarni qayta kodlashsiz qo'shish (AniPeak): ALOHIDA workflow `vdimport.yml`.
+FILES[".github/workflows/vdimport.yml"] = HERE.parent / "vd" / "vdimport.workflow.yml"
 
 # ARUDRIVE qabul boti (Telegram -> R2): ALOHIDA workflow `tgbot.yml` (cron har 5 daqiqada, bir vaqtda BITTA run).
 FILES[".github/workflows/tgbot.yml"] = HERE.parent / "tgbot" / "tgbot.workflow.yml"

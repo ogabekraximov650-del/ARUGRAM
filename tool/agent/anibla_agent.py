@@ -1561,6 +1561,36 @@ if __name__ == "__main__":
         body = json.loads(a1)
         d = bridge(body.get("act") or "", body)
         print("== act", json.dumps(d, ensure_ascii=False)[:1500])
+    elif mode == "vdimport":
+        # Ikkinchi akkauntdagi (`aniraxuzuser/avtoencode`) `vdimport.yml` ni ishga tushirib kuzatadi.
+        tok = os.environ.get("GH2", "")
+        if not tok:
+            raise SystemExit("GH2 bo'sh — gh2.enc ochilmadi")
+        repo = os.environ.get("GH2_REPO", "aniraxuzuser/avtoencode")
+        g = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+        c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/vdimport.yml/dispatches",
+                    "POST", body={"ref": "main", "inputs": {"spec": a1}}, headers=g)
+        print(f"dispatch -> HTTP {c}")
+        if c not in (201, 204):
+            raise SystemExit("dispatch ishlamadi")
+        run_id = 0
+        for _ in range(24):
+            time.sleep(10)
+            c, t = http(f"https://api.github.com/repos/{repo}/actions/workflows/vdimport.yml/runs?per_page=1", headers=g)
+            runs = json.loads(t).get("workflow_runs") or []
+            if not runs:
+                continue
+            r0 = runs[0]
+            run_id = r0["id"]
+            print(f"run {run_id}: {r0['status']} / {r0.get('conclusion')}")
+            if r0.get("status") == "completed":
+                break
+        if not run_id:
+            raise SystemExit("run topilmadi")
+        c, t = http(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs", headers=g)
+        for j in json.loads(t).get("jobs") or []:
+            for st in j.get("steps") or []:
+                print(f"  {st.get('name')}: {st.get('status')}/{st.get('conclusion')}")
     elif mode == "peakadd":
         # a1 = JSON — anime(lar) + bo'lim(lar) yaratish (posterlar vd omborga)
         cmd_peakadd(json.loads(a1))
