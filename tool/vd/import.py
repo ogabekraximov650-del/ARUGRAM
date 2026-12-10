@@ -69,8 +69,16 @@ def download(url, dst):
     return n
 
 
+def file_name(it):
+    # Ilova qoidasi: `ep_<anime>_<bo'lim>_<qism>_<sifat>p_<vaqt>.mp4` — Telegram'da bo'laklar
+    # `vid_720p_<anime>_<bo'lim>_<qism>` deb nomlanadi (worker `doc_stem`).
+    if it.get("name"):
+        return it["name"]
+    return f"ep_{it['anime']}_{it['season']}_{it['ep']}_{it['quality']}_{int(time.time() * 1000)}.mp4"
+
+
 def one(it, tmp):
-    name = it["name"]
+    name = file_name(it)
     dst = Path(tmp) / ("vd_" + name)
     print(f"== {name}: yuklanmoqda -> {it['url'][:100]}", flush=True)
     n = download(it["url"], dst)
