@@ -25,7 +25,7 @@ from pyrogram import Client
 API = os.environ["API_BASE"].rstrip("/")
 TOKEN = "".join(os.environ["ENCODE_TOKEN"].split())
 SESSION = str(Path(__file__).resolve().parent / "pyro_session")
-DRY = os.environ.get("DRY_RUN", "") not in ("", "0")
+DRY = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes", "y")
 MAX_DELETE = int(os.environ.get("MAX_DELETE", "200000"))
 
 
@@ -66,7 +66,9 @@ async def main() -> int:
     counts = plan.get("counts", {})
     log("baza holati:", json.dumps(counts, ensure_ascii=False))
     if plan.get("failed"):
-        log(f"DIQQAT: worker'da {plan['failed']} ta SQL buyruq xato berdi — loglarni tekshiring")
+        log(f"DIQQAT: worker'da {plan['failed']} ta SQL buyruq xato berdi:")
+        for e in plan.get("failed_sqls", []):
+            log(f"  - {e}")
     chans = plan.get("channels", [])
     total = sum(len(c.get("m", [])) for c in chans)
     log(f"kanal xabarlari: {total} ta ({len(chans)} kanal)")
