@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT anime_id,epizod_id,epizod_number,LENGTH(COALESCE(q360_vd_ids,''))+LENGTH(COALESCE(q480_vd_ids,''))+LENGTH(COALESCE(q720_vd_ids,'')) AS vd_len,COALESCE(url_360,url_480,url_720,url','') AS url FROM epizod_db WHERE anime_id IN (14,15) LIMIT 5\"]", "ts": 151}
+{"mode": "sql", "arg1": "SELECT anime_id,epizod_id,epizod_number,COALESCE(q360_vd_ids,'') AS v360,COALESCE(q480_vd_ids,'') AS v480,COALESCE(q720_vd_ids,'') AS v720 FROM epizod_db WHERE anime_id IN (14,15) LIMIT 5", "ts": 152}
