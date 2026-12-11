@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"UPDATE encode_jobs SET state='cancelled' WHERE state='error'\"}, {\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS n FROM encode_jobs GROUP BY state LIMIT 10\"}]", "ts": 167}
+{"mode": "sqlall", "arg1": "[\"SELECT state,COUNT(*) AS n FROM anibla_jobs GROUP BY state LIMIT 10\", \"SELECT target,attempts,state,queued_at FROM anibla_jobs WHERE state='running' LIMIT 10\"]", "ts": 168}
