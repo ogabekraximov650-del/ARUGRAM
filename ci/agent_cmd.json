@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"SELECT state, COUNT(*) AS c FROM anibla_jobs GROUP BY state LIMIT 10\"},{\"act\":\"sqlq\",\"q\":\"SELECT anime_id, COUNT(*) AS tot, SUM(url_360p!='') AS q360, SUM(url_720p!='') AS q720 FROM epizod_db WHERE anime_id IN (17,18) GROUP BY anime_id LIMIT 2\"}]", "ts": 201}
+{"mode": "peakqueue", "arg1": "8dbf601a-c921-4bca-ae70-fc54c1d11de5", "arg2": "17/", "arg3": "48-104", "ts": 202}
