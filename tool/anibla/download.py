@@ -459,13 +459,20 @@ def download_ffmpeg(url, out, live, audio=""):
     t0 = time.time()
     last_log = 0.0
     cur_t = size = 0
+    last_prog_t = time.time()  # oxirgi haqiqiy taraqqiyot (watchdog)
+    STALL = float(os.environ.get("DL_STALL", "300"))  # 5 daqiqa o'zgarmasa — qotgan
     for line in p.stdout:
         k, _, v = line.strip().partition("=")
         if k == "out_time_us" and v.isdigit():
+            if int(v) / 1e6 > cur_t:
+                last_prog_t = time.time()
             cur_t = int(v) / 1e6
         elif k == "total_size" and v.isdigit():
             size = int(v)
         elif k == "progress":
+            if time.time() - last_prog_t > STALL:
+                p.kill()
+                raise RuntimeError(f"yuklash qotdi — {STALL:.0f} s davomida taraqqiyot yo'q (0.0% ga tushib qolgan havola)")
             el = time.time() - t0
             pct = cur_t * 100 / total if total else 0
             eta = el * (100 - pct) / pct if pct > 0.5 else 0
