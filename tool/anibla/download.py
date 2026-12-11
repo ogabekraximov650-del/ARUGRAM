@@ -233,11 +233,19 @@ class Live:
 
 
 def playlist_duration(url):
-    """Variant playlist'idagi bo'laklar uzunligi (soniya)."""
+    """Playlist bo'laklarining umumiy uzunligi (soniya); playlist bo'lmasa 0.
+
+    UZ: ilgari `r.read()` bilan BUTUN javob o'qilardi — to'g'ridan-to'g'ri MP4
+    (AniPeak) bo'lsa video to'liq xotiraga tushardi va foiz hech qachon
+    hisoblanmasdi. Endi avval faqat bosh qism tekshiriladi.
+    EN: probe the head only; a direct MP4 is not a playlist (returns 0.0).
+    """
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            text = r.read().decode(errors="replace")
+        head = head_text(url)
+        if b"#EXTM3U" not in head[:64]:
+            return 0.0
+        text = (head.decode(errors="replace") if len(head) < 8192
+                else fetch(url).decode(errors="replace"))
         return sum(float(m) for m in re.findall(r"#EXTINF:([\d.]+)", text))
     except Exception as e:  # noqa: BLE001
         log("playlist:", e)
@@ -280,10 +288,59 @@ def fetch_retry(url, tries=4):
     raise err
 
 
+def head_text(url, limit=8192):
+    """Manzilning FAQAT boshidagi `limit` bayt.
+
+    UZ: AniPeak to'g'ridan-to'g'ri MP4 beradi — avval `fetch()` butun videoni
+    xotiraga o'qib olardi (progresssiz, fayl ikki marta yuklanardi va foiz
+    0.0% da qotardi). Endi bosh qism o'qiladi, qolganini ffmpeg o'zi oladi.
+    EN: read only the first `limit` bytes so a direct MP4 is never pulled into memory.
+    """
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read(limit)
+
+
+def head_size(url):
+    """Fayl hajmi (bayt) — foizni HAJMDAN hisoblash uchun. Aniqlanmasa 0.
+
+    UZ: playlist bo'lmasa (to'g'ridan-to'g'ri MP4) foiz vaqt emas, hajm bo'yicha
+    hisoblanadi — aks holda holat xabari abadiy "0.0%" ko'rsatardi.
+    EN: content length for direct files (HEAD, then one-byte Range fallback).
+    """
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA}, method="HEAD")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            n = int(r.headers.get("Content-Length") or 0)
+            if n > 0:
+                return n
+    except Exception as e:  # noqa: BLE001
+        log("HEAD:", e)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=0-0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            cr = r.headers.get("Content-Range") or ""
+            n = int(cr.rsplit("/", 1)[1]) if "/" in cr and cr.rsplit("/", 1)[1].isdigit() else 0
+            if n > 0:
+                return n
+    except Exception as e:  # noqa: BLE001
+        log("Range:", e)
+    return 0
+
+
 def segments(url):
     """Variant playlist'idagi bo'laklar: [(to'liq manzil, uzunlik)].
     Shifrlangan (EXT-X-KEY), fMP4 (EXT-X-MAP) yoki bayt oralig'i bo'lsa — None
-    (unda ffmpeg o'zi yuklaydi)."""
+    (unda ffmpeg o'zi yuklaydi). Playlist EMAS (to'g'ridan-to'g'ri MP4) bo'lsa —
+    ham None, lekin butun fayl o'qilmaydi (faqat bosh qism tekshiriladi)."""
+    try:
+        head = head_text(url)
+    except Exception as e:  # noqa: BLE001
+        log("playlist:", e)
+        return None
+    if b"#EXTM3U" not in head[:64]:
+        log(f"  playlist emas (to'g'ridan-to'g'ri fayl): {url.split('?')[0][-60:]}")
+        return None
     text = fetch_retry(url).decode(errors="replace")
     if any(t in text for t in ("#EXT-X-KEY", "#EXT-X-MAP", "#EXT-X-BYTERANGE", "#EXT-X-STREAM-INF")):
         return None
@@ -309,7 +366,8 @@ def download(url, out, live):
     playlist (worker `#EXT-X-MEDIA` dan tanlaydi), video bo'laklari ichidagi
     ovoz esa boshqa til (ruscha). Shunda video faqat videosi bilan, ovoz esa
     alohida playlistdan olinadi.
-    Playlist g'ayrioddiy bo'lsa — eski usul (ffmpeg o'zi, bitta oqim)."""
+    Playlist g'ayrioddiy bo'lsa yoki manzil to'g'ridan-to'g'ri fayl (AniPeak
+    MP4) bo'lsa — ffmpeg o'zi yuklaydi; foiz HAJMDAN hisoblanadi."""
     vurl, _, aurl = url.partition("\n")
     vurl, aurl = vurl.strip(), aurl.strip()
     try:
@@ -320,10 +378,15 @@ def download(url, out, live):
         vsegs = asegs = None
     if not vsegs or asegs is None:
         log("parallel yuklab bo'lmaydi — ffmpeg o'zi yuklaydi")
+        # To'g'ridan-to'g'ri fayl (MP4) bo'lsa hajm oldindan olinadi: holat
+        # xabaridagi foiz hajmdan hisoblanadi (davomiylik noma'lum bo'lsa ham).
+        size_total = head_size(vurl)
+        if size_total:
+            log(f"  fayl hajmi: {size_total / 1048576:.1f} MB")
         # Ulanish vaqtinchalik uzilsa (timeout) 3 martagacha qayta uriniladi.
         for i in range(3):
             try:
-                return download_ffmpeg(vurl, out, live, aurl)
+                return download_ffmpeg(vurl, out, live, aurl, size_total)
             except RuntimeError as e:
                 if i == 2:
                     raise
@@ -435,11 +498,17 @@ def probe_host(url):
         return f" [server {host}:{port} ga GitHub serveridan ulanib bo'lmadi: {e}]"
 
 
-def download_ffmpeg(url, out, live, audio=""):
+def download_ffmpeg(url, out, live, audio="", size_total=0):
     """HLS -> mp4 (qayta kodlamasdan). ffmpeg `-progress` dan foiz.
-    `audio` — alohida ovoz playlisti (bo'lsa, videoning ichki ovozi o'rniga)."""
+
+    `audio` — alohida ovoz playlisti (bo'lsa, videoning ichki ovozi o'rniga).
+    `size_total` — fayl hajmi (to'g'ridan-to'g'ri MP4 uchun): davomiylik
+    noma'lum bo'lsa foiz shundan hisoblanadi, aks holda xabar "0.0%" da qotardi."""
     total = playlist_duration(url)
-    log(f"  yuklanmoqda: {url} ({hms(total)})")
+    if not total:
+        size_total = size_total or head_size(url)
+    dur = hms(total) if total else "davomiyligi noma'lum (to'g'ridan-to'g'ri fayl)"
+    log(f"  yuklanmoqda: {url} ({dur})")
     cmd = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "warning", "-progress", "pipe:1",
            "-user_agent", UA, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10", "-rw_timeout", "30000000",
            "-i", url] + (["-user_agent", UA, "-i", audio, "-map", "0:v:0", "-map", "1:a:0"] if audio
@@ -460,7 +529,11 @@ def download_ffmpeg(url, out, live, audio=""):
     last_log = 0.0
     cur_t = size = 0
     last_prog_t = time.time()  # oxirgi haqiqiy taraqqiyot (watchdog)
+    last_size_t = time.time()  # oxirgi marta bayt kelgan vaqt (0 bayt tekshiruvi)
     STALL = float(os.environ.get("DL_STALL", "300"))  # 5 daqiqa o'zgarmasa — qotgan
+    # Manzil umuman javob bermasa (o'lgan/eski AniPeak havolasi): bayt kelmaydi —
+    # 5 daqiqa kutmasdan tezroq to'xtatamiz, navbat behuda band bo'lmasin.
+    NOSTART = float(os.environ.get("DL_NOSTART", "90"))
     for line in p.stdout:
         k, _, v = line.strip().partition("=")
         if k == "out_time_us" and v.isdigit():
@@ -468,22 +541,46 @@ def download_ffmpeg(url, out, live, audio=""):
                 last_prog_t = time.time()
             cur_t = int(v) / 1e6
         elif k == "total_size" and v.isdigit():
+            if int(v) > size:
+                last_prog_t = last_size_t = time.time()
             size = int(v)
         elif k == "progress":
-            if time.time() - last_prog_t > STALL:
+            now = time.time()
+            el = now - t0
+            if now - last_prog_t > STALL:
                 p.kill()
-                raise RuntimeError(f"yuklash qotdi — {STALL:.0f} s davomida taraqqiyot yo'q (0.0% ga tushib qolgan havola)")
-            el = time.time() - t0
-            pct = cur_t * 100 / total if total else 0
-            eta = el * (100 - pct) / pct if pct > 0.5 else 0
+                raise RuntimeError(f"yuklash qotdi — {STALL:.0f} s davomida taraqqiyot yo'q (havola javob bermayapti)")
+            if size == 0 and now - last_size_t > NOSTART:
+                p.kill()
+                raise RuntimeError(f"manzildan {NOSTART:.0f} s ichida bir bayt ham kelmadi — havola o'lgan bo'lishi mumkin"
+                                   + probe_host(url))
             sp = size / max(el, 0.1) / 1048576
-            est = f" (~{size / 1048576 * 100 / pct:.0f} MB bo'ladi)" if pct > 3 else ""
-            live.send(f"⬇️ Saytdan yuklab olinmoqda\n{bar(pct)} {pct:.1f}%\n"
-                      f"{size / 1048576:.1f} MB{est} · {sp:.2f} MB/s\n"
-                      f"o'tdi {hms(el)} · qoldi ~{hms(eta)}")
-            if time.time() - last_log >= 10:
-                last_log = time.time()
-                log(f"saytdan {pct:.1f}% · {size / 1048576:.1f} MB · {sp:.2f} MB/s · {hms(cur_t)}/{hms(total)}")
+            # Foiz: playlist davomiyligi bo'lsa vaqtdan, aks holda (to'g'ridan-to'g'ri
+            # MP4) hajmdan. Ikkalasi ham noma'lum bo'lsa — foizsiz ko'rsatamiz.
+            pct = -1.0
+            if total > 0:
+                pct = cur_t * 100 / total
+            elif size_total > 0:
+                pct = size * 100 / size_total
+            if pct >= 0:
+                pct = min(pct, 100.0)
+                eta = el * (100 - pct) / pct if pct > 0.5 else 0
+                if total > 0:
+                    est = f" (~{size / 1048576 * 100 / pct:.0f} MB bo'ladi)" if pct > 3 else ""
+                    body = f"{size / 1048576:.1f} MB{est} · {sp:.2f} MB/s"
+                else:
+                    body = f"{size / 1048576:.1f} / {size_total / 1048576:.1f} MB · {sp:.2f} MB/s"
+                live.send(f"⬇️ Saytdan yuklab olinmoqda\n{bar(pct)} {pct:.1f}%\n"
+                          f"{body}\n"
+                          f"o'tdi {hms(el)} · qoldi ~{hms(eta)}")
+                logline = f"saytdan {pct:.1f}% · {size / 1048576:.1f} MB · {sp:.2f} MB/s"
+            else:
+                live.send(f"⬇️ Saytdan yuklab olinmoqda\n{size / 1048576:.1f} MB · {sp:.2f} MB/s\n"
+                          f"o'tdi {hms(el)}")
+                logline = f"saytdan {size / 1048576:.1f} MB · {sp:.2f} MB/s"
+            if now - last_log >= 10:
+                last_log = now
+                log(logline + (f" · {hms(cur_t)}/{hms(total)}" if total else ""))
     code = p.wait()
     reader.join(timeout=5)
     if code != 0 or not out.exists() or out.stat().st_size == 0:
