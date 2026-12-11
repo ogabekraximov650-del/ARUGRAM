@@ -873,6 +873,10 @@ def cmd_requeue(jid):
         try: msg = json.loads(m).get('msg', '')
         except Exception: msg = m[:300]
         print(f"kick: HTTP {c} {msg}")
+        try:
+            lt = json.loads(m).get('log_tail') or ''
+            if lt: print("LOG_TAIL:", lt[-1200:])
+        except Exception: pass
     except Exception as e:
         print("kick XATO:", repr(e)[:200])
 
