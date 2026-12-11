@@ -1320,6 +1320,19 @@ def cmd_peakadd(spec):
 
     a1 = {"name","poster","tr":[[tr_id,"NOM"],...],"season":{...}}
     """
+    if spec.get("anime_id"):
+        # MAVJUD animega YANGI BO'LIM (masalan serial ichidagi film): anime yozuvi
+        # yaratilmaydi, faqat bo'lim posteri + bo'lim ma'lumoti qo'shiladi.
+        p_season = _vd_poster(spec["poster"], "season")
+        print("== bo'lim posteri:", p_season)
+        body = dict(spec["season"])
+        body.update({"anime_id": str(int(spec["anime_id"])), "photo_url": p_season,
+                     "tarjimon": spec.get("tarjimon", "")})
+        d = bridge("season", body)
+        print("bo'lim:", json.dumps(d, ensure_ascii=False)[:400])
+        if not d.get("ok"):
+            raise SystemExit("bo'lim qo'shilmadi")
+        return
     p_anime = _vd_poster(spec["poster"], "anime")
     print("== anime posteri:", p_anime)
     p_season = _vd_poster(spec["poster"], "season")
