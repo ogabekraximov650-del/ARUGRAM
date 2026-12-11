@@ -1,1 +1,1 @@
-{"mode": "kick", "ts": 218}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"SELECT id,state,attempts,target FROM anibla_jobs WHERE state='running' LIMIT 3\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,state,attempts,target,queued_at FROM anibla_jobs WHERE target='17/1/48' LIMIT 3\"}]", "ts": 219}
