@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT anime_id,epizod_id,COALESCE(url_360,'') AS u360,COALESCE(url_480,'') AS u480,COALESCE(url_720,'') AS u720 FROM epizod_db WHERE anime_id IN (14,15) LIMIT 5", "ts": 154}
+{"mode": "sql", "arg1": "SELECT anime_id,COALESCE(url_360p,'') AS u360,COALESCE(url_480p,'') AS u480,COALESCE(url_720p,'') AS u720,COALESCE(url_1080p,'') AS u1080 FROM epizod_db WHERE anime_id IN (14,15) LIMIT 5", "ts": 155}
