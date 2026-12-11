@@ -988,9 +988,16 @@ pub(crate) async fn pick_video(env: &Env, uuid: &str, group: &str, h: i64) -> st
     let vids = episode_videos(env, uuid).await?;
     let g = group.trim().to_uppercase();
     let usable = |v: &&Vid| !v.u.is_empty() && v.u.starts_with("http");
-    let mut cands: Vec<&Vid> = vids.iter().filter(|v| usable(v) && (g.is_empty() || v.g == g)).collect();
+    let cands: Vec<&Vid> = vids.iter().filter(|v| usable(v) && (g.is_empty() || v.g == g)).collect();
     if cands.is_empty() {
-        cands = vids.iter().filter(usable).collect();
+        // Guruh so'ralgan bo'lsa, boshqa tildagi videoga O'TMAYMIZ: aks holda sub dub deb
+        // qayta yuklanib, qism ikki marta qo'shilardi.
+        let have: Vec<String> = vids.iter().map(|v| v.g.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        return Err(if g.is_empty() {
+            "bu qismda video yo'q (hali yuklanmagan)".to_string()
+        } else {
+            format!("bu qismda {g} video yo'q (mavjud: {})", have.join(", "))
+        });
     }
     let v = cands.iter().find(|v| h > 0 && v.h == h)
         .or_else(|| cands.iter().max_by_key(|v| v.h))

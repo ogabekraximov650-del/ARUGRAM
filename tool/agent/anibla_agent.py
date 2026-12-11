@@ -1602,8 +1602,12 @@ if __name__ == "__main__":
             for aid, grp in ((sub, "HSUB"), (dub, "DUB")):
                 if not aid:
                     continue
-                r = bridge("queue", {"target": f"{aid}/1/{num}",
-                                     "anipeak": {"uuid": e.get("uuid") or "", "group": grp, "h": 0}})
+                try:
+                    r = bridge("queue", {"target": f"{aid}/1/{num}",
+                                         "anipeak": {"uuid": e.get("uuid") or "", "group": grp, "h": 0}})
+                except Exception as ex:  # noqa: BLE001
+                    bad.append(f"{num}/{grp}: {ex}")
+                    continue
                 if r.get("ok"):
                     ok_n += 1
                 else:
