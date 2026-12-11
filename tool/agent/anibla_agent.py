@@ -869,7 +869,7 @@ def cmd_requeue(jid):
     # Runner'ni uyg'otish (deploy-worker'dagi kick bilan bir xil)
     try:
         c, t = http(f"{API_BASE.rstrip('/')}/api/anibla/kick", "POST", {}, {"X-Encode-Token": ET})
-        print(f"kick: HTTP {c} {t[:150] if isinstance(t, str) else t[:150].decode(errors='replace')}")
+        print(f"kick: HTTP {c} {t[-400:] if isinstance(t, str) else t[-400:].decode(errors='replace')}")
     except Exception as e:
         print("kick XATO:", repr(e)[:200])
 
