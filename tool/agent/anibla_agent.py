@@ -967,6 +967,73 @@ def cmd_imgtest(name):
     print(f"vdbin -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
 
 
+UA_BROWSER = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/126.0 Safari/537.36")
+
+
+def net_get(url):
+    """Xom GET (kod 200 bo'lmasa ham javob qaytadi) — tashqi saytni tekshirish uchun."""
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA_BROWSER, "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.9",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            return r.status, r.geturl(), dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, url, dict(e.headers), e.read()
+    except Exception as e:  # noqa: BLE001
+        return 0, url, {}, str(e).encode()
+
+
+def net_dig(txt):
+    """Matndan API izlari: hostlar, /api/ yo'llar, kalit so'zlar."""
+    seen = {}
+    for pat, name in [
+        (r"""<script[^>]+src=["']([^"']+)["']""", "script"),
+        (r"https?://[a-zA-Z0-9._-]+/api[a-zA-Z0-9._/-]*", "api-url"),
+        (r"(/api/[a-zA-Z0-9._/-]{2,40})", "api-path"),
+        (r"https?://(?:api|cdn|backend|gw|gate)[a-zA-Z0-9._-]{3,40}", "api-host"),
+        (r"https?://[a-zA-Z0-9._-]+\.(?:workers\.dev|vercel\.app|netlify\.app|onrender\.com)", "host"),
+    ]:
+        found = list(dict.fromkeys(re.findall(pat, txt)))
+        seen[name] = found[:12]
+    for k in ("__NEXT_DATA__", "__NUXT__", "graphql", "supabase", "firebase", "tmdb",
+              "anilist", "consumet", "anilist.co", "gogoanime", "zoro", "hianime"):
+        if k.lower() in txt.lower():
+            seen.setdefault("kw", []).append(k)
+    for k, v in seen.items():
+        print(f"{k}: {v}")
+
+
+def cmd_netprobe(url, deep=""):
+    """Tashqi saytni tekshirish (tarmoq faqat Actions runner'da ochiq).
+
+    UZ: sahifa javobi (kod/tur/hajm) + API izlari; `deep` berilsa — o'sha manzil
+    (masalan JS bundle) ham tekshiriladi.
+    """
+    code, final, hdr, body = net_get(url)
+    ct = hdr.get("Content-Type", "")
+    print(f"URL: {url}\nFINAL: {final}\nHTTP {code}  {ct or '?'}  {len(body)} bayt")
+    txt = body.decode(errors="replace")
+    is_js = url.endswith(".js") or "javascript" in ct.lower()
+    if "json" in ct.lower() or txt[:1] in "{[":
+        print("JSON:", txt[:2500])
+        return
+    if is_js:
+        print("JS:", txt[:400])
+        net_dig(txt)
+        return
+    t = re.search(r"<title[^>]*>(.*?)</title>", txt, re.S | re.I)
+    print("TITLE:", (t.group(1).strip()[:120] if t else ""))
+    net_dig(txt)
+    print("HTML:", " ".join(txt[:600].split()))
+    if deep:
+        c2, f2, h2, b2 = net_get(deep if deep.startswith("http") else urllib.parse.urljoin(final, deep))
+        print(f"\nDEEP {deep} -> HTTP {c2} {h2.get('Content-Type', '?')} {len(b2)} bayt")
+        net_dig(b2.decode(errors="replace"))
+
+
 def cmd_apiget(path):
     # Ommaviy API yo'lini xom ko'rish (masalan /api/translators) — kesh/holat tashxisi.
     c, t = http(API_BASE.rstrip("/") + path)
@@ -1536,6 +1603,9 @@ if __name__ == "__main__":
         cmd_chk(a1, a2)
     elif mode == "scan":
         cmd_scan(a1)
+    elif mode == "netprobe":
+        # Tashqi saytni tekshirish: netprobe <url> [deep-url]
+        cmd_netprobe(a1, a2)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":
