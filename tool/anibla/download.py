@@ -845,6 +845,10 @@ def on_cancel(signum, frame):
     os._exit(0)
 
 
+# ONE=1 — bitta run FAQAT BITTA video yuklaydi (encode workflowlari kabi);
+# navbatda yana ish bo'lsa workflow "Davom ettirish" qadami o'zi yangi run ochadi.
+ONE = os.environ.get("ONE", "") == "1"
+
 async def main():
     global CURRENT
     import pyrogram.utils
@@ -858,7 +862,7 @@ async def main():
         # Kanal Pyrogram peer keshida bo'lsin.
         async for _ in app.get_dialogs():
             pass
-        while time.time() - T0 < START_BUDGET:
+        while time.time() - T0 < START_BUDGET and not (ONE and done >= 1):
             job = claim()
             if not job:
                 break
@@ -869,6 +873,11 @@ async def main():
             finally:
                 CURRENT = None
     log(f"Run tugadi: {done} ta video.")
+    # Workflow'ga ish bajarilganini bildirish ("Davom ettirish" qadami uchun).
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as fh:
+            fh.write(f"worked={'1' if done else '0'}\n")
 
 
 if __name__ == "__main__":
