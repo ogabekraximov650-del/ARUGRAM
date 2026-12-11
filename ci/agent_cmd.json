@@ -1,1 +1,1 @@
-{"mode": "sqlq", "arg1": "SELECT target, state, attempts FROM anibla_jobs WHERE target LIKE '16/1/%' ORDER BY target LIMIT 26", "ts": 141}
+{"mode": "sql", "arg1": "SELECT target, state, attempts FROM anibla_jobs WHERE target LIKE '16/1/%' ORDER BY target LIMIT 26", "ts": 142}
