@@ -328,3 +328,26 @@ Tashqi CDN havolani hech qachon ilova uchun photo_url qilib yozma — ilova ko'r
 5. **Xatolarni shu faylga yozib borish** — xato + tuzatish + qoida.
 6. **Faqat main branchga push**, encode tokenni kod/secretga yozmaslik (faqat shifrlangan
    fayllar: `*.enc`).
+
+## 16. AniPeak havola muammosi — sentinel + claim paytida yangi havola (2026-12-11)
+
+**Muammo**: AniPeak havolalari vaqtinchalik (~2-3 soat). `queue` act navbatga tushish
+paytida havolani olib qo'yardi; ish navbatda kutib turganda havola o'lib qolar edi.
+17/1/48 (job 369) 3+ soat qotib qolganining asl sababi shu — havola eskirgan,
+yuklovchi 0.0% da qotgan.
+
+**Yechim**:
+1. `worker/src/bridge.rs` `queue` act: anipeak berilsa endi havola OLINMAYDI —
+   sentinel yoziladi: `anipeak://<uuid>|<group>|<h>`. Navbatga qo'yish tezlashdi
+   (104 qism uchun alohida API chaqiruv yo'q).
+2. `worker/src/anibla.rs` `claim`: job olinganda `url` `anipeak://` bilan boshlansa
+   `anipeak::pick_video` bilan YANGI havola olinadi; xato bo'lsa job `error` +
+   keyingi ishga o'tadi. Commit `7ca2d970`, deploy success.
+3. Mavjud 83 ta navbat ishi (17/1/48-104, 18/1/1-26) bitta acts run'da
+   `UPDATE anibla_jobs SET url='anipeak://<uuid>|HSUB|0'` bilan sentinelga
+   o'tkazildi. Tekshiruv: `COUNT(*) url LIKE 'anipeak://%'` = 83 ✅.
+
+**Qoidalar**:
+- AniPeak havolasini hech qachon DB'da saqlamang — faqat sentinel; yangi havola
+  faqat claim paytida olinadi.
+- AniPeak'da fasl tanlashda `max(seasons, key=count)` (axlat "-fasl" 404 muammosi).
