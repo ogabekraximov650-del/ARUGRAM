@@ -210,7 +210,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         // Admin panelidagi qiymat — "Davom etmoqda"
         // (`add_season_screen.dart` -> `_holatlar`).
         return rows
-            .where((s) => ['Davom etmoqda', 'Ongoing'].contains('${s['holati'] ?? ''}'.trim()))
+            .where((s) => '${s['holati'] ?? ''}'.trim() == 'Davom etmoqda')
             .toList();
 
       case _Tab.tugallangan:

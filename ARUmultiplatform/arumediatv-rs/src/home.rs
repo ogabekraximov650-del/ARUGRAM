@@ -971,7 +971,7 @@ impl Home {
                     v.retain(|s| s.views > 0);
                     v.sort_by(|a, b| b.views.cmp(&a.views));
                 }
-                4 => v.retain(|s| s.status == "Davom etmoqda" || s.status == "Ongoing"),
+                4 => v.retain(|s| s.status == "Davom etmoqda"),
                 5 => v.retain(|s| s.status == "Tugallangan"),
                 6 => v.retain(|s| s.kind == "FILM"),
                 7 => v.retain(|s| s.kind == "OVA"),
