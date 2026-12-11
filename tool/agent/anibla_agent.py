@@ -1162,16 +1162,17 @@ def cmd_tgclean():
     from pyrogram import Client
     api_id = 0
     import sqlite3
-    sess = "tool/agent/tg_session"
+    sess = "tg_session"
     try:
-        c = sqlite3.connect(f"file:{sess}.session?mode=ro", uri=True)
+        c = sqlite3.connect("file:tool/agent/tg_session.session?mode=ro", uri=True)
         api_id = int(c.execute("SELECT api_id FROM sessions").fetchone()[0] or 0)
+        c.close()
     except Exception:
         pass
     api_id = api_id or int(os.environ["TG_API_ID"])
 
     async def main():
-        app = Client(sess, api_id=api_id, api_hash=os.environ["TG_API_HASH"], no_updates=True)
+        app = Client(sess, api_id=api_id, api_hash=os.environ["TG_API_HASH"], workdir="tool/agent", no_updates=True)
         await app.start()
         ok_n = 0
         for i in range(0, len(ids), 100):
