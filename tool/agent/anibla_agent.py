@@ -1025,6 +1025,19 @@ def cmd_netprobe(url, deep=""):
     ct = hdr.get("Content-Type", "")
     print(f"URL: {url}\nFINAL: {final}\nHTTP {code}  {ct or '?'}  {len(body)} bayt")
     txt = body.decode(errors="replace")
+    if deep.startswith("re:"):
+        # deep = "re:[pattern, ...]" — javobdan mos qatorlarni chiqaradi (iz qidirish).
+        pats = json.loads(deep[3:]) if deep[3:].strip().startswith("[") else [deep[3:]]
+        for p in pats:
+            try:
+                ms = list(dict.fromkeys(re.findall(p, txt)))
+            except re.error as e:
+                print(f"RE {p} -> xato: {e}")
+                continue
+            print(f"RE {p} -> {len(ms)}")
+            for m in ms[:18]:
+                print("   ", m[:150])
+        return
     is_js = url.endswith(".js") or "javascript" in ct.lower()
     if "json" in ct.lower() or txt[:1] in "{[":
         print("JSON:", txt[:2500])

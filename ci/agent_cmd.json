@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "[\"https://aniwaves.org/api/\", \"https://aniwaves.org/api/anime\", \"https://aniwaves.org/wp-json/\", \"https://aniwaves.org/sitemap.xml\", \"https://aniwaves.org/robots.txt\", \"https://aniwaves.org/search?q=naruto\", \"https://aniwaves.org/anime/naruto\"]", "ts": 224}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "re:[\"(?:src|href)=[\\\"\\\\']?([^\\\"\\\\' >]+\\\\.js)\", \"(https?://[a-zA-Z0-9.-]+)\", \"(/_next/[^\\\"\\\\' >]+)\", \"api[a-zA-Z0-9._/-]{0,30}\"]", "ts": 225}
