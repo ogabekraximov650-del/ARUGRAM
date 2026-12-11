@@ -1320,6 +1320,11 @@ def cmd_peakadd(spec):
 
     a1 = {"name","poster","tr":[[tr_id,"NOM"],...],"season":{...}}
     """
+    if isinstance(spec, list):
+        # Ro'yxat: har bo'lim ketma-ket qo'shiladi (navbat tartibi o'zgarmaydi).
+        for sp in spec:
+            cmd_peakadd(sp)
+        return
     if spec.get("anime_id"):
         # MAVJUD animega YANGI BO'LIM (masalan serial ichidagi film): anime yozuvi
         # yaratilmaydi, faqat bo'lim posteri + bo'lim ma'lumoti qo'shiladi.
@@ -1332,6 +1337,17 @@ def cmd_peakadd(spec):
         print("bo'lim:", json.dumps(d, ensure_ascii=False)[:400])
         if not d.get("ok"):
             raise SystemExit("bo'lim qo'shilmadi")
+        # Filmning o'zini navbatga qo'yish (anipeak_uuid berilgan bo'lsa).
+        ap = (spec.get("anipeak_uuid") or "").strip()
+        tgt = (spec.get("queue_target") or "").strip()
+        if ap and tgt:
+            eps = bridge("peak_episodes", {"uuid": ap}).get("episodes") or []
+            if not eps:
+                print(f"!! {tgt}: AniPeak'da qism topilmadi")
+                return
+            q = bridge("queue", {"target": tgt,
+                                "anipeak": {"uuid": eps[0].get("uuid") or "", "group": "HSUB", "h": 0}})
+            print(f"navbat [{tgt}]:", json.dumps(q, ensure_ascii=False)[:300])
         return
     p_anime = _vd_poster(spec["poster"], "anime")
     print("== anime posteri:", p_anime)
