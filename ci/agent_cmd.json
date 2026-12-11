@@ -1,1 +1,1 @@
-{"mode":"sqlall","arg1":"[\"SELECT anime_id, season_id, COUNT(*) AS n FROM epizod_db WHERE anime_id=17 GROUP BY anime_id, season_id LIMIT 5\", \"SELECT id, target, state FROM anibla_jobs WHERE target LIKE '17/%' ORDER BY id DESC LIMIT 12\"]","ts":48}
+{"mode":"sqlall","arg1":"[\"SELECT COUNT(*) AS n FROM anibla_jobs WHERE target LIKE '16/%' LIMIT 1\", \"SELECT COUNT(*) AS n FROM anibla_jobs WHERE target LIKE '17/%' LIMIT 1\", \"SELECT id, name, translator_id FROM anime_db WHERE name LIKE 'Youkai%' LIMIT 5\"]","ts":49}
