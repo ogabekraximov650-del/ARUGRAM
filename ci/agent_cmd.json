@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "re:[\"href=\\\"(/[^\\\"#]{2,60})\\\"\"]", "ts": 227}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "raw", "ts": 228}

@@ -1038,6 +1038,11 @@ def cmd_netprobe(url, deep=""):
             for m in ms[:18]:
                 print("   ", m[:150])
         return
+    if deep == "raw":
+        # Xom javob: bosh va oxirgi bo'lak (sahifa tuzilishini ko'rish uchun).
+        print("HEAD:", " ".join(txt[:1800].split()))
+        print("TAIL:", " ".join(txt[-1800:].split()))
+        return
     is_js = url.endswith(".js") or "javascript" in ct.lower()
     if "json" in ct.lower() or txt[:1] in "{[":
         print("JSON:", txt[:2500])
