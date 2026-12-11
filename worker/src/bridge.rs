@@ -334,13 +334,16 @@ async fn queue(env: &Env, b: &Value) -> Result<Response> {
         Some(n) => *n,
         None => encbot_numbers(env, a, s).await.iter().max().copied().unwrap_or(0) + 1,
     };
-    // Manzil: AniPeak (yangi olinadi) yoki tayyor `url`.
+    // Manzil: AniPeak (SENTINEL — claim paytida YANGI olinadi) yoki tayyor `url`.
+    // AniPeak havolalari VAQTINCHALIK: navbatda 2-3 soat turib qolsa o'lib qoladi
+    // (48-qism shu sabab 0.0 MB/s da qotgan edi). Shu sabab bu yerda havola
+    // olinmaydi — `anibla::claim` uni ishga olish paytida o'zi yangilaydi.
     let (url, qlabel) = if let Some(ap) = b.get("anipeak") {
         let uuid = ap["uuid"].as_str().unwrap_or("").trim();
         if uuid.is_empty() {
             return json_resp(&json!({"error": "anipeak.uuid kerak"}), 400);
         }
-        anipeak::pick_video(env, uuid, ap["group"].as_str().unwrap_or(""), jint(ap, "h")).await?
+        (format!("anipeak://{uuid}|{}|{}", ap["group"].as_str().unwrap_or("").trim(), jint(ap, "h")), String::new())
     } else {
         let u = b["url"].as_str().unwrap_or("").trim().to_string();
         if !u.starts_with("http") {

@@ -2239,6 +2239,26 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
             let Some(got) = first_row(&got) else {
                 continue;
             };
+            // AniPeak havolasi VAQTINCHALIK — claim paytida YANGISI olinadi
+            // (navbatda 2-3 soat turib qolsa o'lib qoladi; 48-qism shu sabab
+            // 0.0 MB/s da qotgan edi). Sentinel: `anipeak://<uuid>|<group>|<h>`.
+            let mut job_url = job["url"].as_str().unwrap_or("").to_string();
+            if let Some(rest) = job_url.strip_prefix("anipeak://") {
+                let mut pp = rest.splitn(3, '|');
+                let uuid = pp.next().unwrap_or("").to_string();
+                let group = pp.next().unwrap_or("").to_string();
+                let h: i64 = pp.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+                match anipeak::pick_video(env, &uuid, &group, h).await {
+                    Ok((fresh, _)) => job_url = fresh,
+                    Err(e) => {
+                        let _ = turso_exec(env,
+                            "UPDATE anibla_jobs SET state='error', runner='', lease_until=0, error=? WHERE id=?",
+                            vec![TursoArg::text(&format!("AniPeak manzili olinmadi: {e}")), TursoArg::int(id)]).await;
+                        edit_status(env, &job, "⚠️ AniPeak'da manzil topilmadi — navbatdan o'tkazib yuborildi.").await;
+                        continue;
+                    }
+                }
+            }
             // Yuklash boshlandi: jonli holat uchun chat OXIRIGA yangi xabar (eski
             // "navbatga qo'shildi" xabari yuqorida qolib ketadi va ko'rinmaydi).
             let chat = jint(&job, "chat");
@@ -2275,7 +2295,7 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
                 }
             }
             return ok(json!({"channel": tg_channel_id(env), "job": {
-                "id": id, "url": job["url"], "caption": job["caption"], "file_name": job["file_name"],
+                "id": id, "url": job_url, "caption": job["caption"], "file_name": job["file_name"],
                 "chat": chat, "status_msg": status,
                 "target": job["target"],
                 "app_label": app_label, "app_n": app_n,
