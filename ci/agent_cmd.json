@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/sitemap.xml", "arg2": "raw", "ts": 232}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/anime-sitemap.xml", "arg2": "re:[\"(https://aniwaves\\\\.org/[^<]{2,80})\"]", "ts": 233}
