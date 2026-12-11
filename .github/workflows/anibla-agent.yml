@@ -79,6 +79,18 @@ jobs:
           rm -f tool/agent/tg_session.session tool/agent/tg_session.session-journal
           rm -f tool/agent/tgclean_ids.json
 
+      - name: Natija (annotatsiya)
+        # UZ: Log ham, artefakt ham o'qilmaydigan holat uchun: chiqish annotatsiyaga
+        # yoziladi (GitHub check-run annotations API orqali o'qiladi).
+        if: always()
+        run: |
+          [ -f ci/agent_out.txt ] || exit 0
+          n=0
+          fold -w 3000 -s ci/agent_out.txt | head -10 | while IFS= read -r line; do
+            n=$((n + 1))
+            echo "::error file=ci/agent_out.txt,line=$n,title=natija-$n::$line"
+          done
+
       - name: Natija (artefakt)
         # UZ: Agent chiqishi artefaktga yoziladi — log 403 bo'lsa ham natijani o'qish uchun.
         if: always()
