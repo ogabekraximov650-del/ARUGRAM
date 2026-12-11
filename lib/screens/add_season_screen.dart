@@ -17,7 +17,7 @@ import '../services/image_cache.dart';
 const String API_BASE = kApiBase;
 
 const List<String> _turlar = ['TV', 'FILM', 'OVA'];
-const List<String> _holatlar = ['Davom etmoqda', 'Tugallangan'];
+const List<String> _holatlar = ['Ongoing', 'Completed', 'Davom etmoqda', 'Tugallangan'];
 
 /// "Yangi bo'lim qo'shish" oynasi — season_db uchun.
 class AddSeasonScreen extends StatefulWidget {

@@ -8,9 +8,12 @@ use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-const GENRES: [&str; 37] = [
+const GENRES: [&str; 74] = [
     "Bolalar uchun", "Detektiv", "Drama", "Ekshen", "Etti", "Fantastika", "Fantaziya", "G'ayrioddiy", "Garem", "Harbiy", "Iblislar", "Ish", "Jang san'ati", "Jangari", "Komediya", "Kosmos", "Kundalik hayot", "Maktab", "Mashinalar",
     "Mexa", "Musiqiy", "O'yinlar", "O'zga dunyo", "Psixologik", "Qo'rqinchli", "Romantika", "Sarguzasht", "Sehr", "Shafqatsizlik", "Sir", "Sport", "Super kuch", "Syodze", "Syonen", "Tarixiy", "Tragediya", "Triller",
+    "Action", "Adventure", "Cars", "Comedy", "Demons", "Detective", "Family", "Fantasy", "Game", "Harem", "Historical", "Horror", "Isekai",
+    "Kids", "Magic", "Martial Arts", "Mecha", "Military", "Music", "Mystery", "Parody", "Psychological", "Romance", "Samurai", "School", "Sci-Fi",
+    "Seinen", "Shoujo", "Shounen", "Slice of Life", "Space", "Sports", "Super Power", "Supernatural", "Thriller", "Tragedy", "Vampire",
 ];
 const QUALS: [&str; 4] = ["360p", "480p", "720p", "1080p"];
 const A_BACK: &str = "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z";
@@ -797,7 +800,7 @@ impl Home {
         let num = |k: &str| State::new(Some(iv(&initial, k)).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default());
         let genres: Vec<String> = sv(&initial, "janri").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
         let turi = Some(sv(&initial, "turi")).filter(|t| ["TV", "FILM", "OVA"].contains(&t.as_str())).unwrap_or_else(|| "TV".into());
-        let holati = Some(sv(&initial, "holati")).filter(|t| ["Davom etmoqda", "Tugallangan"].contains(&t.as_str())).unwrap_or_else(|| "Davom etmoqda".into());
+        let holati = Some(sv(&initial, "holati")).filter(|t| ["Ongoing", "Completed", "Davom etmoqda", "Tugallangan"].contains(&t.as_str())).unwrap_or_else(|| "Davom etmoqda".into());
         let f = Rc::new(SeasonForm {
             anime_id,
             bolim: num("bolim_id"),
@@ -889,7 +892,7 @@ impl Home {
         kids.push(self.segmented(&["TV", "FILM", "OVA"], &f.turi));
         kids.push(gap_box(0.0, 16.0));
         kids.push(tx("Holat", 14.0, Color::WHITE).bold().margin_each(0.0, 0.0, 0.0, 8.0));
-        kids.push(self.segmented(&["Davom etmoqda", "Tugallangan"], &f.holati));
+        kids.push(self.segmented(&["Ongoing", "Completed", "Davom etmoqda", "Tugallangan"], &f.holati));
         kids.push(gap_box(0.0, 16.0));
         kids.push(gfield(field(&f.tavsif), "Tavsif"));
         kids.push(gap_box(0.0, 24.0));
