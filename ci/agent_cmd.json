@@ -1,1 +1,1 @@
-{"mode":"acts","arg1":"[{\"act\": \"epdel\", \"anime_id\": 14, \"season_id\": 1}, {\"act\": \"epdel\", \"anime_id\": 15, \"season_id\": 1}, {\"act\": \"queue\", \"target\": \"14/1/1\", \"anipeak\": {\"uuid\": \"811eb25d-2edc-43fe-8b27-4898462d4679\", \"group\": \"HSUB\", \"h\": 0}}, {\"act\": \"queue\", \"target\": \"15/1/1\", \"anipeak\": {\"uuid\": \"811eb25d-2edc-43fe-8b27-4898462d4679\", \"group\": \"DUB\", \"h\": 0}}]","ts":38}
+{"mode":"peakdiscover","arg1":"Youkai Ningen Bem","ts":40}
