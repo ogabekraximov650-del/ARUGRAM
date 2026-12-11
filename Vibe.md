@@ -262,6 +262,39 @@ kanalda chiqindi). Orfannlarni davriy tozalash (`tgclean`) kerak.
 
 ---
 
+## 15. Bem (anime 16) to'liq tozalash va qayta navbatga qo'yish (2026-12-11)
+
+**Muammo:** Bem qismlarini AniPeak'dan qayta navbatga qo'yganda yuklovchi
+`Series not found (HTTP 404)` bilan o'lgan. Sabab: foydalanuvchi "kanal o'zgargan"
+deb aytdi — AniPeak'da fasllar ro'yxatida AXLAT fasl paydo bo'lgan.
+
+**Tashxis:**
+- `peak_seasons` 2 ta fasl qaytardi:
+  - `95321695-...` — "-fasl" (nomlanmagan, count=2) → `peak_episodes` unga **404**;
+  - `b496d9a4-...` — "1-fasl" (count=26) → HAQIQIY fasl.
+- `cmd_peakq`/`cmd_peakspeed` doim `seasons[0]`ni olib axlat faslga tushibdi.
+- Qiziq: qidiruv item uuid ham `b496d9a4` — serial uuid 1-fasl bilan bir xil.
+
+**Tuzatish:**
+1. `anibla_agent.py`: `peakq`/`peakspeed` endi eng KO'P qismli faslni tanlaydi
+   (`max(seasons, key=count)`).
+2. `season` act orqali 16/1 bo'limini qayta yaratish (tavsif AniPeak synopsisdan,
+   studiya Dai-Ichi Douga, 1968, TV, Completed) — original spec git tarixdan
+   (`c9b69065`) olindi.
+3. `peakqueue a1=b496d9a4, a2="16/", a3="1-26"` → **26/26 navbatga qo'yildi, XATOSIZ**.
+4. `ci/ENCODE_PAUSE` 0 qilindi — kodlash qayta ishga tushdi.
+5. Kanal tasdiqlandi: `ci/TG_CHANNEL_ID` va `ci/VD_CHANNEL_ID` = `-1005935278142`
+   (kodlangan fayllar), xom qismlar `botup.enc` = `-1005993866155`.
+
+**Qoida:**
+- `peak_seasons` natijasida `seasons[0]`ga ishonib bo'lmaydi — axlat "-fasl"
+  bo'lishi mumkin. Har doim eng ko'p qismli (count) faslni tanla.
+- Agent rejimlari: top-level rejim `sql` (sqlq faqat bridge act nomi).
+- Kodlashni to'xtatgan bo'lsa (`ENCODE_PAUSE=1`), navbat tozalangach 0 qilishni
+  unutma.
+
+---
+
 ## Umumiy qoidalar (har bir ishda)
 
 
