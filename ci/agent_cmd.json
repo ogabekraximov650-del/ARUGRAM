@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/sitemap.xml", "arg2": "re:[\"(/watch/[^<\\\"]{2,70})\", \"(sitemap[a-z0-9._/-]{0,30})\"]", "ts": 231}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/sitemap.xml", "arg2": "raw", "ts": 232}
