@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,target,state,attempts FROM anibla_jobs WHERE target='17/1/48' LIMIT 1", "ts": 170}
+{"mode": "sql", "arg1": "SELECT id,target,state,attempts,error,queued_at FROM anibla_jobs WHERE target='17/1/48' LIMIT 1", "ts": 171}
