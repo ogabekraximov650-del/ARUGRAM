@@ -1556,6 +1556,22 @@ if __name__ == "__main__":
         # a1 = qism uuid — xom data (intro/opening vaqtlari)
         d = bridge("peak_ep", {"uuid": a1 or ""})
         print("== data:", json.dumps(d.get("data") or d, ensure_ascii=False)[:5000])
+    elif mode == "peakeps":
+        # a1 = fasl uuid — qismlar ro'yxati (raqam | nom | uuid)
+        d = bridge("peak_episodes", {"uuid": a1 or ""})
+        eps = d.get("episodes") or []
+        print(f"== qismlar: {len(eps)}")
+        for e in eps:
+            print(f"  {e.get('number')} | {e.get('title')} | {e.get('uuid')}")
+    elif mode == "peakseries":
+        # a1 = serial uuid — janrlar, studiya, turi, synopsis
+        d = bridge("peak_series", {"uuid": a1 or ""})
+        v = d.get("data") or {}
+        print("== nom:", v.get("name"), "|", v.get("name_en"), "|", v.get("year"))
+        print("== janrlar:", [g.get("name") for g in (v.get("genres") or [])])
+        print("== studiya:", [g.get("name") for g in (v.get("studios") or [])])
+        print("== turi:", (v.get("type") or {}).get("name"))
+        print("== synopsis:", (v.get("synopsis") or "")[:1200])
     elif mode == "acts":
         # a1 = JSON ro'yxat — ketma-ket bridge amallari (har biri {"act": ...}).
         for it in json.loads(a1):

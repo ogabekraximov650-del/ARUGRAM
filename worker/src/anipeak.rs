@@ -1005,6 +1005,12 @@ pub(crate) async fn videos_raw(env: &Env, ep_uuid: &str) -> std::result::Result<
     Ok(v["data"]["videos"].clone())
 }
 
+/// Bridge uchun: serialning XOM `data` obyekti (janrlar, studiya, turi, synopsis).
+pub(crate) async fn series_raw(env: &Env, uuid: &str) -> std::result::Result<Value, String> {
+    let v = get(env, &format!("api/series/show/{}", enc(uuid)), true).await?;
+    Ok(v["data"].clone())
+}
+
 /// Bridge uchun: qismning XOM `data` obyekti (intro/opening vaqtlari shu yerda).
 pub(crate) async fn episode_raw(env: &Env, ep_uuid: &str) -> std::result::Result<Value, String> {
     let v = get(env, &format!("api/episode/show/{}", enc(ep_uuid)), true).await?;
