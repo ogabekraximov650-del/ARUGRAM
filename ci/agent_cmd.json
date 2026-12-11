@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "452", "ts": 208}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"SELECT id,state,attempts,target,queued_at,substr(error,1,90) AS err FROM anibla_jobs WHERE target='17/1/48' LIMIT 10\"}, {\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS c FROM anibla_jobs GROUP BY state LIMIT 6\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,state,attempts,target FROM anibla_jobs WHERE state='queued' ORDER BY queued_at ASC LIMIT 5\"}]", "ts": 209}
