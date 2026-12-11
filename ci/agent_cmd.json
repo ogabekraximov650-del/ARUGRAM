@@ -1,1 +1,1 @@
-{"mode":"sqlall","arg1":"[\"SELECT anime_id, epizod_id, url_720p, size_720p, q720_vd_chunks, length(q720_vd_ids) AS ids720, url_480p, size_480p, q480_vd_chunks, length(q480_vd_ids) AS ids480 FROM epizod_db WHERE anime_id IN (14,15) LIMIT 5\"]","ts":35}
+{"mode":"act","arg1":"{\"act\": \"peak_video\", \"uuid\": \"811eb25d-2edc-43fe-8b27-4898462d4679\"}","ts":36}
