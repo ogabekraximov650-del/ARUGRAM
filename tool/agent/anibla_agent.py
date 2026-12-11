@@ -1563,6 +1563,8 @@ if __name__ == "__main__":
         print(f"== qismlar: {len(eps)}")
         for e in eps:
             print(f"  {e.get('number')} | {e.get('title')} | {e.get('uuid')}")
+        if a2:
+            print("== sql:", json.dumps(bridge("sqlq", {"q": a2}), ensure_ascii=False)[:1200])
     elif mode == "peakseries":
         # a1 = serial uuid — janrlar, studiya, turi, synopsis
         d = bridge("peak_series", {"uuid": a1 or ""})

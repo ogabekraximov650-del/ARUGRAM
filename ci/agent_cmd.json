@@ -1,1 +1,1 @@
-{"mode":"peakseries","arg1":"b496d9a4-0d75-47be-97f4-d9f3f7f21e88","ts":41}
+{"mode":"peakeps","arg1":"b496d9a4-0d75-47be-97f4-d9f3f7f21e88","arg2":"SELECT anime_id, season_id, bolim_id, nomi, yili, turi, holati, studio, janri, tarjimon, davlat, yosh FROM season_db WHERE anime_id=14 LIMIT 1","ts":42}
