@@ -9,12 +9,17 @@ import { icon, appBar, bindAppBar, bindTap, toast, confirmDialog, spinner, C } f
 import { fileOf, toJpeg, uploadImage } from './admin-util.js';
 import { openAdminEpisodes } from './admin-episodes.js';
 
-const JANRLAR = ['Bolalar uchun', 'Detektiv', 'Drama', 'Ekshen', 'Etti', 'Fantastika', 'Fantaziya', "G'ayrioddiy", 'Garem', 'Harbiy',
+const JANRLAR_UZ = ['Bolalar uchun', 'Detektiv', 'Drama', 'Ekshen', 'Etti', 'Fantastika', 'Fantaziya', "G'ayrioddiy", 'Garem', 'Harbiy',
   'Iblislar', 'Ish', "Jang san'ati", 'Jangari', 'Komediya', 'Kosmos', 'Kundalik hayot', 'Maktab', 'Mashinalar', 'Mexa', 'Musiqiy',
   "O'yinlar", "O'zga dunyo", 'Psixologik', "Qo'rqinchli", 'Romantika', 'Sarguzasht', 'Sehr', 'Shafqatsizlik', 'Sir', 'Sport',
   'Super kuch', 'Syodze', 'Syonen', 'Tarixiy', 'Tragediya', 'Triller'];
+const JANRLAR_EN = ['Action', 'Adventure', 'Cars', 'Comedy', 'Demons', 'Detective', 'Drama', 'Family', 'Fantasy', 'Game',
+  'Harem', 'Historical', 'Horror', 'Isekai', 'Kids', 'Magic', 'Martial Arts', 'Mecha', 'Military', 'Music', 'Mystery',
+  'Parody', 'Psychological', 'Romance', 'Samurai', 'School', 'Sci-Fi', 'Seinen', 'Shoujo', 'Shounen', 'Slice of Life',
+  'Space', 'Sports', 'Super Power', 'Supernatural', 'Thriller', 'Tragedy', 'Vampire'];
+const JANRLAR = Array.from(new Set([...JANRLAR_UZ, ...JANRLAR_EN]));
 const TURLAR = ['TV', 'FILM', 'OVA'];
-const HOLATLAR = ['Davom etmoqda', 'Tugallangan'];
+const HOLATLAR = ['Ongoing', 'Completed', 'Davom etmoqda', 'Tugallangan'];
 
 export function openAdminSeasons(anime) {
   push((el) => {
