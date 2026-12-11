@@ -1304,8 +1304,9 @@ def cmd_peakq(q, ep_num):
     seasons = d.get("seasons") or []
     if not seasons:
         raise SystemExit("fasl topilmadi")
-    sl = seasons[0]
-    print(f"fasl: {sl.get('label')} uuid={sl['uuid']}")
+    # "-fasl" kabi nomlanmagan/axlat fasllar 404 beradi — eng ko'p qismli faslni tanlaymiz.
+    sl = max(seasons, key=lambda s: s.get("count") or 0)
+    print(f"fasl: {sl.get('label')} uuid={sl['uuid']} (qismlar={sl.get('count')})")
     d = bridge("peak_episodes", {"uuid": sl["uuid"]})
     eps = d.get("episodes") or d.get("items") or []
     if not eps:
@@ -1326,7 +1327,7 @@ def cmd_peakspeed(q, ep_num):
         raise SystemExit("topilmadi")
     it = items[0]
     d = bridge("peak_seasons", {"uuid": it["uuid"]})
-    sl = (d.get("seasons") or [None])[0]
+    sl = max((d.get("seasons") or [None]), key=lambda s: (s or {}).get("count") or 0)
     d = bridge("peak_episodes", {"uuid": sl["uuid"]})
     eps = d.get("episodes") or d.get("items") or []
     n = int(ep_num or 1)
