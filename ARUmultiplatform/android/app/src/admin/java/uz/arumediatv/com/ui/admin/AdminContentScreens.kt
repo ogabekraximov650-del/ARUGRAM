@@ -105,6 +105,9 @@ val GENRES = listOf(
     "Bolalar uchun", "Detektiv", "Drama", "Ekshen", "Etti", "Fantastika", "Fantaziya", "G'ayrioddiy", "Garem", "Harbiy", "Iblislar", "Ish",
     "Jang san'ati", "Jangari", "Komediya", "Kosmos", "Kundalik hayot", "Maktab", "Mashinalar", "Mexa", "Musiqiy", "O'yinlar", "O'zga dunyo",
     "Psixologik", "Qo'rqinchli", "Romantika", "Sarguzasht", "Sehr", "Shafqatsizlik", "Sir", "Sport", "Super kuch", "Syodze", "Syonen", "Tarixiy", "Tragediya", "Triller",
+    "Action", "Adventure", "Cars", "Comedy", "Demons", "Detective", "Family", "Fantasy", "Game", "Harem", "Historical", "Horror", "Isekai",
+    "Kids", "Magic", "Martial Arts", "Mecha", "Military", "Music", "Mystery", "Parody", "Psychological", "Romance", "Samurai", "School", "Sci-Fi",
+    "Seinen", "Shoujo", "Shounen", "Slice of Life", "Space", "Sports", "Super Power", "Supernatural", "Thriller", "Tragedy", "Vampire",
 )
 
 private val card = RoundedCornerShape(16.dp)
@@ -655,7 +658,7 @@ fun AdminSeasonEditScreen(animeId: Long, initial: JSONObject?, onBack: () -> Uni
     var rejissyor by remember { mutableStateOf(jstr(initial, "rejissyor")) }
     var yosh by remember { mutableStateOf(initial?.optInt("yosh")?.takeIf { it > 0 }?.toString().orEmpty()) }
     var turi by remember { mutableStateOf(jstr(initial, "turi").takeIf { it in listOf("TV", "FILM", "OVA") } ?: "TV") }
-    var holati by remember { mutableStateOf(jstr(initial, "holati").takeIf { it in listOf("Davom etmoqda", "Tugallangan") } ?: "Davom etmoqda") }
+    var holati by remember { mutableStateOf(jstr(initial, "holati").takeIf { it in listOf("Ongoing", "Completed", "Davom etmoqda", "Tugallangan") } ?: "Davom etmoqda") }
     val genres = remember { mutableStateListOf<String>().also { l -> jstr(initial, "janri").split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { if (it !in l) l.add(it) } } }
     var photo by remember { mutableStateOf(fileNameOfUrl(jstr(initial, "photo_url"))) }
     var busy by remember { mutableStateOf(false) }
@@ -687,7 +690,7 @@ fun AdminSeasonEditScreen(animeId: Long, initial: JSONObject?, onBack: () -> Uni
         Segmented(listOf("TV", "FILM", "OVA"), turi) { turi = it }
         Spacer(Modifier.height(16.dp))
         SectionLabel("Holat"); Spacer(Modifier.height(8.dp))
-        Segmented(listOf("Davom etmoqda", "Tugallangan"), holati) { holati = it }
+        Segmented(listOf("Ongoing", "Completed", "Davom etmoqda", "Tugallangan"), holati) { holati = it }
         Spacer(Modifier.height(16.dp))
         GlassField(tavsif, { tavsif = it }, "Tavsif", AruIcons.DescriptionOutline, maxLines = 4)
         Spacer(Modifier.height(24.dp))
