@@ -737,6 +737,19 @@ def claim():
     return Job(r) if r.get("job") else None
 
 
+def start_heartbeat(job_id):
+    """Har 5 daqiqada ijara (lease) yangilanadi — uzoq yuklashda job boshqa
+    run tomonidan qayta claim bo'lib ketmasin. Ijara hozir 20 daqiqa."""
+    def beat():
+        while True:
+            time.sleep(300)
+            try:
+                api("lease", {"runner": RUNNER, "id": job_id})
+            except Exception:
+                pass  # vaqtinchalik tarmoq xatosi — keyingi urinishda
+    threading.Thread(target=beat, daemon=True).start()
+
+
 async def process(app, job):
     live = Live(job)
     shutil.rmtree(WORK, ignore_errors=True)
@@ -744,6 +757,7 @@ async def process(app, job):
     out = WORK / "video.mp4"
     thumb = WORK / "thumb.jpg"
     log(f"#{job.id}: {job.caption.replace(chr(10), ' | ')} (urinish {job.attempt}, run {RUNNER})")
+    start_heartbeat(job.id)
     try:
         if not job.channel:
             raise Fatal("yopiq kanal (TG_CHANNEL_ID) worker'da sozlanmagan")

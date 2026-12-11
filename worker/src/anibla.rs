@@ -1714,7 +1714,7 @@ pub(crate) const DDL: [&str; 3] = [
 pub(crate) const BOT_PARTS_DDL: &str = "CREATE TABLE IF NOT EXISTS bot_parts (file_name TEXT PRIMARY KEY, fid TEXT NOT NULL)";
 
 /// Bitta video uchun ijara (run o'lsa shundan keyin qayta olinadi).
-const LEASE_MS: i64 = 130 * 60 * 1000;
+const LEASE_MS: i64 = 20 * 60 * 1000;
 const MAX_ATTEMPTS: i64 = 3;
 
 /// Navbatda ish bo'lsa-yu, uni hech kim ishlamayotgan bo'lsa — `anibla.yml`
@@ -2303,6 +2303,20 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
             }}));
         }
         return ok(json!({"none": true}));
+    }
+
+    // Yurak urishi: runner yuklash davomida ijara (lease) yangilaydi — aks holda
+    // uzoq yuklash 20 daqiqada boshqa run tomonidan qayta claim bo'lib qoladi.
+    if path == "/api/anibla/lease" {
+        let runner = b["runner"].as_str().unwrap_or("").trim().to_string();
+        let id = jint(&b, "id");
+        if runner.is_empty() || id <= 0 {
+            return json_resp(&json!({"error": "runner/id"}), 400);
+        }
+        turso_exec(env,
+            "UPDATE anibla_jobs SET lease_until=? WHERE id=? AND runner=? AND state='running'",
+            vec![TursoArg::int(now_ms() + LEASE_MS), TursoArg::int(id), TursoArg::text(&runner)]).await?;
+        return ok_nostore(json!({"ok": true}));
     }
 
     // Jonli holat: holat xabarini tahrirlaydi (bazaga tegmaydi).
