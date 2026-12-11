@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"UPDATE anibla_jobs SET state='queued', attempts=0, lease_until=0, runner='' WHERE id IN (369,370) AND state<>'done'\"},{\"act\":\"sqlq\",\"q\":\"SELECT id,target,state FROM anibla_jobs WHERE state='running' OR (id IN (369,370)) LIMIT 5\"}]", "ts": 199}
+{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"SELECT id,target,state FROM anibla_jobs WHERE target LIKE '17/1/4%' OR target LIKE '17/1/5%' LIMIT 12\"},{\"act\":\"sqlq\",\"q\":\"SELECT COUNT(*) AS c FROM anibla_jobs WHERE state='queued' LIMIT 1\"}]", "ts": 200}
