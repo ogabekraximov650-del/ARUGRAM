@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,name,photo_url FROM anime_db ORDER BY id DESC LIMIT 12", "ts": 146}
+{"mode": "sqlall", "arg1": "[\"SELECT anime_id,season_id,bolim_id,nomi FROM season_db WHERE anime_id IN (14,15) LIMIT 10\", \"SELECT anime_id,COUNT(*) AS eps,MIN(epizod_number) AS mn,MAX(epizod_number) AS mx FROM epizod_db WHERE anime_id IN (14,15) GROUP BY anime_id LIMIT 5\", \"SELECT id,translator_id FROM anime_db WHERE id IN (14,15) LIMIT 5\"]", "ts": 147}
