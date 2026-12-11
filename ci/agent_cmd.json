@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT * FROM encode_jobs WHERE state='error' LIMIT 2", "ts": 166}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"UPDATE encode_jobs SET state='cancelled' WHERE state='error'\"}, {\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS n FROM encode_jobs GROUP BY state LIMIT 10\"}]", "ts": 167}
