@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/filter/?keyword=naruto", "arg2": "re:[\"(https?://[a-zA-Z0-9.-]{4,40})\", \"(\\\\.m3u8|\\\\.mp4|vidsrc|embedsito|consumet|tmdb|anilist|megacloud|plyr)\"]", "ts": 230}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/sitemap.xml", "arg2": "re:[\"(/watch/[^<\\\"]{2,70})\", \"(sitemap[a-z0-9._/-]{0,30})\"]", "ts": 231}
