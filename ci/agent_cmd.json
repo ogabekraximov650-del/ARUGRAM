@@ -1,1 +1,1 @@
-{"mode": "peakseries", "arg1": "b496d9a4-0d75-47be-97f4-d9f3f7f21e88", "ts": 137}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"SELECT id,name FROM anime_db WHERE id=16 LIMIT 1\"}, {\"act\": \"sqlq\", \"q\": \"SELECT anime_id,season_id,bolim_id,nomi FROM season_db WHERE anime_id=16 LIMIT 10\"}]", "ts": 138}
