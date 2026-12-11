@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"peak_search\", \"q\": \"Attack No. 1\", \"page\": 1}]", "ts": 214}
+{"mode": "acts", "arg1": "[{\"act\": \"peak_search\", \"q\": \"Attack No.1 (1969)\", \"page\": 1}, {\"act\": \"sqlq\", \"q\": \"SELECT id,target,url FROM anibla_jobs WHERE target='17/1/61' LIMIT 1\"}]", "ts": 215}
