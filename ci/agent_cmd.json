@@ -1,1 +1,1 @@
-{"mode": "peakeps", "arg1": "d59e4e5f-14ca-4370-bd5c-2f268e1e29b7", "ts": 176}
+{"mode": "sql", "arg1": "SELECT id,target,url FROM anibla_jobs WHERE state IN ('queued','running') AND (target LIKE '17/%' OR target LIKE '18/%') LIMIT 200", "ts": 177}
