@@ -1561,6 +1561,8 @@ if __name__ == "__main__":
         d = bridge("peak_episodes", {"uuid": a1 or ""})
         eps = d.get("episodes") or []
         print(f"== qismlar: {len(eps)}")
+        if eps:
+            print("== namuna qism:", json.dumps(eps[0], ensure_ascii=False)[:400])
         for e in eps:
             print(f"  {e.get('number')} | {e.get('title')} | {e.get('uuid')}")
         if a2:
