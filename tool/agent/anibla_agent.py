@@ -1012,6 +1012,15 @@ def cmd_netprobe(url, deep=""):
     UZ: sahifa javobi (kod/tur/hajm) + API izlari; `deep` berilsa — o'sha manzil
     (masalan JS bundle) ham tekshiriladi.
     """
+    if url.strip().startswith("["):
+        for u in json.loads(url)[:14]:
+            c, f, h, b = net_get(u)
+            ct = h.get("Content-Type", "?")
+            txt = b.decode(errors="replace")
+            print(f"\n--- {u}\n{c} {ct} {len(b)} bayt | {txt[:220]!r}")
+            if c == 200 and len(b) > 300:
+                net_dig(txt)
+        return
     code, final, hdr, body = net_get(url)
     ct = hdr.get("Content-Type", "")
     print(f"URL: {url}\nFINAL: {final}\nHTTP {code}  {ct or '?'}  {len(body)} bayt")

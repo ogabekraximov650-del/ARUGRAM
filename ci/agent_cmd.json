@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/", "ts": 223}
+{"mode": "netprobe", "arg1": "[\"https://aniwaves.org/api/\", \"https://aniwaves.org/api/anime\", \"https://aniwaves.org/wp-json/\", \"https://aniwaves.org/sitemap.xml\", \"https://aniwaves.org/robots.txt\", \"https://aniwaves.org/search?q=naruto\", \"https://aniwaves.org/anime/naruto\"]", "ts": 224}
