@@ -67,7 +67,10 @@ jobs:
           # Telegram sessiyasi (tgclean uchun — foydalanuvchi hisobi, istalgan yoshdagi xabarni o'chiradi).
           if [ -f tool/encode/session.enc ]; then
             K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
-              -in tool/encode/session.enc -out tool/agent/tg_session.session 2>/dev/null || true
+              -in tool/encode/session.enc -out tool/agent/tg_session.session || echo "DECRYPT XATO"
+            ls -la tool/agent/tg_session.session 2>&1 || true
+          else
+            echo "session.enc YO'Q"
           fi
           python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
           rm -f tool/agent/tg_session.session tool/agent/tg_session.session-journal
