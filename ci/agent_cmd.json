@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,target,url FROM anibla_jobs WHERE state IN ('queued','running') AND (target LIKE '17/%' OR target LIKE '18/%') LIMIT 200", "ts": 177}
+{"mode": "sql", "arg1": "SELECT group_concat(id||'='||target, ',') AS g FROM anibla_jobs WHERE state IN ('queued','running') AND (target LIKE '17/%' OR target LIKE '18/%') LIMIT 1", "ts": 178}
