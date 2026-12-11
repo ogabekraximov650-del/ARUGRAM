@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/watch/the-ramparts-of-ice-season-2-7712/", "arg2": "re:[\"(\\\\.m3u8|\\\\.mp4)\", \"(<iframe[^>]{0,150})\", \"href=\\\"(/watch/[^\\\"]{2,90})\\\"\", \"(https?://[a-zA-Z0-9.-]{6,40})\"]", "ts": 234}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/watch/the-ramparts-of-ice-season-2-7712/", "arg2": "re:[\"href=(/watch/[^ >]{2,90})\", \"(?:src|data-src|data-video|data-file|data-url)=([^ >]{2,120})\", \"([a-z]+-?episode-?[0-9]{1,4})\"]", "ts": 235}
