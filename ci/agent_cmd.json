@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT state,COUNT(*) AS n FROM anibla_jobs GROUP BY state LIMIT 10\", \"SELECT target,attempts,state,queued_at FROM anibla_jobs WHERE state='running' LIMIT 10\"]", "ts": 168}
+{"mode": "requeue", "arg1": "17/1/48", "ts": 169}
