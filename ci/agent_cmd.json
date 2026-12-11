@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"UPDATE anibla_jobs SET queued_at=1000000000000 WHERE target='17/1/48'\"},{\"act\":\"sqlq\",\"q\":\"SELECT state, COUNT(*) AS c FROM anibla_jobs GROUP BY state LIMIT 5\"},{\"act\":\"sqlq\",\"q\":\"SELECT id,target FROM anibla_jobs WHERE state='queued' ORDER BY queued_at ASC LIMIT 3\"}]", "ts": 204}
+{"mode": "requeue", "arg1": "452", "ts": 205}
