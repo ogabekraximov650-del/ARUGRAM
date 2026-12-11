@@ -1432,11 +1432,20 @@ def cmd_siteprobe(url):
         try:
             req = urllib.request.Request(path, headers=hdrs)
             with urllib.request.urlopen(req, timeout=20) as r:
-                body = r.read(3000).decode('utf-8', 'replace')
+                body = r.read(600000).decode('utf-8', 'replace')
                 m = _re.search(r'<title>(.*?)</title>', body, _re.S)
                 print(f"== {path}\n  HTTP {r.status} {r.headers.get('Content-Type','')}")
                 print("  title:", (m.group(1).strip()[:120] if m else '-'))
                 print("  boshlanish:", body[:300].replace('\n', ' ')[:300])
+                if '/watch/' in path:
+                    import re as _re2
+                    pats = ['iframe', 'embed', 'm3u8', '.mp4', 'player', 'ajax', 'api', 'fetch(']
+                    for p in pats:
+                        hits = [m2.group(0)[:160] for m2 in _re2.finditer(r'[^\"\'<>]*' + _re2.escape(p) + r'[^\"\'<>]*', body)][:6]
+                        if hits:
+                            print(f"  [{p}]:")
+                            for h in hits:
+                                print("    ", h.strip()[:160])
         except Exception as e:  # noqa: BLE001
             print(f"== {path}\n  XATO: {repr(e)[:200]}")
 
