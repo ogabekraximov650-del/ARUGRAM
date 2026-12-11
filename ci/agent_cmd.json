@@ -1,1 +1,1 @@
-{"mode": "epstat", "arg1": "17", "ts": 220}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"SELECT file_name FROM tg_files WHERE file_name LIKE '%17_1_48%' LIMIT 6\"}, {\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS c FROM anibla_jobs GROUP BY state LIMIT 6\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,target,state,attempts,substr(error,1,90) AS err FROM anibla_jobs ORDER BY id DESC LIMIT 4\"}]", "ts": 221}
