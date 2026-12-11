@@ -293,6 +293,26 @@ deb aytdi — AniPeak'da fasllar ro'yxatida AXLAT fasl paydo bo'lgan.
 - Kodlashni to'xtatgan bo'lsa (`ENCODE_PAUSE=1`), navbat tozalangach 0 qilishni
   unutma.
 
+**Poster muammosining asl sababi (qo'shimcha, 2026-12-11):**
+
+Boshqa sessiya Bemni `peakadd` rejimida yaratgan edi: poster avval `_vd_poster()`
+ bilan **vd omborga** (vdsmall → shifrlangan, VD kanal) yuklanadi va `photo_url` ga
+bare nom (`anime_*.jpg`) yoziladi. Ilova esa poster olish uchun `imginfo`/`vd/img`
+zanjiridan foydalanadi va vd nomi zanjirini biladi → ko'rinadi.
+
+Men qayta yaratishda `photo_url` ga **tashqi CDN havolasini** yozdim — ilova
+vd zanjirida bunday nomni topolmaydi, `tg.fetchBytes` fallback ham tashqi CDN'dan
+ololmaydi → QORA rasm. Bundan tashqari, `tgclean` (54 xabar) bilan VD kanal
+xabarlarini o'chirganimda boshqa sessiya yuklagan poster blob'lari ham ketgan edi.
+
+**Tuzatish (ishladi):** `vdposter` rejimi bilan poster qayta yuklandi
+(`anime_1796965029572.jpg`, `season_1796965120637.jpg` — ready, AES-256 key),
+so'ngra `photo_url` lar UPDATE qilindi + CACHE_REFRESH.
+
+**Qoida:** `photo_url` FAQAT vd ombor bare nomi bo'lsin (`vdposter` rejimi).
+Tashqi CDN havolani hech qachon ilova uchun photo_url qilib yozma — ilova ko'rmaydi.
+`tgclean` bilan kanal xabarlarini o'chirishda poster blob'lari ham o'chishini hisobga ol.
+
 ---
 
 ## Umumiy qoidalar (har bir ishda)
