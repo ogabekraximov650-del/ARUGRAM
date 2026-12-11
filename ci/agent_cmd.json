@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT target, state, attempts FROM anibla_jobs WHERE target LIKE '16/1/%' ORDER BY target LIMIT 26", "ts": 142}
+{"mode": "vdposter", "arg1": "https://cdn-vid.win/series/thumbnails/ad854b1d-12db-4a71-b3b8-f3b6af92585a.jpg", "arg2": "anime", "ts": 143}
