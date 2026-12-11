@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"UPDATE anime_db SET photo_url='anime_1796965029572.jpg' WHERE id=16\"}, {\"act\": \"sqlq\", \"q\": \"UPDATE season_db SET photo_url='season_1796965120637.jpg' WHERE anime_id=16\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,photo_url FROM anime_db WHERE id=16 LIMIT 1\"}, {\"act\": \"sqlq\", \"q\": \"SELECT anime_id,season_id,substr(photo_url,1,40) AS photo FROM season_db WHERE anime_id=16 LIMIT 5\"}]", "ts": 145}
+{"mode": "sql", "arg1": "SELECT id,name,photo_url FROM anime_db ORDER BY id DESC LIMIT 12", "ts": 146}
