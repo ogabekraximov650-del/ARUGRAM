@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"peak_series\", \"uuid\": \"b496d9a4-0d75-47be-97f4-d9f3f7f21e88\"}, {\"act\": \"peak_episodes\", \"uuid\": \"b496d9a4-0d75-47be-97f4-d9f3f7f21e88\"}]", "ts": 136}
+{"mode": "peakseries", "arg1": "b496d9a4-0d75-47be-97f4-d9f3f7f21e88", "ts": 137}
