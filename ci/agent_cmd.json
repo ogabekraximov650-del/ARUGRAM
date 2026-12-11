@@ -1,1 +1,1 @@
-{"mode": "peakqueue", "arg1": "d59e4e5f-14ca-4370-bd5c-2f268e1e29b7", "arg2": "18/", "arg3": "1-26", "ts": 203}
+{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"UPDATE anibla_jobs SET queued_at=1000000000000 WHERE target='17/1/48'\"},{\"act\":\"sqlq\",\"q\":\"SELECT state, COUNT(*) AS c FROM anibla_jobs GROUP BY state LIMIT 5\"},{\"act\":\"sqlq\",\"q\":\"SELECT id,target FROM anibla_jobs WHERE state='queued' ORDER BY queued_at ASC LIMIT 3\"}]", "ts": 204}
