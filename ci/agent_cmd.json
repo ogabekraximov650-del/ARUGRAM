@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"UPDATE anibla_jobs SET state='queued', attempts=0, queued_at=1000000000000 WHERE id=369\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,target,state,queued_at FROM anibla_jobs WHERE id=369 LIMIT 1\"}, {\"act\": \"sqlq\", \"q\": \"SELECT COUNT(*) AS n FROM anibla_jobs WHERE state='queued' LIMIT 1\"}]", "ts": 173}
+{"mode": "peakeps", "arg1": "8dbf601a-c921-4bca-ae70-fc54c1d11de5", "ts": 174}
