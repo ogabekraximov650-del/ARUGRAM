@@ -1,1 +1,1 @@
-{"mode": "peakqueue", "arg1": "8dbf601a-c921-4bca-ae70-fc54c1d11de5", "arg2": "17/", "arg3": "1-104", "ts": 159}
+{"mode": "sqlall", "arg1": "[\"SELECT anime_id,season_id,janr_1,janr_2,janr_3,janr_4 FROM season_janr WHERE anime_id IN (14,16,17) LIMIT 5\", \"SELECT anime_id,season_id,yili,turi,holati,yosh,davlat,studio,rejissyor,COALESCE(tarjimon,'') AS tarjimon FROM season_db WHERE anime_id IN (14,16,17) LIMIT 5\"]", "ts": 160}
