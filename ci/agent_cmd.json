@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "369", "ts": 189}
+{"mode": "sql", "arg1": "SELECT id,target,state,attempts,runner,lease_until,substr(error,1,100) AS err FROM anibla_jobs WHERE id IN (369,370) LIMIT 2", "ts": 190}
