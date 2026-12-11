@@ -1564,7 +1564,7 @@ if __name__ == "__main__":
         if eps:
             print("== namuna qism:", json.dumps(eps[0], ensure_ascii=False)[:400])
         for e in eps:
-            print(f"  {e.get('number')} | {e.get('title')} | {e.get('uuid')}")
+            print(f"  {e.get('num')} | {e.get('title')} | {e.get('uuid')}")
         if a2:
             print("== sql:", json.dumps(bridge("sqlq", {"q": a2}), ensure_ascii=False)[:1200])
     elif mode == "peakseries":
@@ -1576,6 +1576,41 @@ if __name__ == "__main__":
         print("== studiya:", [g.get("name") for g in (v.get("studios") or [])])
         print("== turi:", (v.get("type") or {}).get("name"))
         print("== synopsis:", (v.get("synopsis") or "")[:1200])
+    elif mode == "peakqueue":
+        # a1 = fasl uuid; a2 = "anime_sub/anime_dub"; a3 = qismlar ("1-26" yoki "1,3,5"; bo'sh = hammasi).
+        # Har qism AniPeak'dan ENG BALAND sifat bilan navbatga tushadi (sub -> HSUB, dub -> DUB).
+        d = bridge("peak_episodes", {"uuid": a1 or ""})
+        eps = d.get("episodes") or []
+        a = (a2 or "").split("/")
+        sub = int(a[0]) if a and a[0].strip() else 0
+        dub = int(a[1]) if len(a) > 1 and a[1].strip() else 0
+        want = set()
+        for part in (a3 or "").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if "-" in part:
+                x, y = part.split("-")
+                want.update(range(int(x), int(y) + 1))
+            else:
+                want.add(int(part))
+        ok_n, bad = 0, []
+        for e in eps:
+            num = e.get("num")
+            if want and num not in want:
+                continue
+            for aid, grp in ((sub, "HSUB"), (dub, "DUB")):
+                if not aid:
+                    continue
+                r = bridge("queue", {"target": f"{aid}/1/{num}",
+                                     "anipeak": {"uuid": e.get("uuid") or "", "group": grp, "h": 0}})
+                if r.get("ok"):
+                    ok_n += 1
+                else:
+                    bad.append(f"{num}/{grp}: {r.get('error') or r}")
+        print(f"== qismlar: {len(eps)} | navbatga qo'yildi: {ok_n}")
+        if bad:
+            print("== XATO:", json.dumps(bad[:10], ensure_ascii=False))
     elif mode == "acts":
         # a1 = JSON ro'yxat — ketma-ket bridge amallari (har biri {"act": ...}).
         for it in json.loads(a1):
