@@ -1,1 +1,1 @@
-{"mode":"sqlall","arg1":"[\"SELECT anime_id, epizod_id, epizod_number, url_720p, size_720p, q720_vd_chunks FROM epizod_db WHERE anime_id IN (14,15) LIMIT 10\", \"SELECT COUNT(*) AS n FROM anibla_jobs WHERE state IN ('queued','running') LIMIT 1\", \"SELECT id, name, translator_id, photo_url FROM anime_db WHERE id IN (16,17) LIMIT 5\"]","ts":46}
+{"mode":"acts","arg1":"[{\"act\": \"unqueue\", \"like\": \"17/1/%\"}, {\"act\": \"delanime\", \"anime_id\": 17}, {\"act\": \"peak_video\", \"uuid\": \"b4e82126-be17-45d0-8c36-04abde962143\"}]","ts":47}
