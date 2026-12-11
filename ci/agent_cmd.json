@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "370", "ts": 197}
+{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"UPDATE anibla_jobs SET state='queued', attempts=0, lease_until=0, runner='' WHERE state='running' AND id IN (369,370)\"},{\"act\":\"sqlq\",\"q\":\"SELECT id,target,state FROM anibla_jobs WHERE state='running' LIMIT 5\"}]", "ts": 198}
