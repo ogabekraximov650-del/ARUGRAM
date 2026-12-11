@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "452", "ts": 205}
+{"mode": "acts", "arg1": "[{\"act\":\"sqlq\",\"q\":\"SELECT id,target,runner,lease_until FROM anibla_jobs WHERE state='running' LIMIT 3\"}]", "ts": 206}
