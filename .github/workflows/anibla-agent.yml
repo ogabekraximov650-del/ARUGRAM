@@ -49,6 +49,9 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
+          # Chiqish artefaktga yoziladi (log o'qishga ruxsat bo'lmasa ham natija ko'rinadi).
+          set -o pipefail
+          exec > >(tee ci/agent_out.txt) 2>&1
           # Buyruq: dispatch inputlari yoki push'dagi `ci/agent_cmd.json`.
           if [ -z "$MODE" ] && [ -f ci/agent_cmd.json ]; then
             readarray -t A < <(python3 -c "import json,sys; d=json.load(open('ci/agent_cmd.json')); print(d.get('mode','probe')); print(d.get('arg1','')); print(d.get('arg2','')); print(d.get('arg3',''))")
@@ -75,3 +78,12 @@ jobs:
           python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
           rm -f tool/agent/tg_session.session tool/agent/tg_session.session-journal
           rm -f tool/agent/tgclean_ids.json
+
+      - name: Natija (artefakt)
+        # UZ: Agent chiqishi artefaktga yoziladi — log 403 bo'lsa ham natijani o'qish uchun.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-out
+          path: ci/agent_out.txt
+          if-no-files-found: ignore
