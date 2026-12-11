@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "re:[\"(?:src|href)=[\\\"\\\\']?([^\\\"\\\\' >]+\\\\.js)\", \"(https?://[a-zA-Z0-9.-]+)\", \"(/_next/[^\\\"\\\\' >]+)\", \"api[a-zA-Z0-9._/-]{0,30}\"]", "ts": 225}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "re:[\"href=\\\"([^\\\"]{2,90})\\\"\", \"<script[^>]{0,140}>\", \"(m3u8|\\\\.mp4|player|embed|iframe)\"]", "ts": 226}
