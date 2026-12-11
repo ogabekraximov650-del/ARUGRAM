@@ -1,1 +1,1 @@
-{"mode": "netprobe", "arg1": "https://aniwaves.org/", "arg2": "raw", "ts": 228}
+{"mode": "netprobe", "arg1": "https://aniwaves.org/filter/?keyword=naruto", "arg2": "re:[\"href=\\\"(/watch/[^\\\"]{2,70})\\\"\", \"(<iframe[^>]{0,140})\", \"(m3u8|\\\\.mp4)\"]", "ts": 229}
