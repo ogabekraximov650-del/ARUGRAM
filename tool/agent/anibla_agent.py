@@ -1174,6 +1174,14 @@ def cmd_tgclean():
     async def main():
         app = Client(sess, api_id=api_id, api_hash=os.environ["TG_API_HASH"], workdir="tool/agent", no_updates=True)
         await app.start()
+        # Peer keshini isitish: sessiya kanalni raqam bilan topishi uchun dialoglar yuklanadi.
+        try:
+            n = 0
+            async for _ in app.get_dialogs(limit=200):
+                n += 1
+            print(f"dialoglar: {n}")
+        except Exception as x:  # noqa: BLE001
+            print(f"dialoglar xato: {x!r}")
         ok_n = 0
         for i in range(0, len(ids), 100):
             chunk = ids[i:i + 100]
