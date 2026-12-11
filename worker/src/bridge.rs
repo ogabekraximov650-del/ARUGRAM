@@ -61,6 +61,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime_upd" => anime_upd(env, &b).await,
         "delanime" => delanime(env, &b).await,
         "delseason" => delseason(env, &b).await,
+        "epdel" => epdel(env, &b).await,
         "epadd" => epadd(env, &b).await,
         "sqlq" => sqlq(env, &b).await,
         "link" => link(env, &b).await,
@@ -470,6 +471,43 @@ async fn epadd(env: &Env, b: &Value) -> Result<Response> {
     let sql = format!("INSERT INTO epizod_db ({}) VALUES ({})", cols.join(","), ph);
     turso_exec(env, &sql, args).await?;
     ok(json!({"ok": true, "epizod_id": eid, "created": true, "quality": q, "size": size}))
+}
+
+/// Qism yozuvlarini BAZADAN o'chirish: `{act:"epdel", anime_id, season_id}`.
+///
+/// `epizod_db` qatorlari va ularning `vd` saqlovchi (`vd_queue`) yozuvlari o'chadi.
+/// Anime va bo'lim kartasi (poster, janr, tarjimon) QOLADI — qismlarni qaytadan
+/// yuklash (kodlash) uchun ishlatiladi. `delseason` dan farqi: bo'lim saqlanadi.
+async fn epdel(env: &Env, b: &Value) -> Result<Response> {
+    let (a, s) = (jint(b, "anime_id"), jint(b, "season_id"));
+    if a <= 0 || s <= 0 {
+        return json_resp(&json!({"error": "anime_id, season_id kerak"}), 400);
+    }
+    let ex = turso_exec(env,
+        "SELECT url_360p, url_480p, url_720p, url_1080p FROM epizod_db WHERE anime_id=? AND season_id=? LIMIT 500",
+        vec![TursoArg::int(a), TursoArg::int(s)]).await?;
+    let cols = ex["cols"].as_array().cloned().unwrap_or_default();
+    let rows = ex["rows"].as_array().cloned().unwrap_or_default();
+    let mut names: Vec<String> = Vec::new();
+    for r in &rows {
+        let row = r.as_array().cloned().unwrap_or_default();
+        let o = row_to_obj(&cols, &row);
+        for k in ["url_360p", "url_480p", "url_720p", "url_1080p"] {
+            let v = o[k].as_str().unwrap_or("").trim().to_string();
+            if !v.is_empty() {
+                names.push(v);
+            }
+        }
+    }
+    if !names.is_empty() {
+        let marks = vec!["?"; names.len()].join(",");
+        let sql = format!("DELETE FROM vd_queue WHERE name IN ({marks})");
+        turso_exec(env, &sql, names.iter().map(|x| TursoArg::text(x)).collect()).await?;
+    }
+    turso_exec(env, "DELETE FROM epizod_db WHERE anime_id=? AND season_id=?",
+        vec![TursoArg::int(a), TursoArg::int(s)]).await?;
+    ok(json!({"ok": true, "anime_id": a, "season_id": s,
+              "episodes": rows.len(), "vd_files": names.len()}))
 }
 
 async fn delseason(env: &Env, b: &Value) -> Result<Response> {

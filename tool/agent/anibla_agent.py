@@ -1556,6 +1556,11 @@ if __name__ == "__main__":
         # a1 = qism uuid — xom data (intro/opening vaqtlari)
         d = bridge("peak_ep", {"uuid": a1 or ""})
         print("== data:", json.dumps(d.get("data") or d, ensure_ascii=False)[:5000])
+    elif mode == "acts":
+        # a1 = JSON ro'yxat — ketma-ket bridge amallari (har biri {"act": ...}).
+        for it in json.loads(a1):
+            d = bridge(it.get("act") or "", it)
+            print(f"== {it.get('act')} ->", json.dumps(d, ensure_ascii=False)[:600], flush=True)
     elif mode == "act":
         # Xom bridge amali: a1 = JSON (masalan {"act":"anime","name":"...","translator_id":2})
         body = json.loads(a1)
