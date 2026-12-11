@@ -1,1 +1,1 @@
-{"mode": "peakqueue", "arg1": "f9b4272b-975e-4c60-b368-efcfecca92cb", "arg2": "19/0", "arg3": "1-105", "ts": 240}
+{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS n FROM anibla_jobs WHERE target LIKE '19/1/%' GROUP BY state LIMIT 6\"}, {\"act\": \"sqlq\", \"q\": \"SELECT COUNT(*) AS hammasi FROM anibla_jobs WHERE target LIKE '19/1/%' LIMIT 1\"}, {\"act\": \"sqlq\", \"q\": \"SELECT state,COUNT(*) AS n FROM anibla_jobs GROUP BY state LIMIT 6\"}]", "ts": 241}
