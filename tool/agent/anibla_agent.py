@@ -960,6 +960,13 @@ def cmd_imgtest(name):
     print(f"vdbin -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
 
 
+def cmd_apiget(path):
+    # Ommaviy API yo'lini xom ko'rish (masalan /api/translators) — kesh/holat tashxisi.
+    c, t = http(API_BASE.rstrip("/") + path)
+    print(f"GET {path} -> HTTP {c}, {len(t)} bayt")
+    print(t[:1200])
+
+
 def cmd_sinfo(jwt, slug):
     # Serialning to'liq maydonlari: bir nechta detail endpointini sinab ko'ramiz.
     for ep in ("series", "medias", "media", "movies"):
@@ -1502,6 +1509,8 @@ if __name__ == "__main__":
         cmd_posterfix(a1, a2)
     elif mode == "imgtest":
         cmd_imgtest(a1)
+    elif mode == "apiget":
+        cmd_apiget(a1)
     elif mode == "sinfo":
         cmd_sinfo(jwt, a1)
     elif mode == "addseason":
