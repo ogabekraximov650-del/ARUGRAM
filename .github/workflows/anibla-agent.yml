@@ -86,7 +86,7 @@ jobs:
         run: |
           [ -f ci/agent_out.txt ] || exit 0
           n=0
-          fold -w 3000 -s ci/agent_out.txt | head -10 | while IFS= read -r line; do
+          fold -w 3000 -s ci/agent_out.txt | head -20 | while IFS= read -r line; do
             n=$((n + 1))
             echo "::error file=ci/agent_out.txt,line=$n,title=natija-$n::$line"
           done
