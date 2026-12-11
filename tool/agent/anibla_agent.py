@@ -1422,6 +1422,25 @@ def cmd_vdvideo(spec):
             pass
 
 
+def cmd_siteprobe(url):
+    # Tashqi saytni runner'dan tekshirish: holat, sarlavha, HTML belgilari.
+    import re as _re
+    hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9"}
+    for path in [url, url.rstrip('/') + '/ajax/anime/search?keyword=naruto']:
+        try:
+            req = urllib.request.Request(path, headers=hdrs)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                body = r.read(3000).decode('utf-8', 'replace')
+                m = _re.search(r'<title>(.*?)</title>', body, _re.S)
+                print(f"== {path}\n  HTTP {r.status} {r.headers.get('Content-Type','')}")
+                print("  title:", (m.group(1).strip()[:120] if m else '-'))
+                print("  boshlanish:", body[:300].replace('\n', ' ')[:300])
+        except Exception as e:  # noqa: BLE001
+            print(f"== {path}\n  XATO: {repr(e)[:200]}")
+
+
 def cmd_peakq(q, ep_num):
     # AniPeak: qidiruv -> 1-fasl -> N-qism -> XOM video ro'yxati (fast belgisi bor-yo'qligi).
     d = bridge("peak_search", {"q": q, "page": 1})
@@ -1598,6 +1617,8 @@ if __name__ == "__main__":
         cmd_epq(jwt, a1, a2, a3 or None)
     elif mode == "peakq":
         cmd_peakq(a1, a2)
+    elif mode == "siteprobe":
+        cmd_siteprobe(a1)
     elif mode == "peakspeed":
         cmd_peakspeed(a1, a2)
     elif mode == "batch":
