@@ -1,1 +1,1 @@
-{"mode": "requeue", "arg1": "369", "ts": 186}
+{"mode": "sql", "arg1": "SELECT id,target,state,attempts,runner,lease_until FROM anibla_jobs WHERE state='running' LIMIT 10", "ts": 187}
