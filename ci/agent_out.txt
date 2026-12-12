@@ -1,5 +1,24 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 09:49 tool/agent/tg_session.session
-== bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": [{"attempts": 0, "caption": "One Piece\n1-bo'lim: One Piece · 329-qism", "error": "", "id": 977, "queued_at": 1797068751393, "state": "queued", "target": "5/1/329"}]}
-== bridge sqlq -> HTTP 200
-[1] {"ok": true, "rows": [{"id": 702, "oldin": 274}]}
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:10 tool/agent/tg_session.session
+== https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
+  HTTP 200 text/html; charset=utf-8
+  title: Aniwave - I'm Dating a Dark Summoner (2026) – Watch TV Online in HD
+  boshlanish: <!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#050505"><title>Ani
+  [iframe]:
+     iframe
+     iframe
+     iframe
+     iframe
+     iframe
+  [player]:
+     div id=w-player class=
+     div id=player-screen class=
+     div id=player class=
+     div id=player-controls class=
+     button type=button data-player-pref=autoPlay class=
+     button type=button data-player-pref=autoNext class=
+  [api]:
+     https://api.whatsapp.com/send?text=https%3a%2f%2faniwaves.org%2fwatch%2fi-m-dating-a-dark-summoner-8215%2f
+  [fetch(]:
+     +t[0]:e},e=null,i=function(){return e||(e=fetch(
+== https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/ajax/anime/search?keyword=naruto
+  XATO: <HTTPError 404: 'Not Found'>
