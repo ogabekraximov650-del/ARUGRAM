@@ -1,12 +1,20 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:23 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:25 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE .{0,500}dataset\.sv.{0,1000} -> 1
-    lassList.remove("pb-[55%]"),l.classList.add("aspect-video"),i.disabled=!1};j.addEventListener("click",()=>{h=!0,v()});const S=(e,t)=>{const n=[...docu
-RE .{0,300}data-lang.{0,500} -> 2
-    ="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors duration-200 
-    n class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors durati
-RE .{0,400}fetch\([^)]{0,300} -> 1
-    ore:align-middle [.s-dot+&]:before:content-['']"></span></div></div></a></template></div><script>(()=>{if(window.__liveSearch)return;window.__liveSear
-RE .{0,400}XMLHttpRequest.{0,300} -> 0
+Traceback (most recent call last):
+  File "/home/runner/work/ARUMEDIA/ARUMEDIA/tool/agent/anibla_agent.py", line 2199, in <module>
+    cmd_netprobe(a1, a2)
+  File "/home/runner/work/ARUMEDIA/ARUMEDIA/tool/agent/anibla_agent.py", line 1486, in cmd_netprobe
+    pats = json.loads(deep[3:]) if deep[3:].strip().startswith("[") else [deep[3:]]
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/json/decoder.py", line 353, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ^^^^^^^^^^^^^^^^^^^^^^
+json.decoder.JSONDecodeError: Invalid \escape: line 1 column 6 (char 5)
