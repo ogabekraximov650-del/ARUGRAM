@@ -178,6 +178,22 @@ def main():
             print("AMPLE_CONNECT yoki AMPLE_TOKEN/Client credentials kerak")
             return 1
 
+    if what == "diag":
+        st, _hd, raw = http(API + "/.well-known/oauth-authorization-server")
+        print("metadata GET:", st, raw[:200].replace("\n", " "))
+        st, hd, raw = http(API + "/v1/auth/signup",
+                          {"name": "aruagent", "request_key": str(uuid.uuid4())})
+        print("anonim signup:", st, "| body:", raw[:300])
+        if code:
+            st, hd, raw = http(API + "/v1/auth/signup",
+                               {"name": "aruagent", "request_key": str(uuid.uuid4()),
+                                "connect_code": code})
+            hdr = {k: v for k, v in (hd or {}).items() if k.lower() in
+                   ("www-authenticate", "x-request-id", "cf-ray", "server", "content-type")}
+            print("connect_code signup:", st, "| hdr:", json.dumps(hdr, ensure_ascii=False),
+                  "| body:", raw[:400])
+        return 0
+
     m = Mcp(token)
     st, res, raw = m.initialize()
     print("initialize HTTP", st, "session:", bool(m.sid))
