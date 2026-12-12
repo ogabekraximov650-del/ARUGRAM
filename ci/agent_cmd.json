@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT id,state,target,file_name,length(caption) AS cap FROM anibla_jobs ORDER BY id DESC LIMIT 5", "ts": 274}
+{"mode": "addanime", "arg1": "Totoro", "arg2": "1988", "ts": 275}
