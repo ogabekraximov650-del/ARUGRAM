@@ -1,9 +1,39 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 18:11 tool/agent/tg_session.session
-== bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": []}
-== bridge sqlq -> HTTP 200
-[1] {"ok": true, "rows": [{"n": 73, "state": "queued"}, {"n": 1, "state": "running"}]}
-== bridge sqlq -> HTTP 200
-[2] {"ok": true, "rows": [{"epizod_id": 230, "epizod_number": 226, "orig": 34, "views_total": null}]}
-== bridge sqlq -> HTTP 200
-[3] {"ok": true, "rows": [{"jami": 256, "oxirgi": 256}]}
+-rw-r--r-- 1 runner runner 5120 Dec 12 18:16 tool/agent/tg_session.session
+token HTTP 200
+initialize HTTP 200 session: False
+
+tools/list HTTP 200: 108 tool
+kerakli tool'lar bor: {'ample_usage_current': True, 'ample_server_list': True, 'ample_server_exec': True, 'ample_app_list': True}
+  ample_app_list: props=['execution_key', 'workspace_id'] required=['execution_key']
+  ample_server_exec: props=['command', 'execution_key', 'id', 'stream', 'timeout_secs', 'workspace_id'] required=['id', 'execution_key']
+  ample_server_get: props=['execution_key', 'id', 'workspace_id'] required=['id', 'execution_key']
+  ample_server_list: props=['execution_key', 'status', 'workspace_id'] required=['execution_key']
+  ample_usage_current: props=['execution_key', 'workspace_id'] required=['execution_key']
+  ample_volume_list: props=['execution_key', 'workspace_id'] required=['execution_key']
+
+== usage_current ==
+{"content": [{"type": "text", "text": "{\"account_id\":\"acc_202cde84d8ba\",\"egress\":{\"allowance_gb_month\":10,\"capped\":false,\"month_bytes\":150323127},\"email\":{\"monthly_limit\":0,\"overages\":false,\"recipient_attempts\":0,\"remaining\":0,\"window\":\"UTC calendar month\"},\"period_end\":\"2026-12-12T18:16:19.175016494Z\",\"period_start\":\"2026-12-01T00:00:00Z\",\"servers\":[{\"cost_usd\":5.0,\"seconds\":0,\"server_id\":\"srv_60443eab\",\"server_name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"size\":\"s-1vcpu-1gb\"}],\"storage\":{\"allowance_mb\":1024,\"buckets\":0,\"bytes\":5769224,\"quota_mb_allocated\":0,\"requests\":{\"read\":2,\"through_day\":\"2026-12-11\",\"write\":2},\"used_mb\":0},\"total_usd\":5.0}"}], "structuredContent": {"execution_id": "run_2c51a8ab1ca8407b82b938029614de00", "exit_code": 0, "result": {"account_id": "acc_202cde84d8ba", "egress": {"allowance_gb_month": 10, "capped": false, "month_bytes": 150323127}, "email": {"monthly_limit": 0, "overages": false, "recipient_attempts": 0, "remaining": 0, "window": "UTC calendar month"}, "period_end": "2026-12-12T18:16:19.175016494Z", "period_start": "2026-12-01T00:00:00Z", "servers": [{"cost_usd": 5.0, "seconds": 0, "server_id": "srv_60443eab", "server_name": "included-acc_202cde84d8ba-ubuntu-24.04", "size": "s-1vcpu-1gb"}], "storage": {"allowance_mb": 1024, "buckets": 0, "bytes": 5769224, "quota_mb_allocated": 0, "requests": {"read": 2, "through_day": "2026-12-11", "write": 2}, "used_mb": 0}, "total_usd": 5.0}, "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
+
+== server_list ==
+{"content": [{"type": "text", "text": "[{\"account_id\":\"acc_202cde84d8ba\",\"always_on\":false,\"auto_pause_secs\":60,\"created_at\":\"2026-11-12T05:27:39.857816422Z\",\"id\":\"srv_60443eab\",\"ipv4\":\"10.4.0.81\",\"name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"ready_at\":\"2026-12-06T19:01:56.400411089Z\",\"region\":\"sjc\",\"root_disk_limit_mb\":1024,\"size\":\"s-1vcpu-1gb\",\"status\":\"running\",\"template\":\"ubuntu-24.04\",\"wake_strategy\":\"snapshot\"}]"}], "structuredContent": {"execution_id": "run_50d99bf9b91f485c9293ef2c16eb233b", "exit_code": 0, "result": [{"account_id": "acc_202cde84d8ba", "always_on": false, "auto_pause_secs": 60, "created_at": "2026-11-12T05:27:39.857816422Z", "id": "srv_60443eab", "ipv4": "10.4.0.81", "name": "included-acc_202cde84d8ba-ubuntu-24.04", "ready_at": "2026-12-06T19:01:56.400411089Z", "region": "sjc", "root_disk_limit_mb": 1024, "size": "s-1vcpu-1gb", "status": "running", "template": "ubuntu-24.04", "wake_strategy": "snapshot"}], "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
+
+$ whoami
+{"duration_ms": 165, "exec_id": "5d83fe7f2bfd4473a1e5194ec44314b8", "exit_code": 0, "stderr": "", "stdout": "root\n"}
+
+$ df -h /
+{"duration_ms": 39, "exec_id": "c7e200f1271548aa83ca663fbfb9773e", "exit_code": 0, "stderr": "", "stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root       2.0G  758M  1.1G  42% /\n"}
+
+$ journalctl --vacuum-size=50M
+{"duration_ms": 168, "exec_id": "dd188c958091458094d351fb56a75545", "exit_code": 0, "stderr": "Vacuuming done, freed 0B of archived journals from /run/log/journal.\nVacuuming done, freed 0B of archived journals from /var/log/journal.\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006616740744027-7ced85902dcac536.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@00066176f489bbe0-4b87c30b36d68ea6.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006617e3e9594e5-82635ee638088c85.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006618015855c35-8a3f404b27e00bc7.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006618aee6167c7-c7b8d18bfee53a7c.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006618f9491b13e-9d21b2df1dd73283.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006618fc637993d-f77197a8ce5061c6.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@000661927cd9e805-33527dcf3c16751d.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18d7ba1e885b5f89c/system@0006619f5e3d4110-be27e66fcdee7ebe.journal~ (8.0M).\nDeleted archived journal /var/log/journal/bbcb20e887df45e18
+
+$ apt-get clean
+{"duration_ms": 163, "exec_id": "8fc1489603cb48c482341a16ab03f4ee", "exit_code": 0, "stderr": "", "stdout": ""}
+
+$ find /tmp -maxdepth 1 -type f -atime +2 -delete
+{"duration_ms": 145, "exec_id": "31cfa4d0cc4c4417873446dc96e9344c", "exit_code": 0, "stderr": "", "stdout": ""}
+
+$ df -h /
+{"duration_ms": 84, "exec_id": "1453722b2df245d2baa62eb32119a821", "exit_code": 0, "stderr": "", "stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root       2.0G  616M  1.2G  34% /\n"}
+
+$ du -sh /var/log/journal /var/cache/apt /tmp
+{"duration_ms": 33, "exec_id": "c103c083a2b44ffca72c204b6b04f84e", "exit_code": 0, "stderr": "", "stdout": "50M\t/var/log/journal\n12K\t/var/cache/apt\n20K\t/tmp\n"}
