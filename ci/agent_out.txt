@@ -1,5 +1,23 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:16 tool/agent/tg_session.session
-URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-HTTP 200  text/html; charset=utf-8  106351 bayt
-RE (?is)(<div[^>]*class=[^>]*episodes[^>]*>.*?</div>) -> 0
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:17 tool/agent/tg_session.session
+URL: https://aniwaves.org/filter/?keyword=One+Piece
+FINAL: https://aniwaves.org/filter/?keyword=One+Piece
+HTTP 200  text/html; charset=utf-8  192069 bayt
+RE <input[^>]{0,150} -> 111
+    <input type=text name=keyword placeholder="Search anime..." class="z-[3] min-w-0 grow bg-transparent px-[10px] font-medium text-ink outline-0 placehol
+    <input type=text name=keyword placeholder=Search... class="w-full rounded-[0.25rem] border-0 bg-card px-[12px] py-[6px] text-ink outline-0 placeholder
+    <input type=checkbox id=genre-action name=genre[] value=Action
+    <input type=checkbox id=genre-adventure name=genre[] value=Adventure
+    <input type=checkbox id=genre-comedy name=genre[] value=Comedy
+    <input type=checkbox id=genre-drama name=genre[] value=Drama
+    <input type=checkbox id=genre-ecchi name=genre[] value=Ecchi
+    <input type=checkbox id=genre-fantasy name=genre[] value=Fantasy
+    <input type=checkbox id=genre-horror name=genre[] value=Horror
+    <input type=checkbox id=genre-mahou-shoujo name=genre[] value="Mahou Shoujo"
+    <input type=checkbox id=genre-mecha name=genre[] value=Mecha
+    <input type=checkbox id=genre-music name=genre[] value=Music
+    <input type=checkbox id=genre-mystery name=genre[] value=Mystery
+    <input type=checkbox id=genre-psychological name=genre[] value=Psychological
+    <input type=checkbox id=genre-romance name=genre[] value=Romance
+    <input type=checkbox id=genre-sci-fi name=genre[] value=Sci-Fi
+    <input type=checkbox id=genre-slice-of-life name=genre[] value="Slice of Life"
+    <input type=checkbox id=genre-sports name=genre[] value=Sports
