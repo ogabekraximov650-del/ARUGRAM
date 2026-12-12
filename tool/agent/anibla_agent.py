@@ -1052,6 +1052,59 @@ def _imgstat(label, data):
         print(f"{label}: PIL ocholmadi — {e}")
 
 
+def cmd_vdround(url):
+    # vd omborining TO'LIQ aylanasini tekshirish: yuklash -> tayyor -> o'qish ->
+    # deshifrlash -> bayt-bayt solishtirish. Posterdagi buzilish qayerdaligini
+    # (yuklashmi, ombormi, o'qishmi) aniqlaydi.
+    import base64
+    import hashlib
+    sizes = [16, 17, 100, 1000, 12345, 53303]
+    for size in sizes:
+        data = bytes([(i * 7 + 3) % 251 for i in range(size)])
+        name = f"anime_t{size}_{int(time.time() * 1000)}.jpg"
+        d = bridge("vdsmall", {"name": name, "b64": base64.b64encode(data).decode()})
+        if not d.get("ok"):
+            print(f"sinov {size}: yuklanmadi {json.dumps(d, ensure_ascii=False)[:200]}")
+            continue
+        t = _vd_read(name, d.get("key") or "")
+        if not t:
+            continue
+        diff = [i for i in range(min(len(data), len(t))) if data[i] != t[i]]
+        print(f"sinov {size}: yoz={len(data)} o'qi={len(t)} farq={len(diff)}"
+              + (f" birinchi={diff[0]} oxirgi={diff[-1]}" if diff else " (toza)"))
+    if not url:
+        return
+    c, src = http(url)
+    print(f"manba: HTTP {c}, {len(src)} bayt")
+    name = f"anime_{int(time.time() * 1000)}.jpg"
+    d = bridge("vdsmall", {"name": name, "b64": base64.b64encode(src).decode()})
+    print(f"yuklash {name}:", json.dumps(d, ensure_ascii=False)[:200])
+    if not d.get("ok"):
+        return
+    t = _vd_read(name, d.get("key") or "")
+    if not t:
+        return
+    diff = [i for i in range(min(len(src), len(t))) if src[i] != t[i]]
+    print(f"manba solish: yoz={len(src)} o'qi={len(t)} farq={len(diff)}"
+          + (f" birinchi={diff[0]} oxirgi={diff[-1]}" if diff else " (toza)"))
+    print(f"YANGI NOM: {name} sha1={hashlib.sha1(t).hexdigest()[:16]} "
+          f"manba_sha1={hashlib.sha1(src).hexdigest()[:16]}")
+
+
+def _vd_read(name, key):
+    # vd faylini o'qib deshifrlaydi; key berilmasa vdinfo'dan oladi.
+    try:
+        if not key:
+            d = bridge("vdinfo", {"names": [name]})
+            key = (((d.get("files") or {}).get(name) or {}).get("key") or "")
+        c, t = http(BRIDGE, "POST", {"act": "vdbin", "name": name}, {"X-Encode-Token": ET})
+    except urllib.error.HTTPError as e:
+        print(f"o'qish {name}: HTTP {e.code}")
+        return b""
+    plain = _ctr_decrypt(key, t) if key else None
+    return plain or b""
+
+
 def _db_token():
     # Bazadagi AniBla tokeni (`app_config.anibla_token`) — yaroqli bo'lsa qaytadi.
     try:
@@ -1869,6 +1922,8 @@ if __name__ == "__main__":
         cmd_apiget(a1)
     elif mode == "postdiag":
         cmd_postdiag(jwt, a1, a2)
+    elif mode == "vdround":
+        cmd_vdround(a1)
     elif mode == "sinfo":
         cmd_sinfo(jwt, a1)
     elif mode == "addseason":
