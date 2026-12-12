@@ -1,1 +1,1 @@
-{"mode": "acts", "arg1": "[{\"act\": \"sqlq\", \"q\": \"UPDATE season_db SET studio='Studio Ghibli' WHERE anime_id=1 AND season_id=1\"}, {\"act\": \"sqlq\", \"q\": \"SELECT anime_id,season_id,nomi,studio,turi,yili,holati,yosh,davlat,rejissyor,janri,tarjimon,photo_url FROM season_db WHERE anime_id=1 LIMIT 2\"}, {\"act\": \"sqlq\", \"q\": \"SELECT id,name,photo_url,translator_id FROM anime_db LIMIT 2\"}]", "ts": 262}
+{"mode": "acts", "arg1": "[{\"act\": \"peak_search\", \"q\": \"Laputa\", \"page\": 1}]", "ts": 263}
