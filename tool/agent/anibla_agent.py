@@ -1491,6 +1491,17 @@ def cmd_browserprobe(url):
             ".lang-pill, [data-lang]", "els => els.map(e => ({text:e.innerText.trim(), lang:e.dataset.lang, cls:e.className}))"
         ), ensure_ascii=False)[:3000])
 
+        try:
+            page.locator("a[data-num='1']").first.click()
+            page.wait_for_timeout(3_000)
+        except Exception as e:
+            print("episode click:", repr(e))
+        try:
+            page.locator("[data-lang='sub']").first.click()
+            page.wait_for_timeout(5_000)
+        except Exception as e:
+            print("sub click:", repr(e))
+
         interesting = []
         for u in reqs:
             low = u.lower()
