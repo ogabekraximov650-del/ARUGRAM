@@ -1,7 +1,25 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 07:16 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 07:23 tool/agent/tg_session.session
+qidiruv 'Ruhlar olami': 1 natija
+anime: Ruhlar olami | slug: ruhlar-olami
+movies/ruhlar-olami -> {"nomi": "Ruhlar olami", "tavsif": "10 yoshli Chihiro Ogino ota-onasi bilan Yaponiyaning chekkas", "davlat": "Yaponiya", "studiya": "Studio Ghibli", "rejissyor": "Hayao Miyazaki", "janrlar": "Sarguzasht, Fantaziya, Bolalar uchun", "yili": "", "holati": "Tugallangan", "yosh": "6", "thumb": "/uploads/1749324945961-402544758.jpg"}
+== bridge vdsmall -> HTTP 200
+vdsmall anime_1797060191074.jpg (49915 bayt): {"key": "6e590315144743bd94e876c9527066244e8432a7dce24bf8ab5c353add13f56f", "ok": true, "size": 49915}
 == bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": [{"one_piece_navbatda": 219}]}
+vd_queue: ready
+ombor: bayt-bayt to'g'ri
 == bridge sqlq -> HTTP 200
-[1] {"ok": true, "rows": [{"n": 218, "state": "queued"}, {"n": 1, "state": "running"}]}
+== bridge anime -> HTTP 200
+anime: {"anime_id": 6, "name": "Ruhlar olami", "ok": true}
 == bridge sqlq -> HTTP 200
-[2] {"ok": true, "rows": [{"eng_katta_qism": 224}]}
+translator_id: 1
+== bridge sqlq -> HTTP 200
+tarjimon: Anibla.uz Birinchi uz Fandub!
+== bridge season -> HTTP 200
+season: {"anime_id": 6, "bolim_id": 1, "janrlar": ["Bolalar uchun", "Fantaziya", "Sarguzasht"], "ok": true, "season_id": 1}
+== bridge sqlq -> HTTP 200
+anime_db: [{"id": 6, "name": "Ruhlar olami", "photo_url": "anime_1797060191074.jpg"}]
+== bridge sqlq -> HTTP 200
+TASDIQ: [{"anime_id": 6, "bolim_id": 1, "davlat": "Yaponiya", "holati": "Tugallangan", "janri": "Bolalar uchun, Fantaziya, Sarguzasht", "nomi": "Ruhlar olami", "photo_url": "anime_1797060191074.jpg", "rejissyor": "Hayao Miyazaki", "season_id": 1, "studio": "Studio Ghibli", "tarjimon": "Anibla.uz Birinchi uz Fandub!", "tavsif_len": 1294, "turi": "Film", "yili": "2001", "yosh": 6}]
+variant: 1080p, 6315 kbit/s
+== bridge queue -> HTTP 200
+queue: {"episode": 1, "id": 975, "kick": "⚙️ Yuklash ishlayapti — navbatdagilar ketma-ket yuklanadi.", "ok": true, "quality": "", "target": "6/1/1"}
