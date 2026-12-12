@@ -38,7 +38,7 @@ jobs:
           python-version: '3.11'
 
       - name: Python paketlari
-        run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5
+        run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5 pillow
 
       - name: Ishga tushirish
         env:

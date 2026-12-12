@@ -996,6 +996,122 @@ def cmd_imgtest(name):
     print(f"vdbin -> HTTP {c}, {len(t)} bayt, boshi={t[:16]!r}")
 
 
+def _jwt_exp(tok):
+    # JWT'ning `exp` maydoni (kalitsiz) — token eskirganini aniqlash uchun.
+    import base64
+    try:
+        p = tok.split(".")[1]
+        p += "=" * (-len(p) % 4)
+        raw = base64.urlsafe_b64decode(p)
+        return json.loads(raw).get("exp")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _ctr_decrypt(key_hex, data):
+    # vd fayli AES-CTR bilan shifrlangan (IV = 0): deshifrlash openssl bilan.
+    import subprocess
+    import tempfile
+    key_hex = (key_hex or "").strip()
+    if len(key_hex) not in (32, 64):
+        print(f"kalit uzunligi noto'g'ri: {len(key_hex)} hex")
+        return None
+    bits = "aes-256-ctr" if len(key_hex) == 64 else "aes-128-ctr"
+    with tempfile.TemporaryDirectory() as td:
+        i = os.path.join(td, "i.bin")
+        o = os.path.join(td, "o.bin")
+        with open(i, "wb") as f:
+            f.write(data)
+        r = subprocess.run(["openssl", "enc", "-d", "-" + bits, "-K", key_hex,
+                            "-iv", "0" * 32, "-in", i, "-out", o], capture_output=True)
+        if r.returncode != 0:
+            print("openssl xato:", r.stderr.decode(errors="replace")[:200])
+            return None
+        with open(o, "rb") as f:
+            return f.read()
+
+
+def _imgstat(label, data):
+    # Rasm baytlari: tur, o'lcham va O'RTACHA yorqinlik (0 = qora).
+    if not data:
+        print(f"{label}: bayt yo'q")
+        return
+    magic = data[:16].hex()
+    print(f"{label}: {len(data)} bayt, magic={magic}")
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        print(f"{label}: PIL format={im.format} size={im.size} mode={im.mode}")
+        rgb = im.convert("RGB").resize((32, 32))
+        px = list(rgb.getdata())
+        n = len(px)
+        mean = tuple(round(sum(p[c] for p in px) / n, 1) for c in range(3))
+        print(f"{label}: o'rtacha RGB={mean} (255=qora, 765=oq)")
+    except ImportError:
+        print(f"{label}: PIL yo'q — bosh baytlar={data[:4]!r}")
+    except Exception as e:  # noqa: BLE001
+        print(f"{label}: PIL ocholmadi — {e}")
+
+
+def cmd_postdiag(jwt, slug, name):
+    # Poster zanjirini boshdan-oxir tekshirish: AniBla manbasi -> vd ombor ->
+    # deshifrlangan bayt -> baza (photo_url). Yozuvga TEGMAYDI.
+    print(f"JWT: uzunlik={len(jwt or '')} exp={_jwt_exp(jwt) if jwt else '-'}")
+    if jwt:
+        print("token:", json.dumps(bridge("token", {"token": jwt, "site": "anibla"}),
+                                   ensure_ascii=False)[:200])
+    q = "SELECT id,name,photo_url,translator_id FROM anime_db WHERE id=1 LIMIT 1"
+    print("anime_db:", json.dumps(bridge("sqlq", {"q": q}).get("rows"), ensure_ascii=False)[:400])
+    q = "SELECT season_id,nomi,photo_url,turi,yili FROM season_db WHERE anime_id=1 LIMIT 5"
+    print("season_db:", json.dumps(bridge("sqlq", {"q": q}).get("rows"), ensure_ascii=False)[:600])
+    q = "SELECT name,state,size,created FROM vd_queue ORDER BY created DESC LIMIT 6"
+    print("vd_queue:", json.dumps(bridge("sqlq", {"q": q}).get("rows"), ensure_ascii=False)[:900])
+
+    thumb = ""
+    for path in (f"movies/{enc(slug)}", f"series/{enc(slug)}"):
+        try:
+            det = anibla(path, jwt).get("data") or {}
+        except SystemExit as x:
+            print(f"{path}: xato {x}")
+            continue
+        if not det:
+            print(f"{path}: bo'sh")
+            continue
+        for k in ("thumbnail", "poster", "cover", "image", "banner"):
+            if det.get(k):
+                print(f"{path}.{k} = {str(det.get(k))[:120]}")
+        thumb = (det.get("thumbnail") or det.get("poster") or "").strip()
+        picture = det.get("picture") or det.get("pictures") or det.get("images")
+        if picture:
+            print(f"{path}.picture = {json.dumps(picture, ensure_ascii=False)[:300]}")
+        if thumb:
+            break
+    if thumb:
+        url = thumb if thumb.startswith("http") else urllib.parse.urljoin(IMG_BASE + "/", thumb.lstrip("/"))
+        try:
+            c, data = http(url)
+            print(f"manba: HTTP {c} {url[:100]}")
+            _imgstat("manba", data)
+        except urllib.error.HTTPError as e:
+            print(f"manba: HTTP {e.code} {url[:100]}")
+    else:
+        print("manba: thumbnail bo'sh")
+
+    if name:
+        d = bridge("vdinfo", {"names": [name]})
+        print("vdinfo:", json.dumps(d, ensure_ascii=False)[:400])
+        key = (((d.get("files") or {}).get(name) or {}).get("key") or "")
+        print(f"vdinfo kalit: {len(key)} hex")
+        try:
+            c, t = http(BRIDGE, "POST", {"act": "vdbin", "name": name}, {"X-Encode-Token": ET})
+            print(f"vdbin: HTTP {c}, {len(t)} bayt")
+            if c == 200 and t:
+                _imgstat("ombor", _ctr_decrypt(key, t))
+        except urllib.error.HTTPError as e:
+            print(f"vdbin: HTTP {e.code}")
+
+
 UA_BROWSER = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/126.0 Safari/537.36")
 
@@ -1712,6 +1828,8 @@ if __name__ == "__main__":
         cmd_imgtest(a1)
     elif mode == "apiget":
         cmd_apiget(a1)
+    elif mode == "postdiag":
+        cmd_postdiag(jwt, a1, a2)
     elif mode == "sinfo":
         cmd_sinfo(jwt, a1)
     elif mode == "addseason":
