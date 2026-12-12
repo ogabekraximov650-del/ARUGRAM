@@ -1484,9 +1484,10 @@ def cmd_browserprobe(url):
 
         def safe_url(raw):
             p = urllib.parse.urlsplit(raw)
+            path = re.sub(r"(?<=/get/)[^/]+", "[token]", p.path)
             keys = sorted(urllib.parse.parse_qs(p.query).keys())
             suffix = f"?keys={','.join(keys)}" if keys else ""
-            return f"{p.scheme}://{p.netloc}{p.path}{suffix}"
+            return f"{p.scheme}://{p.netloc}{path}{suffix}"
 
         print("TITLE:", page.title())
         print("FINAL:", page.url)
@@ -1497,6 +1498,10 @@ def cmd_browserprobe(url):
         ), ensure_ascii=False)[:3000])
         print("languages:", json.dumps(page.eval_on_selector_all(
             ".lang-pill, [data-lang]", "els => els.map(e => ({text:e.innerText.trim(), lang:e.dataset.lang, cls:e.className}))"
+        ), ensure_ascii=False)[:3000])
+        print("inputs:", json.dumps(page.eval_on_selector_all(
+            "input, form", "els => els.map(e => ({tag:e.tagName, name:e.name || '', id:e.id || '', "
+            "placeholder:e.placeholder || '', action:e.action || '', method:e.method || ''}))"
         ), ensure_ascii=False)[:3000])
 
         try:
@@ -1517,6 +1522,14 @@ def cmd_browserprobe(url):
         print("player media:", json.dumps([
             {**x, "src": safe_url(x["src"])} for x in media
         ], ensure_ascii=False)[:3000])
+        frames = []
+        for frame in page.frames:
+            scripts = frame.eval_on_selector_all("script[src]", "els => els.map(e => e.src)") if frame.url else []
+            frames.append({
+                "url": safe_url(frame.url),
+                "scripts": [safe_url(src) for src in scripts[:20]],
+            })
+        print("frames:", json.dumps(frames, ensure_ascii=False)[:5000])
         print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
         print("responses:", json.dumps([
             (status, safe_url(u)) for status, u in resps[-120:]
