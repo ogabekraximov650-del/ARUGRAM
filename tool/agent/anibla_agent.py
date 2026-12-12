@@ -1471,19 +1471,27 @@ def cmd_browserprobe(url):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(
-            user_agent=UA_BROWSER,
-            viewport={"width": 1280, "height": 720},
+            user_agent=("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
+                        "(KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"),
+            viewport={"width": 412, "height": 915},
+            is_mobile=True,
+            has_touch=True,
         )
         page.on("request", lambda r: reqs.append(r.url))
         page.on("response", lambda r: resps.append((r.status, r.url)))
         page.goto(url, wait_until="domcontentloaded", timeout=60_000)
         page.wait_for_timeout(8_000)
 
+        def safe_url(raw):
+            p = urllib.parse.urlsplit(raw)
+            keys = sorted(urllib.parse.parse_qs(p.query).keys())
+            suffix = f"?keys={','.join(keys)}" if keys else ""
+            return f"{p.scheme}://{p.netloc}{p.path}{suffix}"
+
         print("TITLE:", page.title())
         print("FINAL:", page.url)
-        print("iframes:", json.dumps(page.eval_on_selector_all(
-            "iframe", "els => els.map(e => ({src:e.src, data:e.dataset}))"
-        ), ensure_ascii=False)[:5000])
+        iframe_urls = page.eval_on_selector_all("iframe", "els => els.map(e => e.src)")
+        print("iframes:", json.dumps([safe_url(x) for x in iframe_urls], ensure_ascii=False)[:5000])
         print("episodes:", json.dumps(page.eval_on_selector_all(
             "a[data-num]", "els => els.slice(-15).map(e => ({num:e.dataset.num, href:e.href, text:e.innerText.trim()}))"
         ), ensure_ascii=False)[:3000])
@@ -1502,15 +1510,17 @@ def cmd_browserprobe(url):
         except Exception as e:
             print("sub click:", repr(e))
 
-        interesting = []
-        for u in reqs:
-            low = u.lower()
-            if any(k in low for k in ("ajax", "episode", "server", "source", "stream", "m3u8", "embed", "player")):
-                interesting.append(u)
-        print("requests:", json.dumps(list(dict.fromkeys(interesting))[:200], ensure_ascii=False)[:12000])
+        media = page.eval_on_selector_all(
+            "#player iframe, #player video, #player source",
+            "els => els.map(e => ({tag:e.tagName, src:e.src || '', type:e.type || ''}))"
+        )
+        print("player media:", json.dumps([
+            {**x, "src": safe_url(x["src"])} for x in media
+        ], ensure_ascii=False)[:3000])
+        print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
         print("responses:", json.dumps([
-            x for x in resps if any(k in x[1].lower() for k in ("ajax", "episode", "server", "source", "stream", "m3u8", "embed", "player"))
-        ][-100:], ensure_ascii=False)[:12000])
+            (status, safe_url(u)) for status, u in resps[-120:]
+        ], ensure_ascii=False)[:12000])
         browser.close()
 
 
