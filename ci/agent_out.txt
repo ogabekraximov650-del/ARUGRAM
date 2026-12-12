@@ -1,0 +1,28 @@
+-rw-r--r-- 1 runner runner 5120 Dec 12 05:13 tool/agent/tg_session.session
+HTTP 500 https://arumediatv.uzcom.workers.dev/api/bridge
+INTERNAL SERVER ERROR
+JWT: ombordagi token eskigan (exp=1796925598)
+JWT: uzunlik=265 exp=1796925598
+HTTP 400 https://arumediatv.uzcom.workers.dev/api/bridge
+{"error":"tokenning muddati tugagan — saytga qayta kirib yangisini oling"}
+token: HTTP 400 (sayt qabul qilmadi)
+== bridge sqlq -> HTTP 200
+anime_db: [{"id": 1, "name": "Laputa samoviy saroy", "photo_url": "anime_1797051183686.jpg", "translator_id": 1}]
+== bridge sqlq -> HTTP 200
+season_db: [{"nomi": "Laputa samoviy saroy", "photo_url": "anime_1797051183686.jpg", "season_id": 1, "turi": "Film", "yili": "1986"}]
+== bridge sqlq -> HTTP 200
+vd_queue: [{"created": 1797049053285, "name": "frame_2_1_1797049052395.jpg", "size": 15864, "state": "ready"}, {"created": 1797013778255, "name": "ep_18_1_152_360p_1796997310881.mp4", "size": 48059137, "state": "ready"}, {"created": 1797010823919, "name": "season_1797010823637.jpg", "size": 25734, "state": "ready"}, {"created": 1797010818890, "name": "season_1797010818541.jpg", "size": 30050, "state": "ready"}, {"created": 1797010814466, "name": "season_1797010813694.jpg", "size": 60955, "state": "ready"}, {"created": 1797010253495, "name": "season_1797010253337.jpg", "size": 29280, "state": "ready"}]
+movies/laputa-samoviy-saroy.thumbnail = /uploads/1769486465265-870689753.jpg
+movies/laputa-samoviy-saroy.cover = /uploads/1769486461101-311366185.jpg
+movies/laputa-samoviy-saroy.picture = ["/uploads/1769486471128-600405969.jpg", "/uploads/1769486475467-651640296.jpg", "/uploads/1769486479296-814660738.jpg", "/uploads/1769486483092-383716273.jpg"]
+manba: HTTP 200 https://amediatv.up-it.uz/uploads/1769486465265-870689753.jpg
+manba: 53303 bayt, magic=ffd8ffe000104a464946000101010048
+manba: PIL format=JPEG size=(450, 675) mode=RGB
+manba: o'rtacha RGB=(79.3, 151.8, 176.2) (0=qora, 255=oq)
+== bridge vdinfo -> HTTP 200
+vdinfo: {"files": {"anime_1797051183686.jpg": {"chunks": 1, "key": "3bc886d7b2ca4bc79b2525925a5769c1cfbf325c9e6b4e3e9d9c29ec432b7c37", "size": 53303, "state": "ready", "stored": 1}}}
+vdinfo kalit: 64 hex
+vdbin: HTTP 200, 53303 bayt
+ombor: 53303 bayt, magic=ffd8ffe000104a464946000101010048
+ombor: PIL format=JPEG size=(450, 675) mode=RGB
+ombor: PIL ocholmadi — image file is truncated (5 bytes not processed)
