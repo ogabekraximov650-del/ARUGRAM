@@ -89,6 +89,35 @@ def cmd_probe(jwt, arg):
     print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
 
 
+def cmd_moviekeys(slug):
+    """AniBla film/serial detailidagi video maydonlarini ko'rsatish (diagnostika).
+
+    UZ: film video manzili qaysi maydonda turganini aniqlash uchun — yozuvga tegmaydi.
+    """
+    out = {}
+    for path in (f"movies/{enc(slug)}", f"series/{enc(slug)}"):
+        try:
+            d = (anibla(path, jwt).get("data") or {})
+        except SystemExit as x:
+            print(f"{path}: xato {x}")
+            continue
+        if not d:
+            print(f"{path}: bo'sh")
+            continue
+        print(f"{path}: kalitlar = {sorted(d.keys())}")
+        for k, v in d.items():
+            kl = k.lower()
+            if any(w in kl for w in ("vid", "file", "link", "url", "stream", "episod", "part")):
+                out[f"{path}:{k}"] = v
+    for k, v in out.items():
+        print(f"  {k} = {json.dumps(v, ensure_ascii=False)[:300]}")
+    try:
+        ep = anibla(f"episodes/{enc(slug)}", jwt)
+        print("episodes:", json.dumps(ep, ensure_ascii=False)[:800])
+    except SystemExit as x:
+        print("episodes:", x)
+
+
 def _master(video):
     """video -> HLS master m3u8."""
     if not video:
@@ -477,7 +506,7 @@ def cmd_addanime(jwt, q, year, yosh=""):
     d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": name, "photo_url": pname,
                           "yili": f["yili"], "turi": "Film", "holati": f["holati"],
                           "janri": f["janrlar"], "tavsif": f["tavsif"], "yosh": f["yosh"],
-                          "davlat": f["davlat"], "studiya": f["studiya"],
+                          "davlat": f["davlat"], "studio": f["studiya"],
                           "rejissyor": f["rejissyor"], "tarjimon": tr})
     print("season:", json.dumps(d, ensure_ascii=False)[:400])
     if not d.get("ok"):
@@ -546,7 +575,7 @@ def cmd_filmadd(jwt, q, target):
         d = bridge("season", {"anime_id": aid, "bolim_id": 1, "nomi": nomi.replace("''", "'"), "photo_url": sname,
                               "yili": f["yili"], "turi": "Film", "holati": f["holati"],
                               "janri": f["janrlar"], "tavsif": f["tavsif"], "yosh": f["yosh"],
-                              "davlat": f["davlat"], "studiya": f["studiya"],
+                              "davlat": f["davlat"], "studio": f["studiya"],
                               "rejissyor": f["rejissyor"], "tarjimon": tr})
         print("season:", json.dumps(d, ensure_ascii=False)[:400])
         if not d.get("ok"):
@@ -1642,6 +1671,8 @@ if __name__ == "__main__":
         cmd_purge(a1, a2)
     elif mode == "meta":
         cmd_meta(jwt, a1)
+    elif mode == "moviekeys":
+        cmd_moviekeys(a1)
     elif mode == "addanime":
         cmd_addanime(jwt, a1, a2, a3)
     elif mode == "animeupd":
