@@ -22,8 +22,14 @@ SECRET_KEYS = {"access_token", "client_secret", "client_id", "refresh_token",
                "token", "secret", "api_key", "request_key", "connect_code"}
 
 
+UA = "curl/8.7.1"
+
+
 def http(url, body=None, headers=None, form=False, method=None):
-    h = dict(headers or {})
+    # UZ: Cloudflare `error code: 1010` — `Python-urllib` imzosi bloklangan,
+    # shuning uchun oddiy UA va `Accept` sarlavhalari qo'yiladi.
+    h = {"User-Agent": UA, "Accept": "application/json"}
+    h.update(headers or {})
     data = None
     if body is not None:
         if form:
