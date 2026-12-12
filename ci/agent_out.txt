@@ -1,14 +1,11 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 05:28 tool/agent/tg_session.session
-== bridge vdsmall -> HTTP 200
-vdsmall anime_1797053295934.jpg (53303 bayt): {"key": "ee01026135f8419385c8cac9c2cddff13bafae7bd63a4544a22d3e4b398b4764", "ok": true, "size": 53303}
-== bridge sqlq -> HTTP 200
-vd_queue: ready
-ombor: bayt-bayt to'g'ri
-== bridge sqlq -> HTTP 200
-UPD anime: {"ok": true}
-== bridge sqlq -> HTTP 200
-UPD bo'lim: {"ok": true}
-== bridge sqlq -> HTTP 200
-anime_db: [{"id": 1, "name": "Laputa samoviy saroy", "photo_url": "anime_1797053295934.jpg"}]
-== bridge sqlq -> HTTP 200
-season_db: [{"nomi": "Laputa samoviy saroy", "photo_url": "anime_1797053295934.jpg", "season_id": 1}]
+-rw-r--r-- 1 runner runner 5120 Dec 12 05:36 tool/agent/tg_session.session
+video: https://anibla.uz/stream/t/eyJ2IjoxLCJrIjoibCIsImgiOiJ0a2F5NHU1ZWdmdnBjbG9uIiwiYSI6Im5haVZ1cWs3d05VZUxQQV95VXVVbzkiLCJ4IjoxNzk3ODk3NjAwfQ.-7
+master: https://media.anibla.uz/s/1797897600/naiVuqk7wNUeLPA_yUuUo9/PADDd38cqMm6eadx0xPbSA/content/stream/anime/laputa_metrajka_fixed_v3/s01/laputa_
+master turi: master playlist
+  sifat: 1080p 5222 kbit/s
+  sifat: 720p 2913 kbit/s
+  sifat: 480p 1616 kbit/s
+  sifat: 360p 924 kbit/s
+variant: 1080p, 5222 kbit/s
+tanlandi: https://media.anibla.uz/s/1797897600/naiVuqk7wNUeLPA_yUuUo9/PADDd38cqMm6eadx0xPbSA/content/stream/anime/laputa_metrajka_fixed_v3/s01/laputa_metrajka_video_fixed_v3_3852/h
+davomiylik: 7494.7 s
