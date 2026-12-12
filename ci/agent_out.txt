@@ -1,5 +1,6 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 17:05 tool/agent/tg_session.session
-signup HTTP 403
+-rw-r--r-- 1 runner runner 5120 Dec 12 17:07 tool/agent/tg_session.session
+metadata GET: 403 error code: 1010 
+anonim signup: 403 | body: error code: 1010
 
-== signup xato ==
-{}
+connect_code signup: 403 | hdr: {"Content-Type": "text/plain; charset=UTF-8", "Server": "cloudflare", "CF-RAY": "a68e53a119c64709-IAD"} | body: error code: 1010
+
