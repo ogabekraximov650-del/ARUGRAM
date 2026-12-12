@@ -1531,13 +1531,22 @@ def cmd_browserprobe(url):
             {**x, "src": safe_url(x["src"])} for x in media
         ], ensure_ascii=False)[:3000])
         frames = []
+        js_routes = []
         for frame in page.frames:
             scripts = frame.eval_on_selector_all("script[src]", "els => els.map(e => e.src)") if frame.url else []
             frames.append({
                 "url": safe_url(frame.url),
                 "scripts": [safe_url(src) for src in scripts[:20]],
             })
+            inline = frame.eval_on_selector_all(
+                "script:not([src])", "els => els.map(e => e.textContent || '')"
+            ) if frame.url else []
+            for source in inline:
+                for literal in re.findall(r"""["'`]([^"'`]{1,180})["'`]""", source):
+                    if re.search(r"/(?:get|api|player|source|episode|search|filter)(?:/|[?#]|$)", literal, re.I):
+                        js_routes.append(re.sub(r"(?<=/get/)[^/]+", "[token]", literal))
         print("frames:", json.dumps(frames, ensure_ascii=False)[:5000])
+        print("js routes:", json.dumps(list(dict.fromkeys(js_routes))[:60], ensure_ascii=False)[:5000])
         print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
         print("responses:", json.dumps([
             (status, safe_url(u)) for status, u in resps[-120:]
