@@ -1,9 +1,7 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 16:39 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 16:41 tool/agent/tg_session.session
 == bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": [{"n": 1, "v": 1}]}
+[0] {"ok": true, "rows": [{"n": 228}]}
 == bridge sqlq -> HTTP 200
-[1] {"ok": true, "rows": [{"epizod": 0}]}
+[1] {"ok": true, "rows": [{"anime_id": 5, "epizod_id": 228, "epizod_number": 224, "season_id": 1, "views_total": null, "watch_ms_total": null}, {"anime_id": 5, "epizod_id": 227, "epizod_number": 223, "season_id": 1, "views_total": null, "watch_ms_total": null}, {"anime_id": 5, "epizod_id": 226, "epizod_number": 222, "season_id": 1, "views_total": null, "watch_ms_total": null}, {"anime_id": 5, "epizod_id": 225, "epizod_number": 221, "season_id": 1, "views_total": null, "watch_ms_total": null}, {"anime_id": 5, "epizod_id": 224, "epizod_number": 220, "season_id": 1, "views_total": null, "watch_ms_total": null}]}
 == bridge sqlq -> HTTP 200
-[2] {"ok": true, "rows": [{"season": 0}]}
-== bridge sqlq -> HTTP 200
-[3] {"ok": true, "rows": [{"anime_id": 1, "duration_ms": 7494738, "epizod_id": 1, "season_id": 1, "user_id": 2, "view_count": 1, "watched_ms": 117500}]}
+[2] {"ok": true, "rows": [{"anime_id": 1, "season_id": 1, "views_total": 0, "watch_ms_total": 117500}, {"anime_id": 2, "season_id": 1, "views_total": 0, "watch_ms_total": 0}, {"anime_id": 3, "season_id": 1, "views_total": 0, "watch_ms_total": 0}, {"anime_id": 4, "season_id": 1, "views_total": 0, "watch_ms_total": 0}, {"anime_id": 5, "season_id": 1, "views_total": 0, "watch_ms_total": 0}, {"anime_id": 6, "season_id": 1, "views_total": 0, "watch_ms_total": 0}]}
