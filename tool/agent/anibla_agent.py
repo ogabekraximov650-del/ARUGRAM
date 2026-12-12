@@ -1544,7 +1544,10 @@ def cmd_browserprobe(url):
             for source in inline:
                 for literal in re.findall(r"""["'`]([^"'`]{1,180})["'`]""", source):
                     if re.search(r"/(?:get|api|player|source|episode|search|filter)(?:/|[?#]|$)", literal, re.I):
-                        js_routes.append(re.sub(r"(?<=/get/)[^/]+", "[token]", literal))
+                        absolute = literal if "://" in literal else urllib.parse.urljoin(
+                            "https://aniwaves.org/", literal
+                        )
+                        js_routes.append(safe_url(absolute))
         print("frames:", json.dumps(frames, ensure_ascii=False)[:5000])
         print("js routes:", json.dumps(list(dict.fromkeys(js_routes))[:60], ensure_ascii=False)[:5000])
         print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
