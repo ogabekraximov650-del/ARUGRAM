@@ -406,11 +406,16 @@ def _vd_poster(url, prefix):
     print(f"vdsmall {name} ({len(data)} bayt):", json.dumps(d, ensure_ascii=False)[:300])
     if not d.get("ok"):
         raise SystemExit("vd omborga yuklanmadi")
+    key = d.get("key") or ""
     for _ in range(6):
         d = bridge("sqlq", {"q": f"SELECT state FROM vd_queue WHERE name='{name}' LIMIT 1"})
         st = ((d.get("rows") or [{}])[0].get("state") or "")
         if st == "ready":
             print("vd_queue: ready")
+            back = _vd_read(name, key)
+            if back != data:
+                raise SystemExit(f"ombordagi nusxa buzilgan ({len(back)} != {len(data)} bayt)")
+            print("ombor: bayt-bayt to'g'ri")
             return name
         if st in ("error", "failed"):
             raise SystemExit(f"vd_queue holati: {st}")
@@ -1050,6 +1055,21 @@ def _imgstat(label, data):
         print(f"{label}: PIL yo'q — bosh baytlar={data[:4]!r}")
     except Exception as e:  # noqa: BLE001
         print(f"{label}: PIL ocholmadi — {e}")
+
+
+def cmd_posterurl(aid, url):
+    # Poster ANIQ manzildan yuklanadi (ombor tekshiriladi) va baza shu nomga
+    # o'tadi: anime_db + shu anime bo'limlari. AniBla tokeni kerak emas.
+    aid = int(aid or 0)
+    if not url:
+        raise SystemExit("manzil kerak (arg2)")
+    name = _vd_poster(url, "anime")
+    print("UPD anime:", json.dumps(bridge("sqlq", {"q": f"UPDATE anime_db SET photo_url='{name}' WHERE id={aid}"}), ensure_ascii=False)[:200])
+    print("UPD bo'lim:", json.dumps(bridge("sqlq", {"q": f"UPDATE season_db SET photo_url='{name}' WHERE anime_id={aid}"}), ensure_ascii=False)[:200])
+    d = bridge("sqlq", {"q": f"SELECT id,name,photo_url FROM anime_db WHERE id={aid} LIMIT 1"})
+    print("anime_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:300])
+    d = bridge("sqlq", {"q": f"SELECT season_id,nomi,photo_url FROM season_db WHERE anime_id={aid} LIMIT 3"})
+    print("season_db:", json.dumps(d.get("rows"), ensure_ascii=False)[:400])
 
 
 def cmd_vdround(url):
@@ -1924,6 +1944,8 @@ if __name__ == "__main__":
         cmd_postdiag(jwt, a1, a2)
     elif mode == "vdround":
         cmd_vdround(a1)
+    elif mode == "posterurl":
+        cmd_posterurl(a1, a2)
     elif mode == "sinfo":
         cmd_sinfo(jwt, a1)
     elif mode == "addseason":

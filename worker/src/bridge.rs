@@ -103,12 +103,33 @@ fn b64_decode(s: &str) -> Vec<u8> {
     let bytes: Vec<u8> = s.bytes().filter(|&c| c != b'=' && c != b'\n' && c != b'\r' && c != b' ').collect();
     let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
     for ch in bytes.chunks(4) {
-        let n = ch.iter().fold(0u32, |acc, &c| (acc << 6) | val(c));
+        // UZ: oxirgi guruh to'liq bo'lmasligi mumkin (base64'da `=` to'ldirish
+        // olib tashlangan): 2 yoki 3 belgidan yig'ilgan bitlar TO'LIQ guruh
+        // joyiga suriladi, aks holda oxirgi 1-2 bayt nol bo'lib qolardi
+        // (rasmning oxiri buzilib, JPEG o'chmay qolardi).
+        let n = ch.iter().fold(0u32, |acc, &c| (acc << 6) | val(c)) << (6 * (4 - ch.len()));
         out.push(((n >> 16) & 0xFF) as u8);
         if ch.len() > 2 { out.push(((n >> 8) & 0xFF) as u8); }
         if ch.len() > 3 { out.push((n & 0xFF) as u8); }
     }
     out
+}
+
+#[cfg(test)]
+mod b64_tests {
+    use super::b64_decode;
+
+    #[test]
+    fn qoldiqsiz_va_qoldiqli_guruhlar() {
+        // 3 ga bo'linadigan hajm: to'ldirish yo'q.
+        assert_eq!(b64_decode("QUJD"), b"ABC");
+        // 2 bayt (bitta `=`): oxirgi guruh 3 belgi.
+        assert_eq!(b64_decode("QUJDRA=="), b"ABCD");
+        assert_eq!(b64_decode("QUJDRA"), b"ABCD");
+        // 1 bayt (ikkita `=`): oxirgi guruh 2 belgi.
+        assert_eq!(b64_decode("QUJDREU="), b"ABCDE");
+        assert_eq!(b64_decode("QUJDREU"), b"ABCDE");
+    }
 }
 
 /// `vdsmall` — {name, b64}: rasm baytlari (base64) yangi vd omboriga
