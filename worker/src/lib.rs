@@ -732,7 +732,8 @@ fn db_endpoint(env: &Env, sqls: &[&str]) -> Result<(String, String)> {
     if let Some(a) = ample_cfg(env) { return Ok(a); }
     if supabase_cfg(env).is_some() || neon_cfg(env).is_some() { return Ok((String::new(), String::new())); }
     let turso_only = sqls.iter().any(|s| { let l = s.to_ascii_lowercase(); l.contains("post_jobs") || l.contains("anibla_jobs") });
-    // UZ: Ample ishlatilmaydi (o'lik server) — Supabase bo'lmasa faqat Turso. EN: Ample is no longer used.
+    // UZ: Ample berilgan bo'lsa yuqorida allaqachon qaytadi — bu yerga faqat
+    // `AMPLE_*` yo'q bo'lsa kelinadi (o'shanda zaxira: Turso). EN: reachable only without Ample.
     let _ = turso_only;
     Ok((env.secret("TURSO_URL")?.to_string(), env.secret("TURSO_TOKEN")?.to_string()))
 }
