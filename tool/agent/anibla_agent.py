@@ -89,7 +89,7 @@ def cmd_probe(jwt, arg):
     print("== Bizning ilova:", json.dumps(d2, ensure_ascii=False)[:4000])
 
 
-def cmd_moviekeys(slug):
+def cmd_moviekeys(jwt, slug):
     """AniBla film/serial detailidagi video maydonlarini ko'rsatish (diagnostika).
 
     UZ: film video manzili qaysi maydonda turganini aniqlash uchun — yozuvga tegmaydi.
@@ -1672,7 +1672,7 @@ if __name__ == "__main__":
     elif mode == "meta":
         cmd_meta(jwt, a1)
     elif mode == "moviekeys":
-        cmd_moviekeys(a1)
+        cmd_moviekeys(jwt, a1)
     elif mode == "addanime":
         cmd_addanime(jwt, a1, a2, a3)
     elif mode == "animeupd":
