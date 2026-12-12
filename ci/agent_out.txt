@@ -1,32 +1,9 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 17:58 tool/agent/tg_session.session
-token HTTP 200
-initialize HTTP 200 session: False
-
-tools/list HTTP 200: 108 tool
-kerakli tool'lar bor: {'ample_usage_current': True, 'ample_server_list': True, 'ample_server_exec': True, 'ample_app_list': True}
-  ample_app_list: props=['execution_key', 'workspace_id'] required=['execution_key']
-  ample_server_exec: props=['command', 'execution_key', 'id', 'stream', 'timeout_secs', 'workspace_id'] required=['id', 'execution_key']
-  ample_server_get: props=['execution_key', 'id', 'workspace_id'] required=['id', 'execution_key']
-  ample_server_list: props=['execution_key', 'status', 'workspace_id'] required=['execution_key']
-  ample_usage_current: props=['execution_key', 'workspace_id'] required=['execution_key']
-  ample_volume_list: props=['execution_key', 'workspace_id'] required=['execution_key']
-
-== usage_current ==
-{"content": [{"type": "text", "text": "{\"account_id\":\"acc_202cde84d8ba\",\"egress\":{\"allowance_gb_month\":10,\"capped\":false,\"month_bytes\":149954178},\"email\":{\"monthly_limit\":0,\"overages\":false,\"recipient_attempts\":0,\"remaining\":0,\"window\":\"UTC calendar month\"},\"period_end\":\"2026-12-12T17:58:20.322090993Z\",\"period_start\":\"2026-12-01T00:00:00Z\",\"servers\":[{\"cost_usd\":5.0,\"seconds\":0,\"server_id\":\"srv_60443eab\",\"server_name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"size\":\"s-1vcpu-1gb\"}],\"storage\":{\"allowance_mb\":1024,\"buckets\":0,\"bytes\":5769224,\"quota_mb_allocated\":0,\"requests\":{\"read\":2,\"through_day\":\"2026-12-11\",\"write\":2},\"used_mb\":0},\"total_usd\":5.0}"}], "structuredContent": {"execution_id": "run_0ea1437aa4f64bb4b91ab171bb993cf6", "exit_code": 0, "result": {"account_id": "acc_202cde84d8ba", "egress": {"allowance_gb_month": 10, "capped": false, "month_bytes": 149954178}, "email": {"monthly_limit": 0, "overages": false, "recipient_attempts": 0, "remaining": 0, "window": "UTC calendar month"}, "period_end": "2026-12-12T17:58:20.322090993Z", "period_start": "2026-12-01T00:00:00Z", "servers": [{"cost_usd": 5.0, "seconds": 0, "server_id": "srv_60443eab", "server_name": "included-acc_202cde84d8ba-ubuntu-24.04", "size": "s-1vcpu-1gb"}], "storage": {"allowance_mb": 1024, "buckets": 0, "bytes": 5769224, "quota_mb_allocated": 0, "requests": {"read": 2, "through_day": "2026-12-11", "write": 2}, "used_mb": 0}, "total_usd": 5.0}, "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
-
-== server_list ==
-{"content": [{"type": "text", "text": "[{\"account_id\":\"acc_202cde84d8ba\",\"always_on\":false,\"auto_pause_secs\":60,\"created_at\":\"2026-11-12T05:27:39.857816422Z\",\"id\":\"srv_60443eab\",\"ipv4\":\"10.4.0.81\",\"name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"ready_at\":\"2026-12-06T19:01:56.400411089Z\",\"region\":\"sjc\",\"root_disk_limit_mb\":1024,\"size\":\"s-1vcpu-1gb\",\"status\":\"running\",\"template\":\"ubuntu-24.04\",\"wake_strategy\":\"snapshot\"}]"}], "structuredContent": {"execution_id": "run_c61b078eec3e4ae1a6e9e1e9568b0b3c", "exit_code": 0, "result": [{"account_id": "acc_202cde84d8ba", "always_on": false, "auto_pause_secs": 60, "created_at": "2026-11-12T05:27:39.857816422Z", "id": "srv_60443eab", "ipv4": "10.4.0.81", "name": "included-acc_202cde84d8ba-ubuntu-24.04", "ready_at": "2026-12-06T19:01:56.400411089Z", "region": "sjc", "root_disk_limit_mb": 1024, "size": "s-1vcpu-1gb", "status": "running", "template": "ubuntu-24.04", "wake_strategy": "snapshot"}], "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
-
-server id: ['srv_60443eab']
-
-$ ample_app_list
-[{"allocated_port": 3000, "created_at": "2026-11-15T13:58:19.880883559Z", "current_release_id": "rel_6238bd1b", "id": "dep_32e8e2d4", "kind": "web", "name": "jobrunner", "server_id": "srv_60443eab", "status": "live", "target_mode": "existing_server", "updated_at": "2026-11-15T19:42:21.934774484Z", "url": "https://r9ze65uvu96x.ample.run"}, {"allocated_port": 3001, "created_at": "2026-11-12T07:16:08.965548479Z", "current_release_id": "rel_5878b2f9", "id": "dep_b195d529", "kind": "web", "name": "arumediatv", "server_id": "srv_60443eab", "status": "live", "target_mode": "existing_server", "updated_at": "2026-12-02T13:53:09.510717690Z", "url": "https://jw72976uefzf.ample.run"}]
-
-$ du -d 1 -h /var/lib
-{"duration_ms": 176, "exec_id": "3f4438221c8541e0894f3de9d28f3b42", "exit_code": 0, "stderr": "", "stdout": "8.0K\t/var/lib/jobrunner\n53M\t/var/lib/apt\n4.0K\t/var/lib/dhcpcd\n7.7M\t/var/lib/dpkg\n284K\t/var/lib/systemd\n4.0K\t/var/lib/git\n39M\t/var/lib/arumedia-data\n28K\t/var/lib/pam\n4.0K\t/var/lib/private\n4.0K\t/var/lib/arumedia-arch\n4.0K\t/var/lib/misc\n100M\t/var/lib\n"}
-
-$ du -d 1 -h /var/log
-{"duration_ms": 34, "exec_id": "1a149f7f0f8f40308f4b9707020ffbcf", "exit_code": 0, "stderr": "", "stdout": "80K\t/var/log/apt\n181M\t/var/log/journal\n4.0K\t/var/log/private\n181M\t/var/log\n"}
-
-$ du -d 1 -h /opt
-{"duration_ms": 28, "exec_id": "2162b1f130124d17bd581720cf22c890", "exit_code": 0, "stderr": "", "stdout": "12M\t/opt/ample\n12M\t/opt\n"}
+-rw-r--r-- 1 runner runner 5120 Dec 12 18:11 tool/agent/tg_session.session
+== bridge sqlq -> HTTP 200
+[0] {"ok": true, "rows": []}
+== bridge sqlq -> HTTP 200
+[1] {"ok": true, "rows": [{"n": 73, "state": "queued"}, {"n": 1, "state": "running"}]}
+== bridge sqlq -> HTTP 200
+[2] {"ok": true, "rows": [{"epizod_id": 230, "epizod_number": 226, "orig": 34, "views_total": null}]}
+== bridge sqlq -> HTTP 200
+[3] {"ok": true, "rows": [{"jami": 256, "oxirgi": 256}]}
