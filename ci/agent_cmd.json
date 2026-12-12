@@ -1,1 +1,1 @@
-{"mode": "ample", "arg1": "disk", "ts": 302}
+{"mode": "sqlall", "arg1": "[\"SELECT id, state, target, attempts, substr(error,1,80) AS err FROM anibla_jobs WHERE id=872 LIMIT 1\", \"SELECT state, COUNT(*) AS n FROM anibla_jobs GROUP BY state LIMIT 6\", \"SELECT epizod_id, epizod_number, views_total, length(origin_video) AS orig FROM epizod_db WHERE anime_id=5 AND epizod_number=226 LIMIT 1\", \"SELECT COUNT(*) AS jami, MAX(epizod_number) AS oxirgi FROM epizod_db WHERE anime_id=5 LIMIT 1\"]", "ts": 303}
