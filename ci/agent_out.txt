@@ -1,5 +1,27 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:20 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:21 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE <button[^>]{0,220}data-lang[^>]{0,220}> -> 0
+RE data-(?:num|jp|lang|id|slug|ep[^=]*)=[^ >]{1,180} -> 32
+    data-num=1
+    data-jp="Episode
+    data-num=2
+    data-num=3
+    data-num=4
+    data-num=5
+    data-num=6
+    data-num=7
+    data-num=8
+    data-num=9
+    data-num=10
+    data-lang=sub
+    data-lang=dub
+    data-jp="Dark
+    data-jp=Gintama°
+    data-jp="Gintama:
+    data-jp="Gintama'"
+    data-jp="Gintama':
+RE (?:episode|ep)[_-]?(?:id|slug|num)[^<>]{0,180} -> 0
+RE (?:server|source|player|stream)[_-]?(?:id|slug|url|host)[^<>]{0,180} -> 0
+RE /ajax/[A-Za-z0-9_/-]+ -> 0
+RE /api/[A-Za-z0-9_/-]+ -> 0
