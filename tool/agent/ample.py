@@ -252,14 +252,16 @@ def main():
         text = json.dumps(res.get("result") or res, ensure_ascii=False)
         ids = _re.findall(r'"id"\s*:\s*"(srv_[A-Za-z0-9]+)"', text)
         print("\nserver id:", ids[:3])
-        cmds = ["df -h", "df -h /root /var /tmp", "du -sh /var/lib/* 2>/dev/null | sort -h | tail -8"]
+        # UZ: `command` — MASSIV (argv), satr emas.
+        cmds = [["df", "-h"], ["df", "-h", "/"], ["du", "-sh", "/var/lib"],
+                ["du", "-sh", "/var/log", "/home", "/tmp"], ["free", "-m"]]
         for sid_ in ids[:1]:
-            for c in cmds:
-                args = {"id": sid_, "command": c, "execution_key": str(uuid.uuid4())}
+            for argv in cmds:
+                args = {"id": sid_, "command": argv, "execution_key": str(uuid.uuid4())}
                 st, res, raw = m.call("ample_server_exec", args)
                 sc = (res.get("result") or {}).get("structuredContent") or {}
                 out = sc.get("result") or sc or res.get("result")
-                print(f"\n$ {c}\n{json.dumps(out, ensure_ascii=False)[:1600]}")
+                print(f"\n$ {' '.join(argv)}\n{json.dumps(out, ensure_ascii=False)[:1800]}")
     return 0
 
 
