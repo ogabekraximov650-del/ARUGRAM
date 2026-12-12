@@ -9,6 +9,7 @@ so'rovlari shu skript orqali ketadi:
 
 Token (eyJ...) workflow inputida beriladi — bridge'ga yoziladi (shifrlangan).
 """
+import base64
 import json
 import os
 import re
@@ -1576,19 +1577,31 @@ def cmd_browserprobe(url):
             except json.JSONDecodeError:
                 payload = None
 
-            def safe_shape(value):
+            def safe_shape(value, field=""):
                 if isinstance(value, dict):
-                    return {key: safe_shape(child) for key, child in value.items()}
+                    return {key: safe_shape(child, key) for key, child in value.items()}
                 if isinstance(value, list):
                     return [safe_shape(child) for child in value[:10]]
                 if isinstance(value, str):
+                    if any(key in field.lower() for key in ("token", "secret", "auth")):
+                        return {"type": "string", "length": len(value)}
                     try:
-                        return safe_shape(json.loads(value))
+                        return safe_shape(json.loads(value), field)
                     except json.JSONDecodeError:
                         pass
                     if "://" in value or value.startswith("/"):
                         return safe_url(urllib.parse.urljoin("https://play.aniwaves.org/", value))
-                    return {"type": "string", "length": len(value)}
+                    encoded = value + "=" * (-len(value) % 4)
+                    try:
+                        decoded = base64.urlsafe_b64decode(encoded).decode("utf-8")
+                    except (ValueError, UnicodeDecodeError):
+                        decoded = ""
+                    if decoded and all(c.isprintable() or c.isspace() for c in decoded):
+                        return safe_shape(decoded, field)
+                    preview = re.sub(r"(?<=/get/)[^/?#\s]+", "[token]", value)
+                    preview = re.sub(r"([?&][^=&#\s]+)=([^&#\s]*)", r"\1=[redacted]", preview)
+                    preview = re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted]", preview)
+                    return {"type": "string", "length": len(value), "preview": preview[:160]}
                 return value if isinstance(value, (int, float, bool)) or value is None else type(value).__name__
 
             body_info.append({
