@@ -1582,6 +1582,10 @@ def cmd_browserprobe(url):
                 if isinstance(value, list):
                     return [safe_shape(child) for child in value[:10]]
                 if isinstance(value, str):
+                    try:
+                        return safe_shape(json.loads(value))
+                    except json.JSONDecodeError:
+                        pass
                     if "://" in value or value.startswith("/"):
                         return safe_url(urllib.parse.urljoin("https://play.aniwaves.org/", value))
                     return {"type": "string", "length": len(value)}
