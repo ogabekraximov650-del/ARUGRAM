@@ -1,6 +1,2 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 09:45 tool/agent/tg_session.session
-fasl '1': 329 qism, 329-329 qo'shiladi
-variant: 1080p, 4387 kbit/s
-== bridge queue -> HTTP 200
-#329: navbatga qo'yildi (dup=False)
-TAYYOR: 1/1
+-rw-r--r-- 1 runner runner 5120 Dec 12 09:46 tool/agent/tg_session.session
+== bridge jobs -> HTTP 200
