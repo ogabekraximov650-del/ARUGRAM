@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 SITE = "https://anibla.uz"
 API = SITE + "/api/backend/api/v1"
@@ -2035,6 +2036,68 @@ def cmd_tgclean():
     asyncio.run(main())
 
 
+SS_FILE = Path("slaydshoupost.md")
+
+
+def _ss_done():
+    """`slaydshoupost.md` dagi allaqachon joylangan qismlar ("a/s/n")."""
+    done = set()
+    if SS_FILE.exists():
+        for ln in SS_FILE.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*-\s*(\d+/\d+/\d+)", ln)
+            if m:
+                done.add(m.group(1))
+    return done
+
+
+def _ss_add(line):
+    if not SS_FILE.exists():
+        SS_FILE.write_text(
+            "# Slaydshou postlar\n\n"
+            "Asosiy kanalga slaydshou post qilib joylangan qismlar (`anime/bo'lim/qism`).\n"
+            "Agent shu faylga qarab takror joylamaydi — faqat yo'qlarini joylaydi.\n\n",
+            encoding="utf-8")
+    with SS_FILE.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def cmd_slidepost(targets):
+    """Kanalga slaydshou post: KETMA-KET, `slaydshoupost.md` dagilarni takrorlamaydi.
+
+    Argument: `arg1` = "1/1/1,2/1/1,3/1/1" (anime/bo'lim/qism). Har post darhol
+    faylga yoziladi — run uzilsa ham qayta joylanmaydi.
+    """
+    done = _ss_done()
+    print(f"slaydshoupost.md: {len(done)} ta joylangan")
+    ok_n = 0
+    for t in [x.strip() for x in (targets or "").split(",") if x.strip()]:
+        if t in done:
+            print(f"{t}: allaqachon joylangan — o'tkazildi")
+            continue
+        parts = t.split("/")
+        if len(parts) < 3:
+            print(f"{t}: target noto'g'ri (anime/bo'lim/qism kerak)")
+            continue
+        a, s, n = (int(x) for x in parts[:3])
+        d = bridge("slidepost", {"target": t})
+        if not (d.get("posted") or d.get("already")):
+            print(f"{t}: JOYLANDI EMAS — {json.dumps(d, ensure_ascii=False)[:300]}")
+            continue
+        info = ""
+        try:
+            r = bridge("sqlq", {"q": f"SELECT a.name AS anime, s.nomi AS bolim FROM anime_db a, season_db s WHERE a.id={a} AND s.anime_id={a} AND s.season_id={s} LIMIT 1"})
+            row = (r.get("rows") or [{}])[0]
+            info = f"{row.get('anime') or ''} · {row.get('bolim') or ''} · {n}-qism"
+        except Exception as e:  # noqa: BLE001
+            print("nomlar:", e)
+        note = "joylandi" if d.get("posted") else "bazada allaqachon e'lon qilingan"
+        _ss_add(f"- {t} — {info} — {note} — {time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC")
+        done.add(t)
+        ok_n += 1
+        print(f"{t}: {note} (epizod {d.get('epizod')})")
+    print(f"TAYYOR: {ok_n} ta post")
+
+
 def cmd_vprobe(jwt, slug):
     # Film/qism manzilini YUKLAMASDAN tekshirish: master -> variant tanlovi,
     # sifat zinapoyasi, ovoz yo'llari va davomiylik (foiz shundan hisoblanadi).
@@ -2486,6 +2549,8 @@ if __name__ == "__main__":
         cmd_movie(jwt, a1, a2)
     elif mode == "vprobe":
         cmd_vprobe(jwt, a1)
+    elif mode == "slidepost":
+        cmd_slidepost(a1)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})

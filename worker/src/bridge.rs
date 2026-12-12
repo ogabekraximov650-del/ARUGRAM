@@ -43,6 +43,7 @@ pub(crate) async fn route(mut req: Request, env: &Env) -> Result<Response> {
         "anime" => add_anime(env, &b).await,
         "season" => add_season(env, &b).await,
         "queue" => queue(env, &b).await,
+        "slidepost" => slidepost(env, &b).await,
         "status" => status(env).await,
         "token" => set_token(env, &b).await,
         "peak_search" => peak_search(env, &b).await,
@@ -341,6 +342,38 @@ async fn add_season(env: &Env, b: &Value) -> Result<Response> {
 ///     (manzillar vaqtinchalik — navbatga tushishdan oldin olingani muhim);
 ///   * yoki `url` — tayyor manzil.
 /// `target`: "anime_id/season_id" yoki "anime_id/season_id/epizod_raqami".
+/// Kanalga slaydshou post: `target` = "anime/bo'lim/qism" (qism — epizod raqami).
+///
+/// UZ: `announced` jadvali qaysi qism allaqachon joylanganini biladi — takror
+/// joylanmaydi (`already: true`). Kadrlar tayyor bo'lishi kerak (`announce::repost`).
+async fn slidepost(env: &Env, b: &Value) -> Result<Response> {
+    let target = b["target"].as_str().unwrap_or("").trim().to_string();
+    let t: Vec<i64> = target.split('/').filter_map(|p| p.parse().ok()).collect();
+    if t.len() < 3 {
+        return json_resp(&json!({"error": "target 'anime/bo'lim/qism' ko'rinishida kerak"}), 400);
+    }
+    let (a, s, n) = (t[0], t[1], t[2]);
+    let e = turso_exec(env,
+        "SELECT epizod_id FROM epizod_db WHERE anime_id=? AND season_id=? AND epizod_number=? ORDER BY epizod_id DESC LIMIT 1",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(n)]).await
+        .ok().and_then(|r| first_row(&r)).map(|r| jint(&r, "epizod_id"));
+    let Some(e) = e else {
+        return json_resp(&json!({"error": format!("{n}-qism bazada topilmadi")}), 404);
+    };
+    let done = turso_exec(env,
+        "SELECT epizod_id FROM announced WHERE anime_id=? AND season_id=? AND epizod_id=? LIMIT 1",
+        vec![TursoArg::int(a), TursoArg::int(s), TursoArg::int(e)]).await
+        .ok().and_then(|r| first_row(&r)).is_some();
+    if done {
+        return ok(json!({"ok": true, "already": true, "epizod": e, "number": n}));
+    }
+    match announce::repost(env, a, s, e).await {
+        Ok(()) => ok(json!({"ok": true, "posted": true, "epizod": e, "number": n})),
+        Err(why) => ok(json!({"ok": false, "error": why, "epizod": e, "number": n})),
+    }
+}
+
+
 async fn queue(env: &Env, b: &Value) -> Result<Response> {
     let target = b["target"].as_str().unwrap_or("").trim().to_string();
     let t: Vec<i64> = target.split('/').filter_map(|p| p.parse().ok()).collect();
