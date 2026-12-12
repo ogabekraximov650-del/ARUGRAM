@@ -1571,10 +1571,27 @@ def cmd_browserprobe(url):
                         "https://play.aniwaves.org/", path
                     )
                     routes.append(safe_url(absolute))
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                payload = None
+
+            def safe_shape(value):
+                if isinstance(value, dict):
+                    return {key: safe_shape(child) for key, child in value.items()}
+                if isinstance(value, list):
+                    return [safe_shape(child) for child in value[:10]]
+                if isinstance(value, str):
+                    if "://" in value or value.startswith("/"):
+                        return safe_url(urllib.parse.urljoin("https://play.aniwaves.org/", value))
+                    return {"type": "string", "length": len(value)}
+                return value if isinstance(value, (int, float, bool)) or value is None else type(value).__name__
+
             body_info.append({
                 "status": response.status,
                 "length": len(body),
                 "routes": list(dict.fromkeys(routes))[:40],
+                "shape": safe_shape(payload),
             })
         print("get responses:", json.dumps(body_info, ensure_ascii=False)[:5000])
         browser.close()
