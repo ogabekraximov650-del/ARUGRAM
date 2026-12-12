@@ -1,46 +1,26 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:11 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:13 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE <iframe[^>]{0,350} -> 0
-RE <script[^>]{0,250} -> 2
-    <script
-    <script type=application/ld+json
-RE (?i)(?:episode|season|episode_id|stream|player|source|server|hls)[^<>]{0,180} -> 75
-    Episodes":10,"productionCompany":[{"@type":"Organization","name":"AtoriE"}],"url":"https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/"}
-    episodes class="order-1 flex min-w-[250px] max-w-[280px] flex-1 flex-col rounded-[5px] bg-deep max-3xl:order-3 max-3xl:mt-[10px] max-3xl:max-w-none"
-    Episode range" class="range cursor-pointer rounded-[0.25rem] border-0 bg-card px-[10px] py-[4px] text-[0.95rem] font-semibold text-quiet outline-0"
-    Episode 1"
-    Episode 1
-    Episode 2"
-    Episode 2
-    Episode 3"
-    Episode 3
-    Episode 4"
-    Episode 4
-    Episode 5"
-    Episode 5
-    Episode 6"
-    Episode 6
-    Episode 7"
-    Episode 7
-    Episode 8"
-RE /watch/[a-z0-9-]+-[0-9]+ -> 23
-    /watch/i-m-dating-a-dark-summoner-8215
-    /watch/gintama-season-4-7438
-    /watch/gintama-the-very-final-7439
-    /watch/gintama-season-2-7441
-    /watch/gintama-enchousen-7442
-    /watch/gintama-season-5-7444
-    /watch/kaguya-sama-love-is-war-ultra-romantic-7446
-    /watch/gintama-7449
-    /watch/gintama-the-movie-the-final-chapter-be-forever-yorozuya-7454
-    /watch/gintama-silver-soul-arc-second-half-war-7455
-    /watch/owarimonogatari-second-season-7458
-    /watch/the-dark-history-of-the-reincarnated-villainess-672
-    /watch/a-certain-dark-item-8266
-    /watch/trapped-in-a-dating-sim-the-world-of-otome-games-is-tough-for-mobs-2-3
-    /watch/dark-moon-the-blood-altar-585
-    /watch/yandere-dark-elf-she-chased-me-all-the-way-from-another-world-916
-    /watch/bastard-heavy-metal-dark-fantasy-season-2-7292
-    /watch/black-summoner-1909
+RE href=["\\x27][^"\\x27]{0,250}/watch/[^"\\x27]{0,250} -> 1
+    href="/watch/
+RE (?i)(?:search|episode|season|stream|player|server|source)[^<>]{0,100} -> 95
+    search-shortcut" fill="currentColor" viewBox="0 0 27.47 26.875"
+    search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+    Episodes":10,"productionCompany":[{"@type":"Organization","name":"AtoriE"}],"url":"https://aniwaves.org/wat
+    search class="block grow max-xl:absolute max-xl:top-full max-xl:-right-[10px] max-xl:-left-[10px] max-xl:z
+    Search class="z-[3] -m-[8px] p-[8px] text-[1.5rem] text-dim transition-colors duration-200 hover:text-ink 
+    search"/
+    Search anime..." class="z-[3] min-w-0 grow bg-transparent px-[10px] font-medium text-ink outline-0 placeho
+    search-shortcut"/
+    search-popup absolute -top-px -right-px -left-px z-[2] hidden overflow-hidden rounded-[0.5rem] border bord
+    search_&]:rounded-none max-xl:[#search_&]:border-0 max-xl:[#search_&]:pt-[69px]"
+    search_&]:text-center"
+    search_&]:hidden"
+    search_&]:float-none" href=/filter/
+    Search)return;window.__liveSearch=1;var n="https://img.aniwaves.org",s=["Jan","Feb","Mar","Apr","May","Jun
+    search-popup").forEach(function(e){if(e.__wired)return;e.__wired=1;var u,h,m,f,p,g,d=e.closest("form"),a=d
+    search")&&(t=document.createElement("div"),t.setAttribute("aria-hidden","true"),t.hidden=!0,t.style.cssTex
+    search-toggler role=button aria-label=Search tabindex=0 class="mr-[15px] hidden h-[40px] w-[40px] cursor-p
+    episodes class="order-1 flex min-w-[250px] max-w-[280px] flex-1 flex-col rounded-[5px] bg-deep max-3xl:orde
+RE (?i)https?://[^"<> ]+\\.(?:js|json)[^"<> ]* -> 0
