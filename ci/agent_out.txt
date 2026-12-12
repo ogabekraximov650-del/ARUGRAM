@@ -1,23 +1,7 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:19 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:20 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE (data-[a-zA-Z-]+=[^ >]{1,100}) -> 43
-    data-theme=light]_&]:hidden"
-    data-theme=light]_&]:block"
-    data-num=1
-    data-jp="Episode
-    data-num=2
-    data-num=3
-    data-num=4
-    data-num=5
-    data-num=6
-    data-num=7
-    data-num=8
-    data-num=9
-    data-num=10
-    data-player-pref=autoPlay
-    data-player-pref=autoNext
-    data-player-pref=autoSkip
-    data-lang=sub
-    data-lang=dub
+RE (<[^>]*data-lang[^>]*>) -> 2
+    <button type=button class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transi
+    <button type=button class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transi
