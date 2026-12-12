@@ -1,23 +1,12 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:22 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:23 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE [^>]{0,400}data-num=1[^>]{0,400} -> 2
-    <a href=/watch/i-m-dating-a-dark-summoner-8215/ data-num=1 class="flex items-center border border-panel bg-panel text-quiet transition-colors duration
-    <a href=/watch/i-m-dating-a-dark-summoner-8215/ data-num=10 class="flex items-center border border-panel bg-panel text-quiet transition-colors duratio
-RE [^>]{0,400}data-lang=sub[^>]{0,400} -> 1
-    <button type=button class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transi
-RE [^>]{0,400}data-lang=dub[^>]{0,400} -> 1
-    
-<button type=button class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet trans
-RE [^>]{0,300}episode[^>]{0,300} -> 9
-    <div id=w-episodes class="order-1 flex min-w-[250px] max-w-[280px] flex-1 flex-col rounded-[5px] bg-deep max-3xl:order-3 max-3xl:mt-[10px] max-3xl:max
-    <div id=next-episode class="mt-[10px] rounded-[5px] border border-transparent bg-card px-[1.25rem] py-[.9rem] text-ink"
-    <button type=button id=next-episode-close aria-label=Dismiss class="float-right h-[1.5rem] w-[1.5rem] cursor-pointer text-[1.5rem] leading-[1.5rem] fo
-    
-The next episode is predicted to arrive on 2026/12/13 04:20 PM GMT<span id=next-episode-countdown class=hidden data-target=1797178800 data-reached="I
-    {const o=document.getElementById("next-episode"),t=document.getElementById("next-episode-countdown"),i=+t.dataset.target,e=(e,t)=
-    0),o=Math.floor(s%86400/3600),r=a?[e(a,"day"),e(o,"hour")]:o?[e(o,"hour")]:[];r.push(e(Math.floor(s%3600/60),"minute"),e(s%60,"second")),t.textContent
-    {p=e.dataset.sv}),c(e[e.length-1]);const r=document.querySelector("#w-episodes .range"),C=e=
-    1&&(r.value=Math.floor(e.indexOf(o)/100)),w(r.value||0);const A=document.querySelector("#w-episodes .findnum");A.addEventListener("input",()=
-    t.classList.toggle("hidden",e)),document.getElementById("w-episodes").classList.toggle("hidden",e),document.getElementById("w-player").classList.toggl
+RE .{0,500}dataset\.sv.{0,1000} -> 1
+    lassList.remove("pb-[55%]"),l.classList.add("aspect-video"),i.disabled=!1};j.addEventListener("click",()=>{h=!0,v()});const S=(e,t)=>{const n=[...docu
+RE .{0,300}data-lang.{0,500} -> 2
+    ="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors duration-200 
+    n class="lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors durati
+RE .{0,400}fetch\([^)]{0,300} -> 1
+    ore:align-middle [.s-dot+&]:before:content-['']"></span></div></div></a></template></div><script>(()=>{if(window.__liveSearch)return;window.__liveSear
+RE .{0,400}XMLHttpRequest.{0,300} -> 0
