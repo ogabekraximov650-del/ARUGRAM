@@ -1496,6 +1496,11 @@ def cmd_browserprobe(url):
             suffix = f"?keys={','.join(keys)}" if keys else ""
             return f"{p.scheme}://{p.netloc}{path}{suffix}"
 
+        def safe_snippet(raw):
+            text = re.sub(r"(?<=/get/)[^/?#\s\"']+", "[token]", raw)
+            text = re.sub(r"([?&][^=&#\s\"']+)=([^&#\s\"']*)", r"\1=[redacted]", text)
+            return re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted]", text)
+
         print("TITLE:", page.title())
         print("FINAL:", page.url)
         watch_links = page.eval_on_selector_all(
@@ -1539,6 +1544,7 @@ def cmd_browserprobe(url):
         ], ensure_ascii=False)[:3000])
         frames = []
         js_routes = []
+        script_info = []
         for frame in page.frames:
             scripts = frame.eval_on_selector_all("script[src]", "els => els.map(e => e.src)") if frame.url else []
             frames.append({
@@ -1548,6 +1554,20 @@ def cmd_browserprobe(url):
             inline = frame.eval_on_selector_all(
                 "script:not([src])", "els => els.map(e => e.textContent || '')"
             ) if frame.url else []
+            if urllib.parse.urlsplit(frame.url).netloc == "play.aniwaves.org":
+                for source in inline:
+                    script_info.append({
+                        "length": len(source),
+                        "features": {
+                            key: key.lower() in source.lower()
+                            for key in ("info", "mode", "embed", "crypto", "decrypt", "atob", "fetch")
+                        },
+                        "snippets": [
+                            safe_snippet(source[max(0, i - 80):i + 180])
+                            for i in [source.lower().find(key) for key in ("info", "mode", "crypto", "decrypt", "atob")]
+                            if i >= 0
+                        ][:8],
+                    })
             for source in inline:
                 for literal in re.findall(r"""["'`]([^"'`]{1,180})["'`]""", source):
                     if re.search(r"/(?:get|api|player|source|episode|search|filter)(?:/|[?#]|$)", literal, re.I):
@@ -1557,6 +1577,7 @@ def cmd_browserprobe(url):
                         js_routes.append(safe_url(absolute))
         print("frames:", json.dumps(frames, ensure_ascii=False)[:5000])
         print("js routes:", json.dumps(list(dict.fromkeys(js_routes))[:60], ensure_ascii=False)[:5000])
+        print("player script info:", json.dumps(script_info, ensure_ascii=False)[:5000])
         print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
         print("responses:", json.dumps([
             (status, safe_url(u)) for status, u in resps[-120:]
