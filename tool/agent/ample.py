@@ -235,23 +235,19 @@ def main():
     show("server_list", redact(res.get("result") or res))
 
     if what in ("exec", "disk", "df"):
+        import re as _re
         st, res, raw = m.call("ample_server_list", {})
         text = json.dumps(res.get("result") or res, ensure_ascii=False)
-        ids = []
-        for key in ("id", "server_id", "name"):
-            pass
-        import re as _re
-        ids = _re.findall(r'"(?:id|server_id)"\s*:\s*"?([A-Za-z0-9_\-]{3,})"?', text)
-        print("\nserver id nomzodlari:", ids[:5])
+        ids = _re.findall(r'"id"\s*:\s*"(srv_[A-Za-z0-9]+)"', text)
+        print("\nserver id:", ids[:3])
+        cmds = ["df -h", "df -h /root /var /tmp", "du -sh /var/lib/* 2>/dev/null | sort -h | tail -8"]
         for sid_ in ids[:1]:
-            for args in ({"server": sid_, "command": "df -h"},
-                         {"id": sid_, "command": "df -h"},
-                         {"server_id": sid_, "command": "df -h /"}):
+            for c in cmds:
+                args = {"id": sid_, "command": c, "execution_key": str(uuid.uuid4())}
                 st, res, raw = m.call("ample_server_exec", args)
-                out = json.dumps(res, ensure_ascii=False)
-                print(f"\nexec {list(args)[0]}={sid_} HTTP {st}:", out[:1200])
-                if '"error"' not in out[:200]:
-                    break
+                sc = (res.get("result") or {}).get("structuredContent") or {}
+                out = sc.get("result") or sc or res.get("result")
+                print(f"\n$ {c}\n{json.dumps(out, ensure_ascii=False)[:1600]}")
     return 0
 
 
