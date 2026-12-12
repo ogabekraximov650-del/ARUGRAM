@@ -1103,13 +1103,15 @@ def cmd_postdiag(jwt, slug, name):
             print(f"{path}.picture = {json.dumps(picture, ensure_ascii=False)[:300]}")
         if thumb:
             break
+    src = b""
     if thumb:
         url = thumb if thumb.startswith("http") else urllib.parse.urljoin(IMG_BASE + "/", thumb.lstrip("/"))
         try:
-            c, data = http(url)
+            c, src = http(url)
             print(f"manba: HTTP {c} {url[:100]}")
-            _imgstat("manba", data)
+            _imgstat("manba", src)
         except urllib.error.HTTPError as e:
+            src = b""
             print(f"manba: HTTP {e.code} {url[:100]}")
     else:
         print("manba: thumbnail bo'sh")
@@ -1123,7 +1125,18 @@ def cmd_postdiag(jwt, slug, name):
             c, t = http(BRIDGE, "POST", {"act": "vdbin", "name": name}, {"X-Encode-Token": ET})
             print(f"vdbin: HTTP {c}, {len(t)} bayt")
             if c == 200 and t:
-                _imgstat("ombor", _ctr_decrypt(key, t))
+                plain = _ctr_decrypt(key, t) or b""
+                _imgstat("ombor", plain)
+                if src and plain:
+                    import hashlib
+                    print(f"solish: manba={len(src)} ombor={len(plain)}")
+                    print(f"solish: sha1 manba={hashlib.sha1(src).hexdigest()[:16]} "
+                          f"ombor={hashlib.sha1(plain).hexdigest()[:16]}")
+                    n = min(len(src), len(plain))
+                    diff = [i for i in range(n) if src[i] != plain[i]]
+                    print(f"solish: farq={len(diff)} ta bayt"
+                          + (f", birinchi={diff[0]}, oxirgi={diff[-1]}" if diff else ""))
+                    print(f"solish: dum manba={src[-6:].hex()} ombor={plain[-6:].hex()}")
         except urllib.error.HTTPError as e:
             print(f"vdbin: HTTP {e.code}")
 
