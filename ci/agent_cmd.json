@@ -1,1 +1,1 @@
-{"mode": "sql", "arg1": "SELECT * FROM epizod_db WHERE anime_id=1 LIMIT 2", "ts": 273}
+{"mode": "sql", "arg1": "SELECT id,state,target,file_name,length(caption) AS cap FROM anibla_jobs ORDER BY id DESC LIMIT 5", "ts": 274}
