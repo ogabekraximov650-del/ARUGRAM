@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"UPDATE season_db SET rejissyor='Isao Takahata' WHERE anime_id=3 AND season_id=1\", \"SELECT anime_id, season_id, nomi, rejissyor, yili FROM season_db WHERE anime_id=3 LIMIT 2\"]", "ts": 278}
+{"mode": "addseries", "arg1": "One Piece|One piece", "arg2": "1999", "arg3": "328", "ts": 279}
