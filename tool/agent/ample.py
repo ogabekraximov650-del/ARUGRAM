@@ -253,9 +253,12 @@ def main():
         ids = _re.findall(r'"id"\s*:\s*"(srv_[A-Za-z0-9]+)"', text)
         print("\nserver id:", ids[:3])
         # UZ: `command` — MASSIV (argv), satr emas.
-        cmds = [["df", "-h", "/"], ["du", "-d", "1", "-h", "/"],
-                ["du", "-d", "1", "-h", "/var"], ["du", "-d", "1", "-h", "/root"],
-                ["free", "-m"]]
+        cmds = [["du", "-d", "1", "-h", "/var/lib"],
+                ["du", "-d", "1", "-h", "/var/log"],
+                ["du", "-d", "1", "-h", "/opt"]]
+        st, res, raw = m.call("ample_app_list", {"execution_key": str(uuid.uuid4())})
+        sc = (res.get("result") or {}).get("structuredContent") or {}
+        print("\n$ ample_app_list\n" + json.dumps(sc.get("result") or sc, ensure_ascii=False)[:1500])
         for sid_ in ids[:1]:
             for argv in cmds:
                 args = {"id": sid_, "command": argv, "execution_key": str(uuid.uuid4())}
