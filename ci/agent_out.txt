@@ -1,26 +1,26 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:13 tool/agent/tg_session.session
-URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-HTTP 200  text/html; charset=utf-8  106351 bayt
-RE href=["\\x27][^"\\x27]{0,250}/watch/[^"\\x27]{0,250} -> 1
-    href="/watch/
-RE (?i)(?:search|episode|season|stream|player|server|source)[^<>]{0,100} -> 95
-    search-shortcut" fill="currentColor" viewBox="0 0 27.47 26.875"
-    search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-    Episodes":10,"productionCompany":[{"@type":"Organization","name":"AtoriE"}],"url":"https://aniwaves.org/wat
-    search class="block grow max-xl:absolute max-xl:top-full max-xl:-right-[10px] max-xl:-left-[10px] max-xl:z
-    Search class="z-[3] -m-[8px] p-[8px] text-[1.5rem] text-dim transition-colors duration-200 hover:text-ink 
-    search"/
-    Search anime..." class="z-[3] min-w-0 grow bg-transparent px-[10px] font-medium text-ink outline-0 placeho
-    search-shortcut"/
-    search-popup absolute -top-px -right-px -left-px z-[2] hidden overflow-hidden rounded-[0.5rem] border bord
-    search_&]:rounded-none max-xl:[#search_&]:border-0 max-xl:[#search_&]:pt-[69px]"
-    search_&]:text-center"
-    search_&]:hidden"
-    search_&]:float-none" href=/filter/
-    Search)return;window.__liveSearch=1;var n="https://img.aniwaves.org",s=["Jan","Feb","Mar","Apr","May","Jun
-    search-popup").forEach(function(e){if(e.__wired)return;e.__wired=1;var u,h,m,f,p,g,d=e.closest("form"),a=d
-    search")&&(t=document.createElement("div"),t.setAttribute("aria-hidden","true"),t.hidden=!0,t.style.cssTex
-    search-toggler role=button aria-label=Search tabindex=0 class="mr-[15px] hidden h-[40px] w-[40px] cursor-p
-    episodes class="order-1 flex min-w-[250px] max-w-[280px] flex-1 flex-col rounded-[5px] bg-deep max-3xl:orde
-RE (?i)https?://[^"<> ]+\\.(?:js|json)[^"<> ]* -> 0
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:14 tool/agent/tg_session.session
+
+--- https://aniwaves.org/filter/?keyword=One+Piece
+200 text/html; charset=utf-8 192069 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+script: []
+api-url: []
+api-path: []
+api-host: []
+host: []
+
+--- https://aniwaves.org/search/?keyword=One+Piece
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/search?q=One+Piece
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/anime/search?keyword=One+Piece
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/
+200 text/html; charset=utf-8 39511 bayt | '<!doctype html><html lang=en><head><meta name=generator content="Hugo 0.166.0"><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}<'
+script: []
+api-url: []
+api-path: []
+api-host: ['https://api.whatsapp.com']
+host: []
