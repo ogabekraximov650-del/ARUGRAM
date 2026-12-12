@@ -16,6 +16,7 @@ on:
       mode: { description: 'probe | show | queue | tmaprobe | requeue | filmadd', required: true, default: 'probe' }
       arg1: { description: 'qidiruv / slug / JSON', required: false, default: '' }
       arg2: { description: 'fasl slugi', required: false, default: '' }
+      arg3: { description: 'maqsad / qo‘shimcha parametr', required: false, default: '' }
   push:
     branches: [main]
     paths: ['ci/agent_cmd.json']
