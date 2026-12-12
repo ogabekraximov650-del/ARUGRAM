@@ -6363,7 +6363,9 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
     }
     for ((aid, sid, eid), (v, w)) in &eps {
         stmts.push((
-            "UPDATE epizod_db SET views_total=views_total+?, watch_ms_total=watch_ms_total+?
+            // UZ: `COALESCE` SHART — eski/yangi qatorlarda bu ustunlar NULL bo'lsa
+            // `NULL + 1 = NULL` bo'lib, ko'rish hech qachon oshmasdi.
+            "UPDATE epizod_db SET views_total=COALESCE(views_total,0)+?, watch_ms_total=COALESCE(watch_ms_total,0)+?
               WHERE anime_id=? AND season_id=? AND epizod_id=?",
             vec![
                 TursoArg::int(*v), TursoArg::int(*w),
@@ -6380,11 +6382,11 @@ async fn sync_route(mut req: Request, env: &Env) -> Result<Response> {
         if d.is_zero() || !real_season.contains(&(*aid, *sid)) { continue; }
         stmts.push((
             "UPDATE season_db SET
-                views_total = views_total + ?,
-                watch_ms_total = watch_ms_total + ?,
-                rating_sum = MAX(rating_sum + ?, 0),
-                rating_count = MAX(rating_count + ?, 0),
-                fav_count = MAX(fav_count + ?, 0)
+                views_total = COALESCE(views_total, 0) + ?,
+                watch_ms_total = COALESCE(watch_ms_total, 0) + ?,
+                rating_sum = MAX(COALESCE(rating_sum, 0) + ?, 0),
+                rating_count = MAX(COALESCE(rating_count, 0) + ?, 0),
+                fav_count = MAX(COALESCE(fav_count, 0) + ?, 0)
               WHERE anime_id=? AND season_id=?",
             vec![
                 TursoArg::int(d.views), TursoArg::int(d.watch),
