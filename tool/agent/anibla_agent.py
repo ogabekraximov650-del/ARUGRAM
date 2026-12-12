@@ -118,14 +118,73 @@ def cmd_moviekeys(jwt, slug):
         print("episodes:", x)
 
 
+def _m3u_attr(line, key):
+    m = re.search(r'(?:^|[,:])\s*' + re.escape(key) + r'=("[^"]*"|[^,]*)', line)
+    return (m.group(1).strip('"') if m else "").strip()
+
+
+def _variant(master, text):
+    """MASTER playlist -> eng baland variant manzili (+ o'zbekcha ovoz yo'li).
+
+    UZ: `?format=api` MASTER playlist beradi (`#EXT-X-STREAM-INF`, `#EXTINF`
+    yo'q). Uni to'g'ridan navbatga qo'ysa yuklovchi davomiylikni bilmaydi:
+    foiz "100.0%" da qotib, hajm "0.0 MB" ko'rinadi. Panel bot
+    (`worker/src/anibla.rs::variants()`) variant tanlaydi — shu yerda ham.
+    """
+    lines = text.splitlines()
+    audio = {}
+    for ln in lines:
+        if not ln.startswith("#EXT-X-MEDIA:"):
+            continue
+        if _m3u_attr(ln, "TYPE") != "AUDIO":
+            continue
+        uri = _m3u_attr(ln, "URI")
+        if not uri:
+            continue
+        gid = _m3u_attr(ln, "GROUP-ID")
+        rank = 0 if _m3u_attr(ln, "LANGUAGE").lower().startswith("uz") else 1
+        if gid not in audio or rank < audio[gid][0]:
+            audio[gid] = (rank, urllib.parse.urljoin(master, uri))
+    best = None
+    for i, ln in enumerate(lines):
+        if not ln.startswith("#EXT-X-STREAM-INF:"):
+            continue
+        uri = lines[i + 1].strip() if i + 1 < len(lines) else ""
+        if not uri or uri.startswith("#"):
+            continue
+        h = re.search(r"RESOLUTION=\d+x(\d+)", ln)
+        bw = re.search(r"BANDWIDTH=(\d+)", ln)
+        key = (int(h.group(1)) if h else 0, int(bw.group(1)) if bw else 0)
+        if best is None or key > best[0]:
+            au = audio.get(_m3u_attr(ln, "AUDIO"), (1, ""))[1] if _m3u_attr(ln, "AUDIO") else ""
+            best = (key, urllib.parse.urljoin(master, uri), au)
+    if not best:
+        return master
+    print(f"variant: {best[0][0]}p, {best[0][1] // 1000} kbit/s"
+          + (f", alohida ovoz: {best[2].split('/')[-1][:30]}" if best[2] else ""))
+    return best[1] + ("\n" + best[2] if best[2] else "")
+
+
 def _master(video):
-    """video -> HLS master m3u8."""
+    """video -> variant playlist (master bo'lsa eng baland sifat tanlanadi)."""
     if not video:
         return ""
     sep = "&" if "?" in video else "?"
     c, t = http(video + sep + "format=api")
     f = (json.loads(t).get("file") or "")
-    return urllib.parse.urljoin(video, f) if f else ""
+    if not f:
+        return ""
+    master = urllib.parse.urljoin(video, f)
+    try:
+        c2, raw = http(master)
+        text = raw.decode(errors="replace")
+        if "#EXT-X-STREAM-INF" in text:
+            return _variant(master, text)
+        if "#EXTINF:" in text:
+            return master
+    except Exception as e:  # noqa: BLE001
+        print("variant xato:", e)
+    return master
 
 
 def cmd_batch(jwt, slug, rng, target):
@@ -203,13 +262,29 @@ def _ep_map(slug, season_slug):
     return m
 
 
+def _sum_extinf(text):
+    tot = 0.0
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if ln.startswith("#EXTINF:"):
+            try:
+                tot += float(ln.split(":", 1)[1].split(",")[0])
+            except ValueError:
+                pass
+    return tot
+
+
 def _playlist_dur(master):
-    """HLS master -> birinchi variant playlistining umumiy davomiyligi (sek)."""
+    """HLS davomiyligi (sek): variant playlist bo'lsa to'g'ridan, master bo'lsa
+    birinchi variantga o'tib o'qiladi."""
     c, t = http(master)
     if c != 200:
         return -1.0
+    text = t.decode(errors="replace")
+    if "#EXTINF:" in text:
+        return _sum_extinf(text)
     variant = ""
-    for ln in t.decode(errors="replace").splitlines():
+    for ln in text.splitlines():
         ln = ln.strip()
         if ln and not ln.startswith("#"):
             variant = ln
@@ -1550,6 +1625,35 @@ def cmd_tgclean():
     asyncio.run(main())
 
 
+def cmd_vprobe(jwt, slug):
+    # Film/qism manzilini YUKLAMASDAN tekshirish: master -> variant tanlovi,
+    # sifat zinapoyasi, ovoz yo'llari va davomiylik (foiz shundan hisoblanadi).
+    det = (anibla(f"movies/{enc(slug)}", jwt).get("data") or {})
+    video = (det.get("video") or "").strip()
+    print("video:", str(video)[:140])
+    if not video:
+        raise SystemExit("video maydoni bo'sh")
+    sep = "&" if "?" in video else "?"
+    c, t = http(video + sep + "format=api")
+    f = (json.loads(t).get("file") or "")
+    master = urllib.parse.urljoin(video, f)
+    print("master:", master[:140])
+    c, raw = http(master)
+    text = raw.decode(errors="replace")
+    print("master turi:", "master playlist" if "#EXT-X-STREAM-INF" in text else "variant/media playlist")
+    for ln in text.splitlines():
+        if ln.startswith("#EXT-X-STREAM-INF"):
+            h = re.search(r"RESOLUTION=\d+x(\d+)", ln)
+            bw = re.search(r"BANDWIDTH=(\d+)", ln)
+            print(f"  sifat: {h.group(1) if h else '?'}p"
+                  f" {int(bw.group(1)) // 1000 if bw else '?'} kbit/s")
+        elif ln.startswith("#EXT-X-MEDIA"):
+            print("  ovoz:", ln[:110])
+    pick = _master(video)
+    print("tanlandi:", pick.replace("\n", "  +  ")[:170])
+    print("davomiylik:", round(_playlist_dur(pick), 1), "s")
+
+
 def cmd_movie(jwt, slug, target):
     # Film: movies/<slug> -> video -> master -> navbat (target: "9/6/1").
     det = anibla(f"movies/{enc(slug)}", jwt)
@@ -1965,6 +2069,8 @@ if __name__ == "__main__":
             print(f"#{r['id']} {r['state']:8} {r['target']:12} {r['caption'][:45]}")
     elif mode == "movie":
         cmd_movie(jwt, a1, a2)
+    elif mode == "vprobe":
+        cmd_vprobe(jwt, a1)
     elif mode == "info":
         aid = int(a1 or 0)
         d = bridge("empty", {"anime_id": aid})

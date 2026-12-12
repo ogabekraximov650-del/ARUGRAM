@@ -232,24 +232,57 @@ class Live:
         return cb
 
 
-def playlist_duration(url):
-    """Playlist bo'laklarining umumiy uzunligi (soniya); playlist bo'lmasa 0.
+def best_variant(text, base):
+    """MASTER playlist matnidan eng baland variant manzili (topilmasa "").
 
-    UZ: ilgari `r.read()` bilan BUTUN javob o'qilardi — to'g'ridan-to'g'ri MP4
-    (AniPeak) bo'lsa video to'liq xotiraga tushardi va foiz hech qachon
-    hisoblanmasdi. Endi avval faqat bosh qism tekshiriladi.
-    EN: probe the head only; a direct MP4 is not a playlist (returns 0.0).
+    UZ: AniBla `?format=api` MASTER playlist beradi — ichida `#EXTINF` yo'q,
+    faqat `#EXT-X-STREAM-INF` va variant playlistlarga havola. Davomiylikni
+    bilish uchun avval variantga o'tish kerak.
+    EN: highest-resolution variant URL out of a master playlist.
+    """
+    lines = text.splitlines()
+    best = None
+    for i, ln in enumerate(lines):
+        if not ln.startswith("#EXT-X-STREAM-INF:"):
+            continue
+        uri = lines[i + 1].strip() if i + 1 < len(lines) else ""
+        if not uri or uri.startswith("#"):
+            continue
+        h = re.search(r"RESOLUTION=\d+x(\d+)", ln)
+        bw = re.search(r"BANDWIDTH=(\d+)", ln)
+        key = (int(h.group(1)) if h else 0, int(bw.group(1)) if bw else 0)
+        if best is None or key > best[0]:
+            best = (key, urllib.parse.urljoin(base, uri))
+    return best[1] if best else ""
+
+
+def playlist_info(url, depth=0):
+    """(davomiylik soniya, playlistmi). Master bo'lsa variantga o'tib o'qiydi.
+
+    UZ: master playlist'da `#EXTINF` bo'lmagani uchun davomiylik 0 chiqardi —
+    holat xabarida foiz hisoblanmasdi. Endi master bo'lsa variant playlist
+    o'qiladi (panel botdagi `worker/src/anibla.rs::variants()` kabi).
+    EN: probe only the head; follow master -> variant so duration is known.
     """
     try:
         head = head_text(url)
         if b"#EXTM3U" not in head[:64]:
-            return 0.0
+            return 0.0, False
         text = (head.decode(errors="replace") if len(head) < 8192
                 else fetch(url).decode(errors="replace"))
-        return sum(float(m) for m in re.findall(r"#EXTINF:([\d.]+)", text))
+        if "#EXTINF:" not in text and "#EXT-X-STREAM-INF" in text and depth < 3:
+            var = best_variant(text, url)
+            if var:
+                return playlist_info(var, depth + 1)
+        return sum(float(m) for m in re.findall(r"#EXTINF:([\d.]+)", text)), True
     except Exception as e:  # noqa: BLE001
         log("playlist:", e)
-        return 0.0
+        return 0.0, False
+
+
+def playlist_duration(url):
+    """Playlist bo'laklarining umumiy uzunligi (soniya); playlist bo'lmasa 0."""
+    return playlist_info(url)[0]
 
 
 def ffprobe(path, entry, stream=None):
@@ -380,7 +413,14 @@ def download(url, out, live):
         log("parallel yuklab bo'lmaydi — ffmpeg o'zi yuklaydi")
         # To'g'ridan-to'g'ri fayl (MP4) bo'lsa hajm oldindan olinadi: holat
         # xabaridagi foiz hajmdan hisoblanadi (davomiylik noma'lum bo'lsa ham).
-        size_total = head_size(vurl)
+        # UZ: hajm faqat TO'G'RIDAN-TO'G'RI fayl uchun ma'lum (Content-Length).
+        # Playlist (m3u8) matnining hajmi (~yuz bayt) umumiy hajm EMAS — aks
+        # holda foiz darhol 100% bo'lib, "X MB / 0.0 MB" ko'rinardi.
+        try:
+            _dur, _is_pl = playlist_info(vurl)
+        except Exception:  # noqa: BLE001
+            _dur, _is_pl = 0.0, False
+        size_total = 0 if (_is_pl or _dur) else head_size(vurl)
         if size_total:
             log(f"  fayl hajmi: {size_total / 1048576:.1f} MB")
         # Ulanish vaqtinchalik uzilsa (timeout) 3 martagacha qayta uriniladi.
@@ -504,8 +544,10 @@ def download_ffmpeg(url, out, live, audio="", size_total=0):
     `audio` — alohida ovoz playlisti (bo'lsa, videoning ichki ovozi o'rniga).
     `size_total` — fayl hajmi (to'g'ridan-to'g'ri MP4 uchun): davomiylik
     noma'lum bo'lsa foiz shundan hisoblanadi, aks holda xabar "0.0%" da qotardi."""
-    total = playlist_duration(url)
-    if not total:
+    total, is_playlist = playlist_info(url)
+    if is_playlist:
+        size_total = 0
+    elif not total:
         size_total = size_total or head_size(url)
     dur = hms(total) if total else "davomiyligi noma'lum (to'g'ridan-to'g'ri fayl)"
     log(f"  yuklanmoqda: {url} ({dur})")
