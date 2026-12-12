@@ -1054,13 +1054,31 @@ def _imgstat(label, data):
         print(f"{label}: PIL ocholmadi — {e}")
 
 
+def _db_token():
+    # Bazadagi AniBla tokeni (`app_config.anibla_token`) — yaroqli bo'lsa qaytadi.
+    try:
+        d = bridge("sqlq", {"q": "SELECT key,value FROM app_config WHERE key='anibla_token' LIMIT 1"})
+    except Exception:  # noqa: BLE001
+        return ""
+    rows = d.get("rows") or []
+    tok = ((rows[0].get("value") or "") if rows else "").strip()
+    exp = _jwt_exp(tok) if tok else None
+    if tok and exp and exp * 1000 > time.time() * 1000:
+        return tok
+    print(f"baza tokeni: yo'q (exp={exp or '-'})")
+    return ""
+
+
 def cmd_postdiag(jwt, slug, name):
     # Poster zanjirini boshdan-oxir tekshirish: AniBla manbasi -> vd ombor ->
     # deshifrlangan bayt -> baza (photo_url). Yozuvga TEGMAYDI.
     print(f"JWT: uzunlik={len(jwt or '')} exp={_jwt_exp(jwt) if jwt else '-'}")
     if jwt:
-        print("token:", json.dumps(bridge("token", {"token": jwt, "site": "anibla"}),
-                                   ensure_ascii=False)[:200])
+        try:
+            print("token:", json.dumps(bridge("token", {"token": jwt, "site": "anibla"}),
+                                       ensure_ascii=False)[:200])
+        except urllib.error.HTTPError as e:
+            print(f"token: HTTP {e.code} (sayt qabul qilmadi)")
     q = "SELECT id,name,photo_url,translator_id FROM anime_db WHERE id=1 LIMIT 1"
     print("anime_db:", json.dumps(bridge("sqlq", {"q": q}).get("rows"), ensure_ascii=False)[:400])
     q = "SELECT season_id,nomi,photo_url,turi,yili FROM season_db WHERE anime_id=1 LIMIT 5"
@@ -1072,7 +1090,7 @@ def cmd_postdiag(jwt, slug, name):
     for path in (f"movies/{enc(slug)}", f"series/{enc(slug)}"):
         try:
             det = anibla(path, jwt).get("data") or {}
-        except SystemExit as x:
+        except (SystemExit, urllib.error.HTTPError) as x:
             print(f"{path}: xato {x}")
             continue
         if not det:
@@ -1759,7 +1777,17 @@ def cmd_queue(jwt, payload):
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "probe"
-    jwt = os.environ.get("ANIBLA_JWT", "")
+    jwt = os.environ.get("ANIBLA_JWT", "").strip()
+    # UZ: secret yo'q yoki ombordagi token eskigan bo'lsa — bazadagi token
+    # (`app_config.anibla_token`, panel bot "Token ulash" yozgan). Qiymat
+    # CHOP ETILMAYDI, faqat muddati aytiladi.
+    if not jwt or ((_jwt_exp(jwt) or 0) * 1000) <= time.time() * 1000:
+        t = _db_token()
+        if t:
+            jwt = t
+            print(f"JWT manba: baza (exp={_jwt_exp(t)})")
+        elif jwt:
+            print(f"JWT: ombordagi token eskigan (exp={_jwt_exp(jwt)})")
     a1 = sys.argv[2] if len(sys.argv) > 2 else ""
     a2 = sys.argv[3] if len(sys.argv) > 3 else ""
     a3 = sys.argv[4] if len(sys.argv) > 4 else ""

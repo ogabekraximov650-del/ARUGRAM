@@ -30,6 +30,7 @@ jobs:
     env:
       API_BASE: ${{ secrets.API_BASE || 'https://arumediatv.uzcom.workers.dev' }}
       ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+      ANIBLA_JWT: ${{ secrets.ANIBLA_JWT }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +60,11 @@ jobs:
           fi
           # JWT va ikkinchi akkaunt tokeni: shifrlangan fayllardan (kalit — ENCODE_TOKEN).
           K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
-          if [ -f tool/agent/jwt.enc ]; then
+          # UZ: yangi AniBla tokeni avval `ANIBLA_JWT` secret'idan olinadi (repo'ga
+          # yozilmaydi), u bo'lmasa shifrlangan `tool/agent/jwt.enc` ochiladi.
+          if [ -n "${ANIBLA_JWT:-}" ]; then
+            echo "JWT: ANIBLA_JWT secret'idan"
+          elif [ -f tool/agent/jwt.enc ]; then
             ANIBLA_JWT=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/jwt.enc 2>/dev/null || true)
             export ANIBLA_JWT
           fi
