@@ -253,8 +253,9 @@ def main():
         ids = _re.findall(r'"id"\s*:\s*"(srv_[A-Za-z0-9]+)"', text)
         print("\nserver id:", ids[:3])
         # UZ: `command` — MASSIV (argv), satr emas.
-        cmds = [["df", "-h"], ["df", "-h", "/"], ["du", "-sh", "/var/lib"],
-                ["du", "-sh", "/var/log", "/home", "/tmp"], ["free", "-m"]]
+        cmds = [["df", "-h", "/"], ["du", "-d", "1", "-h", "/"],
+                ["du", "-d", "1", "-h", "/var"], ["du", "-d", "1", "-h", "/root"],
+                ["free", "-m"]]
         for sid_ in ids[:1]:
             for argv in cmds:
                 args = {"id": sid_, "command": argv, "execution_key": str(uuid.uuid4())}
