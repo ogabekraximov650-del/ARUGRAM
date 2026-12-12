@@ -1,7 +1,7 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 07:32 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 07:34 tool/agent/tg_session.session
 == bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": [{"id": 693, "queued_at": 1797059290293, "target": "5/1/46"}, {"id": 694, "queued_at": 1797059292765, "target": "5/1/47"}, {"id": 695, "queued_at": 1797059300623, "target": "5/1/49"}, {"id": 696, "queued_at": 1797059303020, "target": "5/1/50"}, {"id": 976, "queued_at": 1797060591316, "target": "5/1/48"}]}
+[0] {"ok": true, "rows": [{"tartibsiz": 0}]}
 == bridge sqlq -> HTTP 200
-[1] {"ok": true}
+[1] {"ok": true, "rows": [{"birinchi": 10, "n": 319, "oxirgi": 328}]}
 == bridge sqlq -> HTTP 200
-[2] {"ok": true, "rows": [{"id": 693, "queued_at": 1797059290293, "target": "5/1/46"}, {"id": 694, "queued_at": 1797059292765, "target": "5/1/47"}, {"id": 976, "queued_at": 1797059296694, "target": "5/1/48"}, {"id": 695, "queued_at": 1797059300623, "target": "5/1/49"}, {"id": 696, "queued_at": 1797059303020, "target": "5/1/50"}]}
+[2] {"ok": true, "rows": [{"queued_at": 1797059200338, "target": "5/1/10"}, {"queued_at": 1797059203628, "target": "5/1/11"}, {"queued_at": 1797059206933, "target": "5/1/12"}]}
