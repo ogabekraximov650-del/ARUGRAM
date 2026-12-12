@@ -40,7 +40,9 @@ jobs:
           python-version: '3.11'
 
       - name: Python paketlari
-        run: pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5 pillow
+        run: |
+          pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5 pillow playwright
+          playwright install --with-deps chromium
 
       - name: Ishga tushirish
         env:
