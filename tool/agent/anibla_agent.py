@@ -526,10 +526,18 @@ def cmd_addanime(jwt, q, year, yosh=""):
     # AniBla filmini to'liq qo'shish: rasmlar vd omborga (kanalga) yuklanadi,
     # anime faqat nom+poster, to'liq ma'lumot bo'limda, film navbatga.
     year = (year or "").strip()
-    d = anibla(f"media/mobile?search={enc(q)}&limit=10&page=1")
-    items = d.get("data", [])
-    if isinstance(items, dict):
-        items = items.get("rows", items.get("data", []))
+    # UZ: bir nechta qidiruv varianti berilsa ("A|B|C") — birinchi topilgani
+    # olinadi, run behuda ketmasin.
+    items = []
+    for cand in [x.strip() for x in (q or "").split("|") if x.strip()]:
+        d = anibla(f"media/mobile?search={enc(cand)}&limit=10&page=1")
+        got = d.get("data", [])
+        if isinstance(got, dict):
+            got = got.get("rows", got.get("data", []))
+        print(f"qidiruv '{cand}': {len(got)} natija")
+        if got:
+            items, q = got, cand
+            break
     if not items:
         raise SystemExit(f"'{q}' topilmadi")
     it = items[0]
