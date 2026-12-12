@@ -1,0 +1,29 @@
+name: GPU tekshiruvi
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: GPU va CUDA holati
+        shell: bash
+        run: |
+          echo "OS: $(uname -s) $(uname -m)"
+          echo "CPU: $(nproc)"
+          if command -v nvidia-smi >/dev/null 2>&1; then
+            nvidia-smi || true
+          else
+            echo "nvidia-smi: topilmadi"
+          fi
+          if command -v lspci >/dev/null 2>&1; then
+            lspci 2>/dev/null | grep -iE 'vga|3d|display|nvidia|amd' || echo "PCI GPU qurilmasi topilmadi"
+          else
+            echo "lspci: topilmadi"
+          fi
+          ls -l /dev/nvidia* 2>/dev/null || echo "/dev/nvidia* topilmadi"
