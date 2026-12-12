@@ -1,4 +1,4 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 05:13 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 05:14 tool/agent/tg_session.session
 HTTP 500 https://arumediatv.uzcom.workers.dev/api/bridge
 INTERNAL SERVER ERROR
 JWT: ombordagi token eskigan (exp=1796925598)
@@ -26,3 +26,7 @@ vdbin: HTTP 200, 53303 bayt
 ombor: 53303 bayt, magic=ffd8ffe000104a464946000101010048
 ombor: PIL format=JPEG size=(450, 675) mode=RGB
 ombor: PIL ocholmadi — image file is truncated (5 bytes not processed)
+solish: manba=53303 ombor=53303
+solish: sha1 manba=87e9336e3be4e390 ombor=623fb49f0f7b4c39
+solish: farq=2 ta bayt, birinchi=53301, oxirgi=53302
+solish: dum manba=8f625bb9ffd9 ombor=8f625bb903ff
