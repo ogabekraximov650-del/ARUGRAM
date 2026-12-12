@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Ample Computer (ample.computer) MCP klienti — faqat O'QISH uchun.
+
+UZ: sandbox'da tarmoq yo'q, shuning uchun bu skript GitHub Actions runner'ida
+ishlaydi. Connect code (`ample_connect_...`) bir martalik va 1 soat amal qiladi:
+shu skript `POST /v1/auth/signup` bilan akkauntga ulanadi va disk/usage
+ma'lumotini MCP orqali oladi. Tokenlar CHOP ETILMAYDI.
+EN: minimal stdlib MCP client; prints only non-secret account/usage data.
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+API = "https://api.ample.computer"
+MCP = API + "/mcp"
+SECRET_KEYS = {"access_token", "client_secret", "client_id", "refresh_token",
+               "token", "secret", "api_key", "request_key", "connect_code"}
+
+
+def http(url, body=None, headers=None, form=False, method=None):
+    h = dict(headers or {})
+    data = None
+    if body is not None:
+        if form:
+            data = urllib.parse.urlencode(body).encode()
+            h.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        else:
+            data = json.dumps(body).encode()
+            h.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=h,
+                                 method=method or ("POST" if data is not None else "GET"))
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.status, dict(r.headers), r.read().decode(errors="replace")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers or {}), e.read().decode(errors="replace")
+
+
+def jsonish(raw):
+    raw = (raw or "").strip()
+    if raw[:1] in ("{", "["):
+        try:
+            return json.loads(raw)
+        except Exception:  # noqa: BLE001
+            pass
+    last = {}
+    for ln in raw.splitlines():
+        ln = ln.strip()
+        if ln.startswith("data:"):
+            try:
+                last = json.loads(ln[5:].strip())
+            except Exception:  # noqa: BLE001
+                continue
+    return last
+
+
+def redact(o, depth=0):
+    if depth > 6:
+        return "…"
+    if isinstance(o, dict):
+        out = {}
+        for k, v in o.items():
+            if any(s in k.lower() for s in SECRET_KEYS):
+                out[k] = "***"
+            else:
+                out[k] = redact(v, depth + 1)
+        return out
+    if isinstance(o, list):
+        return [redact(x, depth + 1) for x in o[:20]]
+    return o
+
+
+class Mcp:
+    def __init__(self, token):
+        self.token = token
+        self.sid = ""
+        self.id = 0
+
+    def post(self, payload):
+        h = {"Authorization": f"Bearer {self.token}",
+             "Accept": "application/json, text/event-stream"}
+        if self.sid:
+            h["Mcp-Session-Id"] = self.sid
+        st, hd, raw = http(MCP, payload, h)
+        sid = hd.get("Mcp-Session-Id") or hd.get("mcp-session-id") or ""
+        if sid:
+            self.sid = sid
+        return st, jsonish(raw), raw
+
+    def initialize(self):
+        self.id += 1
+        return self.post({"jsonrpc": "2.0", "id": self.id, "method": "initialize",
+                          "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                     "clientInfo": {"name": "aruagent", "version": "1"}}})
+
+    def initialized(self):
+        try:
+            self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        except Exception:  # noqa: BLE001
+            pass
+
+    def call(self, tool, args=None):
+        self.id += 1
+        return self.post({"jsonrpc": "2.0", "id": self.id, "method": "tools/call",
+                          "params": {"name": tool, "arguments": args or {}}})
+
+
+def show(title, obj, limit=1800):
+    print(f"\n== {title} ==")
+    txt = json.dumps(obj, ensure_ascii=False) if not isinstance(obj, str) else obj
+    print(txt[:limit])
+
+
+def save_creds(obj):
+    """Client credentials — keyingi runlar token yangilashi uchun (workflow shifrlaydi)."""
+    try:
+        os.makedirs("ci", exist_ok=True)
+        with open("ci/ample_creds.json", "w", encoding="utf-8") as f:
+            json.dump(obj, f)
+    except Exception as e:  # noqa: BLE001
+        print("creds saqlanmadi:", e)
+
+
+def main():
+    what = (sys.argv[1] if len(sys.argv) > 1 else "usage").strip() or "usage"
+    code = (os.environ.get("AMPLE_CONNECT") or "").strip()
+    token = (os.environ.get("AMPLE_TOKEN") or "").strip()
+    cid = (os.environ.get("AMPLE_CLIENT_ID") or "").strip()
+    csec = (os.environ.get("AMPLE_CLIENT_SECRET") or "").strip()
+    stored = (os.environ.get("AMPLE_CREDS") or "").strip()
+    if stored and not (cid and csec):
+        try:
+            d = json.loads(stored)
+            cid = (d.get("client_id") or "").strip()
+            csec = (d.get("client_secret") or "").strip()
+            if not token:
+                token = (d.get("access_token") or "").strip()
+        except Exception as e:  # noqa: BLE001
+            print("creds o'qilmadi:", e)
+
+    if not token:
+        if code:
+            st, _hd, raw = http(API + "/v1/auth/signup",
+                                {"name": "aruagent", "request_key": str(uuid.uuid4()),
+                                 "connect_code": code})
+            print("signup HTTP", st)
+            data = jsonish(raw)
+            if st != 200:
+                show("signup xato", redact(data))
+                return 1
+            token = (data.get("access_token") or "").strip()
+            creds = data.get("credentials") or {}
+            cid = (creds.get("client_id") or "").strip()
+            csec = (creds.get("client_secret") or "").strip()
+            if cid and csec:
+                save_creds({"client_id": cid, "client_secret": csec,
+                            "account_id": data.get("account_id") or data.get("id") or ""})
+            show("akkaunt", redact({k: v for k, v in data.items()}))
+            if not token:
+                print("access_token yo'q")
+                return 1
+        elif cid and csec:
+            st, _hd, raw = http(API + "/oauth/token",
+                                {"grant_type": "client_credentials", "client_id": cid,
+                                 "client_secret": csec, "resource": MCP}, form=True)
+            print("token HTTP", st)
+            data = jsonish(raw)
+            token = (data.get("access_token") or "").strip()
+            if not token:
+                show("token xato", redact(data))
+                return 1
+        else:
+            print("AMPLE_CONNECT yoki AMPLE_TOKEN/Client credentials kerak")
+            return 1
+
+    m = Mcp(token)
+    st, res, raw = m.initialize()
+    print("initialize HTTP", st, "session:", bool(m.sid))
+    if st != 200:
+        show("initialize xato", redact(res) if res else raw[:800])
+        return 1
+    m.initialized()
+
+    st, res, raw = m.post({"jsonrpc": "2.0", "id": 99, "method": "tools/list", "params": {}})
+    names = []
+    schemas = {}
+    for t in ((res.get("result") or {}).get("tools") or []):
+        n = t.get("name") or ""
+        names.append(n)
+        if n in ("ample_server_exec", "ample_server_list", "ample_usage_current",
+                 "ample_server_get", "ample_volume_list", "ample_app_list"):
+            schemas[n] = t.get("inputSchema") or t.get("input_schema") or {}
+    print(f"\ntools/list HTTP {st}: {len(names)} tool")
+    print("kerakli tool'lar bor:", {k: (k in names) for k in
+          ("ample_usage_current", "ample_server_list", "ample_server_exec", "ample_app_list")})
+    for n, s in schemas.items():
+        props = list(((s or {}).get("properties") or {}).keys())
+        req = (s or {}).get("required") or []
+        print(f"  {n}: props={props} required={req}")
+
+    if what == "schemas":
+        return 0
+
+    st, res, raw = m.call("ample_usage_current", {})
+    show("usage_current", redact(res.get("result") or res))
+
+    st, res, raw = m.call("ample_server_list", {})
+    show("server_list", redact(res.get("result") or res))
+
+    if what in ("exec", "disk", "df"):
+        st, res, raw = m.call("ample_server_list", {})
+        text = json.dumps(res.get("result") or res, ensure_ascii=False)
+        ids = []
+        for key in ("id", "server_id", "name"):
+            pass
+        import re as _re
+        ids = _re.findall(r'"(?:id|server_id)"\s*:\s*"?([A-Za-z0-9_\-]{3,})"?', text)
+        print("\nserver id nomzodlari:", ids[:5])
+        for sid_ in ids[:1]:
+            for args in ({"server": sid_, "command": "df -h"},
+                         {"id": sid_, "command": "df -h"},
+                         {"server_id": sid_, "command": "df -h /"}):
+                st, res, raw = m.call("ample_server_exec", args)
+                out = json.dumps(res, ensure_ascii=False)
+                print(f"\nexec {list(args)[0]}={sid_} HTTP {st}:", out[:1200])
+                if '"error"' not in out[:200]:
+                    break
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

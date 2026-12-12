@@ -85,7 +85,25 @@ jobs:
           else
             echo "session.enc YO'Q"
           fi
-          python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
+          # Ample (ample.computer) MCP: connect code shifrlangan fayldan olinadi.
+          if [ -f tool/agent/ample.enc ]; then
+            AMPLE_CONNECT=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/ample.enc 2>/dev/null || true)
+            export AMPLE_CONNECT
+          fi
+          if [ -f tool/agent/ample_creds.enc ]; then
+            AMPLE_CREDS=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in tool/agent/ample_creds.enc 2>/dev/null || true)
+            export AMPLE_CREDS
+          fi
+          if [ "$MODE" = "ample" ]; then
+            python3 tool/agent/ample.py "${ARG1:-usage}"
+            # UZ: client credentials keyingi runlar uchun shifrlanadi (token 15 daqiqada o'ladi).
+            if [ -f ci/ample_creds.json ]; then
+              K="$K" openssl enc -e -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+                -in ci/ample_creds.json -out tool/agent/ample_creds.enc && rm -f ci/ample_creds.json
+            fi
+          else
+            python3 tool/agent/anibla_agent.py "$MODE" "$ARG1" "$ARG2" "$ARG3"
+          fi
           rm -f tool/agent/tg_session.session tool/agent/tg_session.session-journal
           rm -f tool/agent/tgclean_ids.json
 
@@ -112,6 +130,7 @@ jobs:
           git add -f ci/agent_out.txt
           # UZ: slaydshou postlar daftari ham commit qilinadi (takror joylamaslik uchun).
           if [ -f slaydshoupost.md ]; then git add -f slaydshoupost.md; fi
+          if [ -f tool/agent/ample_creds.enc ]; then git add -f tool/agent/ample_creds.enc; fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -q -m "ci: agent natijasi (avtomatik)"
           for i in 1 2 3; do
