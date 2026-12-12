@@ -1,24 +1,25 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 05:44 tool/agent/tg_session.session
-anime: Mening qo'shnim Totoro | slug: mening-qo-shnim-totoro
-movies/mening-qo-shnim-totoro -> {"nomi": "Mening qo'shnim Totoro", "tavsif": "Filmning bosh qahramonlari ikki opa-singil: 9 yoshli Satsuki", "davlat": "Yaponiya", "studiya": "Studio Ghibli", "rejissyor": "Hayao Miyazaki", "janrlar": "Sarguzasht, G'ayrioddiy, Bolalar uchun", "yili": "", "holati": "Tugallangan", "yosh": "6", "thumb": "/uploads/1749323980303-977472391.jpg"}
+-rw-r--r-- 1 runner runner 5120 Dec 12 06:43 tool/agent/tg_session.session
+qidiruv 'Yonar qo'ng'izlar qabri': 1 natija
+anime: Yonar qo'ng'izlar qabri | slug: yonar-qo-ng-izlar-qabri
+movies/yonar-qo-ng-izlar-qabri -> {"nomi": "Yonar qo'ng'izlar qabri", "tavsif": "Ikkinchi jahon urushining so'nggi kunlarida 14 yoshli Seita ", "davlat": "Yaponiya", "studiya": "Studio Ghibli", "rejissyor": "Hayao Miyazaki", "janrlar": "Drama, Tarixiy", "yili": "", "holati": "Tugallangan", "yosh": "13", "thumb": "/uploads/1749325383784-451429783.jpg"}
 == bridge vdsmall -> HTTP 200
-vdsmall anime_1797054297031.jpg (38421 bayt): {"key": "2786cad744694ddaaba745dd1317b45c75d28342169043799feb7ca045130d33", "ok": true, "size": 38421}
+vdsmall anime_1797057798125.jpg (61945 bayt): {"key": "74ad02c8f81d48eab55f7f3d3de0d598b6a8deac6a6f4ab7bbdf50058565900a", "ok": true, "size": 61945}
 == bridge sqlq -> HTTP 200
 vd_queue: ready
 ombor: bayt-bayt to'g'ri
 == bridge sqlq -> HTTP 200
 == bridge anime -> HTTP 200
-anime: {"anime_id": 2, "name": "Mening qo'shnim Totoro", "ok": true}
+anime: {"anime_id": 3, "name": "Yonar qo'ng'izlar qabri", "ok": true}
 == bridge sqlq -> HTTP 200
 translator_id: 1
 == bridge sqlq -> HTTP 200
 tarjimon: Anibla.uz Birinchi uz Fandub!
 == bridge season -> HTTP 200
-season: {"anime_id": 2, "bolim_id": 1, "janrlar": ["Bolalar uchun", "G'ayrioddiy", "Sarguzasht"], "ok": true, "season_id": 1}
+season: {"anime_id": 3, "bolim_id": 1, "janrlar": ["Drama", "Tarixiy"], "ok": true, "season_id": 1}
 == bridge sqlq -> HTTP 200
-anime_db: [{"id": 2, "name": "Mening qo'shnim Totoro", "photo_url": "anime_1797054297031.jpg"}]
+anime_db: [{"id": 3, "name": "Yonar qo'ng'izlar qabri", "photo_url": "anime_1797057798125.jpg"}]
 == bridge sqlq -> HTTP 200
-TASDIQ: [{"anime_id": 2, "bolim_id": 1, "davlat": "Yaponiya", "holati": "Tugallangan", "janri": "Bolalar uchun, G'ayrioddiy, Sarguzasht", "nomi": "Mening qo'shnim Totoro", "photo_url": "anime_1797054297031.jpg", "rejissyor": "Hayao Miyazaki", "season_id": 1, "studio": "Studio Ghibli", "tarjimon": "Anibla.uz Birinchi uz Fandub!", "tavsif_len": 623, "turi": "Film", "yili": "1988", "yosh": 6}]
-variant: 1080p, 6426 kbit/s
+TASDIQ: [{"anime_id": 3, "bolim_id": 1, "davlat": "Yaponiya", "holati": "Tugallangan", "janri": "Drama, Tarixiy", "nomi": "Yonar qo'ng'izlar qabri", "photo_url": "anime_1797057798125.jpg", "rejissyor": "Hayao Miyazaki", "season_id": 1, "studio": "Studio Ghibli", "tarjimon": "Anibla.uz Birinchi uz Fandub!", "tavsif_len": 421, "turi": "Film", "yili": "1988", "yosh": 13}]
+variant: 1080p, 4519 kbit/s
 == bridge queue -> HTTP 200
-queue: {"episode": 1, "id": 645, "kick": "▶️ GitHub Actions ishga tushirildi — 1–2 daqiqada boshlanadi.", "ok": true, "quality": "", "target": "2/1/1"}
+queue: {"episode": 1, "id": 646, "kick": "▶️ GitHub Actions ishga tushirildi — 1–2 daqiqada boshlanadi.", "ok": true, "quality": "", "target": "3/1/1"}
