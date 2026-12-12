@@ -13,6 +13,7 @@ import base64
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -1463,7 +1464,7 @@ def net_dig(txt):
         print(f"{k}: {v}")
 
 
-def cmd_browserprobe(url):
+def cmd_browserprobe(url, test_download=False):
     """AniWaves player tarmoq so'rovlarini Chromium'da kuzatadi."""
     from playwright.sync_api import sync_playwright
 
@@ -1526,6 +1527,33 @@ def cmd_browserprobe(url):
             text = re.sub(r"(?<=/get/)[^/?#\s\"']+", "[token]", raw)
             text = re.sub(r"([?&][^=&#\s\"']+)=([^&#\s\"']*)", r"\1=[redacted]", text)
             return re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted]", text)
+
+        def safe_shape(value, field=""):
+            if isinstance(value, dict):
+                return {key: safe_shape(child, key) for key, child in value.items()}
+            if isinstance(value, list):
+                return [safe_shape(child) for child in value[:10]]
+            if isinstance(value, str):
+                if any(key in field.lower() for key in ("token", "secret", "auth")):
+                    return {"type": "string", "length": len(value)}
+                try:
+                    return safe_shape(json.loads(value), field)
+                except json.JSONDecodeError:
+                    pass
+                if "://" in value or value.startswith("/"):
+                    return safe_url(urllib.parse.urljoin("https://play.aniwaves.org/", value))
+                encoded = value + "=" * (-len(value) % 4)
+                try:
+                    decoded = base64.urlsafe_b64decode(encoded).decode("utf-8")
+                except (ValueError, UnicodeDecodeError):
+                    decoded = ""
+                if decoded and all(c.isprintable() or c.isspace() for c in decoded):
+                    return safe_shape(decoded, field)
+                preview = re.sub(r"(?<=/get/)[^/?#\s]+", "[token]", value)
+                preview = re.sub(r"([?&][^=&#\s]+)=([^&#\s]*)", r"\1=[redacted]", preview)
+                preview = re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted]", preview)
+                return {"type": "string", "length": len(value), "preview": preview[:160]}
+            return value if isinstance(value, (int, float, bool)) or value is None else type(value).__name__
 
         print("TITLE:", page.title())
         print("FINAL:", page.url)
@@ -1634,33 +1662,6 @@ def cmd_browserprobe(url):
             except json.JSONDecodeError:
                 payload = None
 
-            def safe_shape(value, field=""):
-                if isinstance(value, dict):
-                    return {key: safe_shape(child, key) for key, child in value.items()}
-                if isinstance(value, list):
-                    return [safe_shape(child) for child in value[:10]]
-                if isinstance(value, str):
-                    if any(key in field.lower() for key in ("token", "secret", "auth")):
-                        return {"type": "string", "length": len(value)}
-                    try:
-                        return safe_shape(json.loads(value), field)
-                    except json.JSONDecodeError:
-                        pass
-                    if "://" in value or value.startswith("/"):
-                        return safe_url(urllib.parse.urljoin("https://play.aniwaves.org/", value))
-                    encoded = value + "=" * (-len(value) % 4)
-                    try:
-                        decoded = base64.urlsafe_b64decode(encoded).decode("utf-8")
-                    except (ValueError, UnicodeDecodeError):
-                        decoded = ""
-                    if decoded and all(c.isprintable() or c.isspace() for c in decoded):
-                        return safe_shape(decoded, field)
-                    preview = re.sub(r"(?<=/get/)[^/?#\s]+", "[token]", value)
-                    preview = re.sub(r"([?&][^=&#\s]+)=([^&#\s]*)", r"\1=[redacted]", preview)
-                    preview = re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted]", preview)
-                    return {"type": "string", "length": len(value), "preview": preview[:160]}
-                return value if isinstance(value, (int, float, bool)) or value is None else type(value).__name__
-
             body_info.append({
                 "status": response.status,
                 "length": len(body),
@@ -1668,6 +1669,72 @@ def cmd_browserprobe(url):
                 "shape": safe_shape(payload),
             })
         print("get responses:", json.dumps(body_info, ensure_ascii=False)[:5000])
+        if test_download:
+            master_urls = [
+                u for u in reqs
+                if ".m3u8" in urllib.parse.urlsplit(u).path
+                and "/master.m3u8" in u
+            ]
+            if not master_urls:
+                master_urls = [
+                    u for u in reqs
+                    if ".m3u8" in urllib.parse.urlsplit(u).path
+                ]
+            if not master_urls:
+                print("download test: HLS playlist so'rovi topilmadi")
+            else:
+                master = master_urls[-1]
+                out = "/tmp/aniwaves-download-test.mp4"
+                try:
+                    os.unlink(out)
+                except FileNotFoundError:
+                    pass
+                cmd = [
+                    "ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
+                    "-t", "30", "-i", master,
+                    "-map", "0:v:0?", "-map", "0:a?",
+                    "-c", "copy", "-movflags", "+faststart", out,
+                ]
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        capture_output=True,
+                        text=True,
+                        timeout=180,
+                        check=False,
+                    )
+                    if result.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
+                        probe = subprocess.run(
+                            ["ffprobe", "-v", "error", "-show_entries",
+                             "format=duration,size", "-of", "json", out],
+                            capture_output=True,
+                            text=True,
+                            timeout=30,
+                            check=False,
+                        )
+                        try:
+                            probe_json = json.loads(probe.stdout or "{}")
+                        except json.JSONDecodeError:
+                            probe_json = {}
+                        print("download test:", json.dumps({
+                            "success": True,
+                            "playlist": safe_url(master),
+                            "bytes": os.path.getsize(out),
+                            "format": probe_json.get("format") or {},
+                        }, ensure_ascii=False))
+                    else:
+                        print("download test:", json.dumps({
+                            "success": False,
+                            "playlist": safe_url(master),
+                            "ffmpeg_code": result.returncode,
+                            "error": safe_snippet(result.stderr[-1000:]),
+                        }, ensure_ascii=False))
+                except (OSError, subprocess.TimeoutExpired) as e:
+                    print("download test:", json.dumps({
+                        "success": False,
+                        "playlist": safe_url(master),
+                        "error": str(e)[:500],
+                    }, ensure_ascii=False))
         browser.close()
 
 
@@ -2407,7 +2474,8 @@ if __name__ == "__main__":
         # Tashqi saytni tekshirish: netprobe <url> [deep-url]
         cmd_netprobe(a1, a2)
     elif mode == "browserprobe":
-        cmd_browserprobe(a1)
+        test_download = (a3.strip().lower() in ("download", "test-download", "yuklab"))
+        cmd_browserprobe(a1, test_download)
     elif mode == "tgclean":
         cmd_tgclean()
     elif mode == "jobs":

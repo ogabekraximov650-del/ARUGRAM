@@ -41,6 +41,8 @@ jobs:
 
       - name: Python paketlari
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           pip install --no-cache-dir pyrogram==2.0.106 tgcrypto==1.2.5 pillow playwright
           playwright install --with-deps chromium
 
