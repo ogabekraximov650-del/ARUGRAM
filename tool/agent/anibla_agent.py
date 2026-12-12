@@ -1468,6 +1468,7 @@ def cmd_browserprobe(url):
 
     reqs = []
     resps = []
+    player_resps = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(
@@ -1478,7 +1479,12 @@ def cmd_browserprobe(url):
             has_touch=True,
         )
         page.on("request", lambda r: reqs.append(r.url))
-        page.on("response", lambda r: resps.append((r.status, r.url)))
+        def record_response(response):
+            resps.append((response.status, response.url))
+            parsed = urllib.parse.urlsplit(response.url)
+            if parsed.netloc == "play.aniwaves.org" and "/get/" in parsed.path:
+                player_resps.append(response)
+        page.on("response", record_response)
         page.goto(url, wait_until="domcontentloaded", timeout=60_000)
         page.wait_for_timeout(8_000)
 
@@ -1554,6 +1560,23 @@ def cmd_browserprobe(url):
         print("responses:", json.dumps([
             (status, safe_url(u)) for status, u in resps[-120:]
         ], ensure_ascii=False)[:12000])
+        body_info = []
+        for response in player_resps[-3:]:
+            body = response.text()
+            paths = re.findall(r"""(?:(?:https?:)?//|/)[^"'`\s<>]{1,250}""", body)
+            routes = []
+            for path in paths:
+                if any(k in path.lower() for k in ("get", "stream", "source", "player", "embed")):
+                    absolute = path if "://" in path else urllib.parse.urljoin(
+                        "https://play.aniwaves.org/", path
+                    )
+                    routes.append(safe_url(absolute))
+            body_info.append({
+                "status": response.status,
+                "length": len(body),
+                "routes": list(dict.fromkeys(routes))[:40],
+            })
+        print("get responses:", json.dumps(body_info, ensure_ascii=False)[:5000])
         browser.close()
 
 
