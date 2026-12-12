@@ -1,24 +1,17 @@
 -rw-r--r-- 1 runner runner 5120 Dec 12 11:10 tool/agent/tg_session.session
-== https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-  HTTP 200 text/html; charset=utf-8
-  title: Aniwave - I'm Dating a Dark Summoner (2026) – Watch TV Online in HD
-  boshlanish: <!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#050505"><title>Ani
-  [iframe]:
-     iframe
-     iframe
-     iframe
-     iframe
-     iframe
-  [player]:
-     div id=w-player class=
-     div id=player-screen class=
-     div id=player class=
-     div id=player-controls class=
-     button type=button data-player-pref=autoPlay class=
-     button type=button data-player-pref=autoNext class=
-  [api]:
-     https://api.whatsapp.com/send?text=https%3a%2f%2faniwaves.org%2fwatch%2fi-m-dating-a-dark-summoner-8215%2f
-  [fetch(]:
-     +t[0]:e},e=null,i=function(){return e||(e=fetch(
-== https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/ajax/anime/search?keyword=naruto
-  XATO: <HTTPError 404: 'Not Found'>
+
+--- https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
+200 text/html; charset=utf-8 106351 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+script: []
+api-url: []
+api-path: []
+api-host: ['https://api.whatsapp.com']
+host: []
+
+--- https://aniwaves.org/watch/castle-in-the-sky-6938/
+200 text/html; charset=utf-8 98973 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+script: []
+api-url: []
+api-path: []
+api-host: ['https://api.whatsapp.com']
+host: []
