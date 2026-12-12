@@ -1,31 +1,8 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:29 tool/agent/tg_session.session
-
---- https://aniwaves.org/ajax/episode/servers?episodeId=8215&num=1&lang=sub
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/v2/episode/servers?episodeId=8215&num=1&lang=sub
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/episode/servers?episodeId=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/v2/episode/servers?episodeId=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/episode/list/8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/v2/episode/list/8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/episode/servers?id=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/v2/episode/servers?id=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/episode/sources?id=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/v2/episode/sources?id=8215
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:33 tool/agent/tg_session.session
+TITLE: Aniwave - I'm Dating a Dark Summoner (2026) – Watch TV Online in HD
+FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
+iframes: []
+episodes: [{"num": "1", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "1\nEpisode 1"}, {"num": "2", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "2\nEpisode 2"}, {"num": "3", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "3\nEpisode 3"}, {"num": "4", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "4\nEpisode 4"}, {"num": "5", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "5\nEpisode 5"}, {"num": "6", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "6\nEpisode 6"}, {"num": "7", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "7\nEpisode 7"}, {"num": "8", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "8\nEpisode 8"}, {"num": "9", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "9\nEpisode 9"}, {"num": "10", "href": "https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/", "text": "10\nEpisode 10"}]
+languages: [{"text": "Sub", "lang": "sub", "cls": "lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors duration-200 enabled:hover:bg-ink enabled:hover:text-onflip disabled:cursor-not-allowed disabled:opacity-40 [&.active]:bg-purple [&.active]:text-[#eeeeee] active"}, {"text": "Dub", "lang": "dub", "cls": "lang-pill inline-flex cursor-pointer items-center gap-[5px] rounded-[0.25rem] bg-panel px-[10px] py-[5px] text-quiet transition-colors duration-200 enabled:hover:bg-ink enabled:hover:text-onflip disabled:cursor-not-allowed disabled:opacity-40 [&.active]:bg-purple [&.active]:text-[#eeeeee]"}]
+requests: []
+responses: []
