@@ -1,1 +1,1 @@
-{"mode": "sqlall", "arg1": "[\"SELECT COUNT(*) AS one_piece_navbatda FROM anibla_jobs WHERE target LIKE '5/1/%' LIMIT 1\", \"SELECT state, COUNT(*) AS n FROM anibla_jobs GROUP BY state LIMIT 5\", \"SELECT MAX(CAST(substr(target, 5) AS INTEGER)) AS eng_katta_qism FROM anibla_jobs WHERE target LIKE '5/1/%' LIMIT 1\"]", "ts": 281}
+{"mode": "addanime", "arg1": "Ruhlar olami|Spirited Away|Chihiro", "arg2": "2001", "ts": 282}
