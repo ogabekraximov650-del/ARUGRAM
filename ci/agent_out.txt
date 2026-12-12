@@ -1,17 +1,46 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:10 tool/agent/tg_session.session
-
---- https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-200 text/html; charset=utf-8 106351 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-script: []
-api-url: []
-api-path: []
-api-host: ['https://api.whatsapp.com']
-host: []
-
---- https://aniwaves.org/watch/castle-in-the-sky-6938/
-200 text/html; charset=utf-8 98973 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-script: []
-api-url: []
-api-path: []
-api-host: ['https://api.whatsapp.com']
-host: []
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:11 tool/agent/tg_session.session
+URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
+FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
+HTTP 200  text/html; charset=utf-8  106351 bayt
+RE <iframe[^>]{0,350} -> 0
+RE <script[^>]{0,250} -> 2
+    <script
+    <script type=application/ld+json
+RE (?i)(?:episode|season|episode_id|stream|player|source|server|hls)[^<>]{0,180} -> 75
+    Episodes":10,"productionCompany":[{"@type":"Organization","name":"AtoriE"}],"url":"https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/"}
+    episodes class="order-1 flex min-w-[250px] max-w-[280px] flex-1 flex-col rounded-[5px] bg-deep max-3xl:order-3 max-3xl:mt-[10px] max-3xl:max-w-none"
+    Episode range" class="range cursor-pointer rounded-[0.25rem] border-0 bg-card px-[10px] py-[4px] text-[0.95rem] font-semibold text-quiet outline-0"
+    Episode 1"
+    Episode 1
+    Episode 2"
+    Episode 2
+    Episode 3"
+    Episode 3
+    Episode 4"
+    Episode 4
+    Episode 5"
+    Episode 5
+    Episode 6"
+    Episode 6
+    Episode 7"
+    Episode 7
+    Episode 8"
+RE /watch/[a-z0-9-]+-[0-9]+ -> 23
+    /watch/i-m-dating-a-dark-summoner-8215
+    /watch/gintama-season-4-7438
+    /watch/gintama-the-very-final-7439
+    /watch/gintama-season-2-7441
+    /watch/gintama-enchousen-7442
+    /watch/gintama-season-5-7444
+    /watch/kaguya-sama-love-is-war-ultra-romantic-7446
+    /watch/gintama-7449
+    /watch/gintama-the-movie-the-final-chapter-be-forever-yorozuya-7454
+    /watch/gintama-silver-soul-arc-second-half-war-7455
+    /watch/owarimonogatari-second-season-7458
+    /watch/the-dark-history-of-the-reincarnated-villainess-672
+    /watch/a-certain-dark-item-8266
+    /watch/trapped-in-a-dating-sim-the-world-of-otome-games-is-tough-for-mobs-2-3
+    /watch/dark-moon-the-blood-altar-585
+    /watch/yandere-dark-elf-she-chased-me-all-the-way-from-another-world-916
+    /watch/bastard-heavy-metal-dark-fantasy-season-2-7292
+    /watch/black-summoner-1909
