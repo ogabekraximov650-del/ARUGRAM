@@ -1040,14 +1040,12 @@ def _imgstat(label, data):
     print(f"{label}: {len(data)} bayt, magic={magic}")
     try:
         import io
-        from PIL import Image
+        from PIL import Image, ImageStat
         im = Image.open(io.BytesIO(data))
         print(f"{label}: PIL format={im.format} size={im.size} mode={im.mode}")
-        rgb = im.convert("RGB").resize((32, 32))
-        px = list(rgb.getdata())
-        n = len(px)
-        mean = tuple(round(sum(p[c] for p in px) / n, 1) for c in range(3))
-        print(f"{label}: o'rtacha RGB={mean} (255=qora, 765=oq)")
+        stat = ImageStat.Stat(im.convert("RGB").resize((32, 32)))
+        mean = tuple(round(v, 1) for v in stat.mean)
+        print(f"{label}: o'rtacha RGB={mean} (0=qora, 255=oq)")
     except ImportError:
         print(f"{label}: PIL yo'q — bosh baytlar={data[:4]!r}")
     except Exception as e:  # noqa: BLE001
