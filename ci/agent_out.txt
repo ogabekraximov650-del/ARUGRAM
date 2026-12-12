@@ -1,27 +1,8 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:27 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:28 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE (?s).{0,200}dataset\.sv.{0,5000} -> 1
-    ()=>{t(e),n.forEach(t=>{t.classList.toggle("active",t===e),t.setAttribute("aria-pressed",String(t===e))}),h=!0,v()}))};S("#w-servers .lang-pill",e=>{M
-RE (?s).{0,500}(?:fetch\(|XMLHttpRequest|\bsrc\b|\bsrcdoc\b).{0,2000} -> 18
-    -[3.65px] flex h-[4px] w-[26.6px] rounded-[1px] bg-soft transition-opacity duration-300 group-[.active]:opacity-0"></i>
-<i class="pointer-events-none 
-    hitespace-nowrap text-mute transition-colors duration-200 hover:text-ink max-xl:[#search_&]:float-none" href=/filter/>View all <svg class="inline h-[1
-    ,t.hidden=!1)},h=function(){e.classList.remove("show"),r=-1,t&&(t.hidden=!0)},m=function(){c.innerHTML="",s=[],r=-1,l.classList.add("hidden")},p=funct
-    mt-[30px] flex justify-between max-lg:flex-col"><div class="mr-[30px] flex flex-1 max-lg:order-2 max-lg:mr-0"><div class="relative w-1/5 max-w-[200px]
-    ">Comedy Anime</div></div><div class="max-xl:-mx-[5px] max-xl:overflow-hidden"><a class="group relative mb-[10px] flex max-xl:float-left max-xl:m-[5px
-    151] before:align-middle before:content-['']">2021</span></div></div></div></a><a class="group relative mb-[10px] flex max-xl:float-left max-xl:m-[5px
-    151] before:align-middle before:content-['']">2012</span></div></div></div></a><a class="group relative mb-[10px] flex max-xl:float-left max-xl:m-[5px
-    :bg-[#515151] before:align-middle before:content-['']">2022</span></div></div></div></a><a class="group relative mb-[10px] flex max-xl:float-left max-
-    e before:content-['']">2013</span></div></div></div></a><a class="group relative mb-[10px] flex max-xl:float-left max-xl:m-[5px] max-xl:mb-[10px] max-
-    enter"><svg class="inline h-[1em] w-[1em] align-[-2px]" aria-hidden="true"><use href="#icon-info"/></svg>
-If you enjoy the website, please consider sh
-    ><div class="relative w-[70px] shrink-0"><span class="relative block w-full pb-[130%]"><img src=https://img.aniwaves.org/thumb/w_128/h_176/the-dark-hi
-    bg-[#515151] before:align-middle before:content-['']">2026</span></div></div></div></a></div><div class="w-1/4 px-[5px] max-xl:w-1/2 max-md:w-full"><a
-    fore:bg-[#515151] before:align-middle before:content-['']">2026</span></div></div></div></a></div><div class="w-1/4 px-[5px] max-xl:w-1/2 max-md:w-ful
-    :h-[3px] before:w-[3px] before:rounded-full before:bg-[#515151] before:align-middle before:content-['']">2023</span></div></div></div></a></div><div c
-    [3px] before:w-[3px] before:rounded-full before:bg-[#515151] before:align-middle before:content-['']">2022</span></div></div></div></a></div><div clas
-    :bg-[#515151] before:align-middle before:content-['']">2022</span></div></div></div></a></div><div class="w-1/4 px-[5px] max-xl:w-1/2 max-md:w-full"><
-    ors duration-200 hover:bg-purple hover:text-white">Y</a></li><li class="mr-[8px] list-none"><a href=/az-list/z/ class="mb-[5px] block min-w-[24px] rou
-    ("aspect-video"),l.classList.add("pb-[55%]"),E(!1),i.disabled=!0};window.addEventListener("message",n=>{const s=a.querySelector("iframe");if(!s||n.sou
+RE (?s)<script[^>]*>(.{0,30000})</script> -> 3
+    try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="
+    (()=>{if(window.__liveSearch)return;window.__liveSearch=1;var n="https://img.aniwaves.org",s=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","O
+    (()=>{const s=[...document.querySelectorAll(".eplist a[data-num]")];if(!s.length)return;const e=s.map(e=>+e.dataset.num);let o=null;const c=(n,i=!1)=>
