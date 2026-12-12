@@ -1,7 +1,15 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 12:15 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 13:56 tool/agent/tg_session.session
+slaydshoupost.md: 0 ta joylangan
+== bridge slidepost -> HTTP 200
 == bridge sqlq -> HTTP 200
-[0] {"ok": true, "rows": [{"kodlanmaydigan": 0}]}
+1/1/1: joylandi (epizod 1)
+== bridge slidepost -> HTTP 200
 == bridge sqlq -> HTTP 200
-[1] {"ok": true, "rows": [{"id": 755, "state": "running", "target": "5/1/109"}, {"id": 756, "state": "queued", "target": "5/1/110"}, {"id": 757, "state": "queued", "target": "5/1/111"}, {"id": 758, "state": "queued", "target": "5/1/112"}, {"id": 759, "state": "queued", "target": "5/1/113"}]}
+2/1/1: joylandi (epizod 2)
+== bridge slidepost -> HTTP 200
 == bridge sqlq -> HTTP 200
-[2] {"ok": true, "rows": [{"n": 221, "state": "queued"}, {"n": 1, "state": "running"}]}
+3/1/1: joylandi (epizod 3)
+== bridge slidepost -> HTTP 200
+== bridge sqlq -> HTTP 200
+4/1/1: joylandi (epizod 4)
+TAYYOR: 4 ta post
