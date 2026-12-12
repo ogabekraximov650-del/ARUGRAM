@@ -2218,8 +2218,12 @@ pub(crate) async fn route(mut req: Request, env: &Env, path: &str, method: Metho
         }
         for _ in 0..5 {
             let res = turso_exec(env,
+                // UZ: `target` bo'sh ishlar ilovaga qo'shilmaydi (kodlanmaydi) —
+                // ular BIRINCHI yuklanadi, keyin ilova uchun qismlar. Qolganlari
+                // avvalgidek navbat tartibida (`queued_at`).
                 "SELECT * FROM anibla_jobs WHERE state='queued' OR (state='running' AND lease_until<=?)
-                  ORDER BY queued_at ASC LIMIT 1", vec![TursoArg::int(now)]).await?;
+                  ORDER BY (target IS NULL OR target='') DESC, queued_at ASC LIMIT 1",
+                vec![TursoArg::int(now)]).await?;
             let Some(job) = first_row(&res) else {
                 return ok(json!({"none": true}));
             };
