@@ -1,2 +1,5 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 09:46 tool/agent/tg_session.session
-== bridge jobs -> HTTP 200
+-rw-r--r-- 1 runner runner 5120 Dec 12 09:49 tool/agent/tg_session.session
+== bridge sqlq -> HTTP 200
+[0] {"ok": true, "rows": [{"attempts": 0, "caption": "One Piece\n1-bo'lim: One Piece · 329-qism", "error": "", "id": 977, "queued_at": 1797068751393, "state": "queued", "target": "5/1/329"}]}
+== bridge sqlq -> HTTP 200
+[1] {"ok": true, "rows": [{"id": 702, "oldin": 274}]}
