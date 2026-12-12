@@ -1,0 +1,61 @@
+name: AI miya-bot (polling)
+
+# UZ: Telegram bot polling'da ishlaydi; har xabar `ai_brain/mem.jsonl` ga
+# yoziladi (miya = baza). Har ~2 daqiqada yoki 5 xabarda commit qilinadi.
+# Yangi run eskisini bekor qiladi (Telegram'da ikki poller bo'lmasin).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['ci/ai_bot.json']
+
+concurrency:
+  group: ai-bot
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      ENCODE_TOKEN: ${{ secrets.ENCODE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Token (shifrlangan fayldan)
+        run: |
+          K=$(printf '%s' "$ENCODE_TOKEN" | tr -d '[:space:]')
+          TG_TOKEN=$(K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K \
+            -in tool/ai/bot/tg.enc 2>/dev/null || true)
+          if [ -z "$TG_TOKEN" ]; then echo "token ochilmadi"; exit 1; fi
+          echo "::add-mask::$TG_TOKEN"
+          echo "TG_TOKEN=$TG_TOKEN" >> "$GITHUB_ENV"
+      - name: Git sozlash
+        run: |
+          git config user.name "ai-bot"
+          git config user.email "ai-bot@users.noreply.github.com"
+      - name: Polling
+        run: python3 tool/ai/bot/poll_bot.py
+      - name: Natija (commit)
+        if: always()
+        run: |
+          git add -f ai_brain ci/ai_bot_state.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ai: miya yangilandi (avtomatik)"
+          for i in 1 2 3; do
+            git fetch -q origin main || true
+            git rebase -q origin/main >/dev/null 2>&1 || git rebase --abort || true
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "push bo'lmadi"
