@@ -1479,6 +1479,32 @@ def cmd_browserprobe(url):
             is_mobile=True,
             has_touch=True,
         )
+        page.add_init_script("""
+            (() => {
+                const subtle = globalThis.crypto?.subtle;
+                if (!subtle) return;
+                window.__playerCrypto = [];
+                const importKey = subtle.importKey.bind(subtle);
+                subtle.importKey = async (format, keyData, algorithm, extractable, usages) => {
+                    const key = await importKey(format, keyData, algorithm, extractable, usages);
+                    if (algorithm && String(algorithm.name).startsWith("AES")) {
+                        window.__playerCrypto.push({op: "import", alg: algorithm.name, bytes: keyData.byteLength});
+                    }
+                    return key;
+                };
+                const decrypt = subtle.decrypt.bind(subtle);
+                subtle.decrypt = async (algorithm, key, data) => {
+                    const plain = await decrypt(algorithm, key, data);
+                    window.__playerCrypto.push({
+                        op: "decrypt", alg: algorithm.name,
+                        ivBytes: algorithm.iv?.byteLength || 0,
+                        inputBytes: data.byteLength,
+                        output: Array.from(new Uint8Array(plain))
+                    });
+                    return plain;
+                };
+            })();
+        """)
         page.on("request", lambda r: reqs.append(r.url))
         def record_response(response):
             resps.append((response.status, response.url))
@@ -1545,12 +1571,21 @@ def cmd_browserprobe(url):
         frames = []
         js_routes = []
         script_info = []
+        crypto_info = []
         for frame in page.frames:
             scripts = frame.eval_on_selector_all("script[src]", "els => els.map(e => e.src)") if frame.url else []
             frames.append({
                 "url": safe_url(frame.url),
                 "scripts": [safe_url(src) for src in scripts[:20]],
             })
+            events = frame.evaluate("window.__playerCrypto || []") if frame.url else []
+            for event in events:
+                record = {key: value for key, value in event.items() if key != "output"}
+                if event.get("op") == "decrypt":
+                    raw = bytes(event.get("output", []))
+                    decoded = raw.decode("utf-8", errors="replace")
+                    record["plain"] = safe_shape(decoded)
+                crypto_info.append(record)
             inline = frame.eval_on_selector_all(
                 "script:not([src])", "els => els.map(e => e.textContent || '')"
             ) if frame.url else []
@@ -1578,6 +1613,7 @@ def cmd_browserprobe(url):
         print("frames:", json.dumps(frames, ensure_ascii=False)[:5000])
         print("js routes:", json.dumps(list(dict.fromkeys(js_routes))[:60], ensure_ascii=False)[:5000])
         print("player script info:", json.dumps(script_info, ensure_ascii=False)[:5000])
+        print("player crypto:", json.dumps(crypto_info, ensure_ascii=False)[:5000])
         print("requests:", json.dumps(list(dict.fromkeys(safe_url(u) for u in reqs))[-120:], ensure_ascii=False)[:12000])
         print("responses:", json.dumps([
             (status, safe_url(u)) for status, u in resps[-120:]
