@@ -1,23 +1,5 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:15 tool/agent/tg_session.session
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:16 tool/agent/tg_session.session
 URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
 HTTP 200  text/html; charset=utf-8  106351 bayt
-RE /watch/[A-Za-z0-9-]+-[0-9]+ -> 23
-    /watch/i-m-dating-a-dark-summoner-8215
-    /watch/gintama-season-4-7438
-    /watch/gintama-the-very-final-7439
-    /watch/gintama-season-2-7441
-    /watch/gintama-enchousen-7442
-    /watch/gintama-season-5-7444
-    /watch/kaguya-sama-love-is-war-ultra-romantic-7446
-    /watch/gintama-7449
-    /watch/gintama-the-movie-the-final-chapter-be-forever-yorozuya-7454
-    /watch/gintama-silver-soul-arc-second-half-war-7455
-    /watch/owarimonogatari-second-season-7458
-    /watch/the-dark-history-of-the-reincarnated-villainess-672
-    /watch/a-certain-dark-item-8266
-    /watch/trapped-in-a-dating-sim-the-world-of-otome-games-is-tough-for-mobs-2-3
-    /watch/dark-moon-the-blood-altar-585
-    /watch/yandere-dark-elf-she-chased-me-all-the-way-from-another-world-916
-    /watch/bastard-heavy-metal-dark-fantasy-season-2-7292
-    /watch/black-summoner-1909
+RE (?is)(<div[^>]*class=[^>]*episodes[^>]*>.*?</div>) -> 0
