@@ -165,6 +165,18 @@ def main():
                   "| body:", raw[:400])
         return 0
 
+    if not token and cid and csec:
+        # UZ: connect code bir martalik — keyingi runlar client credentials bilan
+        # yangi access token oladi (token 15 daqiqada o'ladi).
+        st, _hd, raw = http(API + "/oauth/token",
+                            {"grant_type": "client_credentials", "client_id": cid,
+                             "client_secret": csec, "resource": MCP}, form=True)
+        print("token HTTP", st)
+        data = jsonish(raw)
+        token = (data.get("access_token") or "").strip()
+        if not token:
+            show("token xato", redact(data))
+
     if not token:
         if code:
             st, _hd, raw = http(API + "/v1/auth/signup",
