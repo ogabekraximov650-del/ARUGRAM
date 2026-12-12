@@ -1,15 +1,7 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 13:56 tool/agent/tg_session.session
-slaydshoupost.md: 0 ta joylangan
-== bridge slidepost -> HTTP 200
-== bridge sqlq -> HTTP 200
-1/1/1: joylandi (epizod 1)
-== bridge slidepost -> HTTP 200
-== bridge sqlq -> HTTP 200
-2/1/1: joylandi (epizod 2)
-== bridge slidepost -> HTTP 200
-== bridge sqlq -> HTTP 200
-3/1/1: joylandi (epizod 3)
-== bridge slidepost -> HTTP 200
-== bridge sqlq -> HTTP 200
-4/1/1: joylandi (epizod 4)
-TAYYOR: 4 ta post
+-rw-r--r-- 1 runner runner 5120 Dec 12 13:58 tool/agent/tg_session.session
+slaydshoupost.md: 4 ta joylangan
+1/1/1: allaqachon joylangan — o'tkazildi
+2/1/1: allaqachon joylangan — o'tkazildi
+3/1/1: allaqachon joylangan — o'tkazildi
+4/1/1: allaqachon joylangan — o'tkazildi
+TAYYOR: 0 ta post
