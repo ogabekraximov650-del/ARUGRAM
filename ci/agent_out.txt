@@ -1,26 +1,16 @@
 -rw-r--r-- 1 runner runner 5120 Dec 12 11:14 tool/agent/tg_session.session
-
---- https://aniwaves.org/filter/?keyword=One+Piece
-200 text/html; charset=utf-8 192069 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-script: []
-api-url: []
-api-path: []
-api-host: []
-host: []
-
---- https://aniwaves.org/search/?keyword=One+Piece
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/search?q=One+Piece
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/ajax/anime/search?keyword=One+Piece
-404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
-
---- https://aniwaves.org/
-200 text/html; charset=utf-8 39511 bayt | '<!doctype html><html lang=en><head><meta name=generator content="Hugo 0.166.0"><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}<'
-script: []
-api-url: []
-api-path: []
-api-host: ['https://api.whatsapp.com']
-host: []
+URL: https://aniwaves.org/filter/?keyword=One+Piece
+FINAL: https://aniwaves.org/filter/?keyword=One+Piece
+HTTP 200  text/html; charset=utf-8  192069 bayt
+Traceback (most recent call last):
+  File "/home/runner/work/ARUMEDIA/ARUMEDIA/tool/agent/anibla_agent.py", line 2199, in <module>
+    cmd_netprobe(a1, a2)
+  File "/home/runner/work/ARUMEDIA/ARUMEDIA/tool/agent/anibla_agent.py", line 1486, in cmd_netprobe
+    pats = json.loads(deep[3:]) if deep[3:].strip().startswith("[") else [deep[3:]]
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/json/decoder.py", line 340, in decode
+    raise JSONDecodeError("Extra data", s, end)
+json.decoder.JSONDecodeError: Extra data: line 1 column 21 (char 20)
