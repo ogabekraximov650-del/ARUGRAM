@@ -1496,6 +1496,9 @@ def cmd_browserprobe(url):
             "els => els.map(e => ({href:e.href, text:e.innerText.trim()})).filter(e => e.text).slice(0,20)"
         )
         print("watch links:", json.dumps(watch_links, ensure_ascii=False)[:5000])
+        if not page.locator("a[data-num]").count():
+            browser.close()
+            return
         iframe_urls = page.eval_on_selector_all("iframe", "els => els.map(e => e.src)")
         print("iframes:", json.dumps([safe_url(x) for x in iframe_urls], ensure_ascii=False)[:5000])
         print("episodes:", json.dumps(page.eval_on_selector_all(
