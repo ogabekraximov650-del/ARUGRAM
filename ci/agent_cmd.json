@@ -1,1 +1,1 @@
-{"mode": "vprobe", "arg1": "laputa-samoviy-saroy", "ts": 272}
+{"mode": "sql", "arg1": "SELECT * FROM epizod_db WHERE anime_id=1 LIMIT 2", "ts": 273}
