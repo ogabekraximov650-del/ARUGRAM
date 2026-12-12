@@ -1,8 +1,31 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 11:28 tool/agent/tg_session.session
-URL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-FINAL: https://aniwaves.org/watch/i-m-dating-a-dark-summoner-8215/
-HTTP 200  text/html; charset=utf-8  106351 bayt
-RE (?s)<script[^>]*>(.{0,30000})</script> -> 3
-    try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="
-    (()=>{if(window.__liveSearch)return;window.__liveSearch=1;var n="https://img.aniwaves.org",s=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","O
-    (()=>{const s=[...document.querySelectorAll(".eplist a[data-num]")];if(!s.length)return;const e=s.map(e=>+e.dataset.num);let o=null;const c=(n,i=!1)=>
+-rw-r--r-- 1 runner runner 5120 Dec 12 11:29 tool/agent/tg_session.session
+
+--- https://aniwaves.org/ajax/episode/servers?episodeId=8215&num=1&lang=sub
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/v2/episode/servers?episodeId=8215&num=1&lang=sub
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/episode/servers?episodeId=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/v2/episode/servers?episodeId=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/episode/list/8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/v2/episode/list/8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/episode/servers?id=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/v2/episode/servers?id=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/episode/sources?id=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
+
+--- https://aniwaves.org/ajax/v2/episode/sources?id=8215
+404 text/html; charset=utf-8 41824 bayt | '<!doctype html><html lang=en><head><meta charset=utf-8><script>try{localStorage.getItem("theme")==="light"&&document.documentElement.setAttribute("data-theme","light")}catch{}</script><meta name=viewport content="width=d'
