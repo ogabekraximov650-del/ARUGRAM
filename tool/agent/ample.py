@@ -246,6 +246,30 @@ def main():
     st, res, raw = m.call("ample_server_list", {})
     show("server_list", redact(res.get("result") or res))
 
+    if what == "clean":
+        import re as _re
+        st, res, raw = m.call("ample_server_list", {})
+        text = json.dumps(res.get("result") or res, ensure_ascii=False)
+        ids = _re.findall(r'"id"\s*:\s*"(srv_[A-Za-z0-9]+)"', text)
+        if not ids:
+            print("server yo'q")
+            return 1
+        sid_ = ids[0]
+        cmds = [["whoami"], ["df", "-h", "/"],
+                ["journalctl", "--vacuum-size=50M"],
+                ["apt-get", "clean"],
+                ["find", "/tmp", "-maxdepth", "1", "-type", "f", "-atime", "+2", "-delete"],
+                ["df", "-h", "/"],
+                ["du", "-sh", "/var/log/journal", "/var/cache/apt", "/tmp"]]
+        for argv in cmds:
+            st, res, raw = m.call("ample_server_exec",
+                                  {"id": sid_, "command": argv,
+                                   "execution_key": str(uuid.uuid4())})
+            sc = (res.get("result") or {}).get("structuredContent") or {}
+            out = sc.get("result") or sc or res.get("result")
+            print(f"\n$ {' '.join(argv)}\n{json.dumps(out, ensure_ascii=False)[:1500]}")
+        return 0
+
     if what in ("exec", "disk", "df"):
         import re as _re
         st, res, raw = m.call("ample_server_list", {})
