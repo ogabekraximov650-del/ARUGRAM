@@ -1,5 +1,29 @@
--rw-r--r-- 1 runner runner 5120 Dec 12 17:14 tool/agent/tg_session.session
-signup HTTP 400
+-rw-r--r-- 1 runner runner 5120 Dec 12 17:18 tool/agent/tg_session.session
+token HTTP 200
+initialize HTTP 200 session: False
 
-== signup xato ==
-{"error": "connect_code_used", "error_description": "That connect code was already used; each works once. Ask the person for a fresh prompt from ample.computer, or call ample_auth_signup without connect_code and give them the claim_url."}
+tools/list HTTP 200: 108 tool
+kerakli tool'lar bor: {'ample_usage_current': True, 'ample_server_list': True, 'ample_server_exec': True, 'ample_app_list': True}
+  ample_app_list: props=['execution_key', 'workspace_id'] required=['execution_key']
+  ample_server_exec: props=['command', 'execution_key', 'id', 'stream', 'timeout_secs', 'workspace_id'] required=['id', 'execution_key']
+  ample_server_get: props=['execution_key', 'id', 'workspace_id'] required=['id', 'execution_key']
+  ample_server_list: props=['execution_key', 'status', 'workspace_id'] required=['execution_key']
+  ample_usage_current: props=['execution_key', 'workspace_id'] required=['execution_key']
+  ample_volume_list: props=['execution_key', 'workspace_id'] required=['execution_key']
+
+== usage_current ==
+{"content": [{"type": "text", "text": "{\"account_id\":\"acc_202cde84d8ba\",\"egress\":{\"allowance_gb_month\":10,\"capped\":false,\"month_bytes\":149194291},\"email\":{\"monthly_limit\":0,\"overages\":false,\"recipient_attempts\":0,\"remaining\":0,\"window\":\"UTC calendar month\"},\"period_end\":\"2026-12-12T17:18:44.717418272Z\",\"period_start\":\"2026-12-01T00:00:00Z\",\"servers\":[{\"cost_usd\":5.0,\"seconds\":0,\"server_id\":\"srv_60443eab\",\"server_name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"size\":\"s-1vcpu-1gb\"}],\"storage\":{\"allowance_mb\":1024,\"buckets\":0,\"bytes\":5769224,\"quota_mb_allocated\":0,\"requests\":{\"read\":2,\"through_day\":\"2026-12-11\",\"write\":2},\"used_mb\":0},\"total_usd\":5.0}"}], "structuredContent": {"execution_id": "run_ed09720ed98944d0ad35d0db4c675db3", "exit_code": 0, "result": {"account_id": "acc_202cde84d8ba", "egress": {"allowance_gb_month": 10, "capped": false, "month_bytes": 149194291}, "email": {"monthly_limit": 0, "overages": false, "recipient_attempts": 0, "remaining": 0, "window": "UTC calendar month"}, "period_end": "2026-12-12T17:18:44.717418272Z", "period_start": "2026-12-01T00:00:00Z", "servers": [{"cost_usd": 5.0, "seconds": 0, "server_id": "srv_60443eab", "server_name": "included-acc_202cde84d8ba-ubuntu-24.04", "size": "s-1vcpu-1gb"}], "storage": {"allowance_mb": 1024, "buckets": 0, "bytes": 5769224, "quota_mb_allocated": 0, "requests": {"read": 2, "through_day": "2026-12-11", "write": 2}, "used_mb": 0}, "total_usd": 5.0}, "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
+
+== server_list ==
+{"content": [{"type": "text", "text": "[{\"account_id\":\"acc_202cde84d8ba\",\"always_on\":false,\"auto_pause_secs\":60,\"created_at\":\"2026-11-12T05:27:39.857816422Z\",\"id\":\"srv_60443eab\",\"ipv4\":\"10.4.0.81\",\"name\":\"included-acc_202cde84d8ba-ubuntu-24.04\",\"ready_at\":\"2026-12-06T19:01:56.400411089Z\",\"region\":\"sjc\",\"root_disk_limit_mb\":1024,\"size\":\"s-1vcpu-1gb\",\"status\":\"running\",\"template\":\"ubuntu-24.04\",\"wake_strategy\":\"snapshot\"}]"}], "structuredContent": {"execution_id": "run_d80033a6c28f4719bfe7df005ffc04b8", "exit_code": 0, "result": [{"account_id": "acc_202cde84d8ba", "always_on": false, "auto_pause_secs": 60, "created_at": "2026-11-12T05:27:39.857816422Z", "id": "srv_60443eab", "ipv4": "10.4.0.81", "name": "included-acc_202cde84d8ba-ubuntu-24.04", "ready_at": "2026-12-06T19:01:56.400411089Z", "region": "sjc", "root_disk_limit_mb": 1024, "size": "s-1vcpu-1gb", "status": "running", "template": "ubuntu-24.04", "wake_strategy": "snapshot"}], "stderr": ""}, "isError": false, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "ample", "version": "0.1.47"}}}
+
+server id: ['srv_60443eab']
+
+$ df -h
+{"error": {"kind": "schema", "message": "command expects an array"}, "status": "invalid_arguments"}
+
+$ df -h /root /var /tmp
+{"error": {"kind": "schema", "message": "command expects an array"}, "status": "invalid_arguments"}
+
+$ du -sh /var/lib/* 2>/dev/null | sort -h | tail -8
+{"error": {"kind": "schema", "message": "command expects an array"}, "status": "invalid_arguments"}
